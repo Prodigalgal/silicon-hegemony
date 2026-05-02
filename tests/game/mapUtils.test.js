@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getVisibleTerritoryIds, hasSupplyLine } from '../../src/game/mapUtils.js';
+import {
+    getCountryNames,
+    getCountrySelectionOptions,
+    getTerritoriesByCountry,
+    getTerritorySelectionOptions,
+    getVisibleTerritoryIds,
+    hasSupplyLine,
+} from '../../src/game/mapUtils.js';
 import { installMockTerritoryCatalog } from '../helpers/mockTerritoryCatalog.js';
 
 test('hasSupplyLine 会沿着己方连通领土找到补给线', () => {
@@ -42,4 +49,26 @@ test('getVisibleTerritoryIds 会返回己方、邻接和侦察到的领土', () 
     const visibleIds = getVisibleTerritoryIds('faction_1', territories, ['Delta']);
 
     assert.deepEqual([...visibleIds].sort(), ['Alpha', 'Bravo', 'Delta']);
+});
+
+test('mapUtils 提供国家和行政区块选择选项', () => {
+    installMockTerritoryCatalog();
+
+    assert.deepEqual(getCountryNames(), ['Country One', 'Country Three', 'Country Two']);
+    assert.deepEqual(getTerritoriesByCountry('Country One'), ['Alpha', 'Bravo']);
+
+    const countryOptions = getCountrySelectionOptions();
+    const territoryOptions = getTerritorySelectionOptions();
+
+    assert.deepEqual(countryOptions.find((option) => option.countryName === 'Country One'), {
+        countryName: 'Country One',
+        label: 'Country One',
+        territoryCount: 2,
+    });
+    assert.deepEqual(territoryOptions.find((option) => option.territoryId === 'Bravo'), {
+        territoryId: 'Bravo',
+        countryName: 'Country One',
+        regionName: 'Bravo',
+        label: 'Bravo, Country One',
+    });
 });

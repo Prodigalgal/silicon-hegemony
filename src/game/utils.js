@@ -4,9 +4,49 @@
  * [v1.6] 初始化赛博网络和危机状态。
  */
 import { BASE_ACTION_POINTS } from './constants.js';
-import { getAllTerritories, getConnectedTerritories, getTerritoryDefinition } from './mapUtils.js';
+import {
+    getAllTerritories,
+    getConnectedTerritories,
+    getTerritoriesByCountry,
+    getTerritoryDefinition,
+} from './mapUtils.js';
 
-export function createInitialGameState(factionsConfig) {
+export const START_LOCATION_SCOPE = Object.freeze({
+    COUNTRY: 'COUNTRY',
+    TERRITORY: 'TERRITORY',
+});
+
+export const START_LOCATION_SELECTION_MODE = Object.freeze({
+    RANDOM: 'RANDOM',
+    SPECIFIC: 'SPECIFIC',
+});
+
+export const DEFAULT_START_LOCATION_CONFIG = Object.freeze({
+    startScope: START_LOCATION_SCOPE.COUNTRY,
+    selectionMode: START_LOCATION_SELECTION_MODE.RANDOM,
+    countryName: '',
+    territoryId: '',
+});
+
+export function normalizeStartLocationConfig(config = {}) {
+    const startScope = config.startScope === START_LOCATION_SCOPE.TERRITORY
+        ? START_LOCATION_SCOPE.TERRITORY
+        : START_LOCATION_SCOPE.COUNTRY;
+    const selectionMode = config.selectionMode === START_LOCATION_SELECTION_MODE.SPECIFIC
+        ? START_LOCATION_SELECTION_MODE.SPECIFIC
+        : START_LOCATION_SELECTION_MODE.RANDOM;
+
+    return {
+        ...DEFAULT_START_LOCATION_CONFIG,
+        startScope,
+        selectionMode,
+        countryName: typeof config.countryName === 'string' ? config.countryName : '',
+        territoryId: typeof config.territoryId === 'string' ? config.territoryId : '',
+    };
+}
+
+export function createInitialGameState(factionsConfig, startLocationConfig = DEFAULT_START_LOCATION_CONFIG) {
+    const normalizedStartLocationConfig = normalizeStartLocationConfig(startLocationConfig);
     const allTerritories = getAllTerritories();
     const connectedTerritories = getConnectedTerritories();
 
@@ -23,6 +63,7 @@ export function createInitialGameState(factionsConfig) {
         thoughtBubble: null,
         animationQueue: [],
         winner: null,
+        startLocationConfig: normalizedStartLocationConfig,
         // [v1.6] 当前活动危机
         activeCrisis: null, // { type: 'THE_AWAKENING', duration: 5, data: {} }
         turn: {
@@ -100,26 +141,45 @@ export function createInitialGameState(factionsConfig) {
         initialState.diplomaticTies[factionId] = {};
     });
 
-    const availableTerritories = connectedTerritories.length > 0
-        ? [...connectedTerritories]
-        : [...allTerritories];
-    Object.keys(initialState.factions).forEach(factionId => {
-        const randomIndex = Math.floor(Math.random() * availableTerritories.length);
-        const capitalId = availableTerritories.splice(randomIndex, 1)[0];
+    const factionIds = Object.keys(initialState.factions);
+    const playerFactionId = getPlayerStartFactionId(initialState.factions);
+    const occupiedTerritoryIds = new Set();
+    const playerStartingTerritoryIds = resolvePlayerStartingTerritoryIds(
+        normalizedStartLocationConfig,
+        allTerritories,
+        connectedTerritories,
+    );
+    const playerCapitalId = chooseCapitalTerritoryId(playerStartingTerritoryIds);
 
-        const capital = initialState.territories[capitalId];
-        capital.owner = factionId;
-        capital.population = Math.round(capital.population * 1.35);
-        capital.army.regulars = 25000;
-        capital.factories = capital.server_node_level >= 2 ? 2 : 1;
-        capital.civilian_factories = capital.server_node_level >= 1 ? 2 : 1;
-        capital.satisfaction = 80;
-        capital.is_capital = true;
-        capital.supply = 1000;
+    playerStartingTerritoryIds.forEach((territoryId) => {
+        claimTerritoryForFaction(initialState.territories[territoryId], playerFactionId, {
+            capital: territoryId === playerCapitalId,
+        });
+        occupiedTerritoryIds.add(territoryId);
+    });
+
+    const factionsNeedingRandomCapital = playerStartingTerritoryIds.length > 0
+        ? factionIds.filter((factionId) => factionId !== playerFactionId)
+        : factionIds;
+    const availableConnectedTerritories = connectedTerritories.filter((territoryId) => !occupiedTerritoryIds.has(territoryId));
+    const availableAllTerritories = allTerritories.filter((territoryId) => !occupiedTerritoryIds.has(territoryId));
+
+    factionsNeedingRandomCapital.forEach(factionId => {
+        const capitalId = takeRandomTerritory(availableConnectedTerritories)
+            || takeRandomTerritory(availableAllTerritories);
+
+        if (!capitalId) {
+            return;
+        }
+
+        claimTerritoryForFaction(initialState.territories[capitalId], factionId, { capital: true });
+        occupiedTerritoryIds.add(capitalId);
+        removeTerritoryId(availableConnectedTerritories, capitalId);
+        removeTerritoryId(availableAllTerritories, capitalId);
     });
 
     allTerritories
-        .filter((territoryId) => !Object.values(initialState.factions).some((faction) => initialState.territories[territoryId]?.owner === faction.id))
+        .filter((territoryId) => !initialState.territories[territoryId]?.owner)
         .forEach(territoryId => {
         const neutralTerritory = initialState.territories[territoryId];
         neutralTerritory.owner = null;
@@ -134,6 +194,136 @@ export function createInitialGameState(factionsConfig) {
     initialState.log.unshift({ turn: 1, message: `模拟开始！当前季节：春季` });
 
     return initialState;
+}
+
+function getPlayerStartFactionId(factions) {
+    const humanFaction = Object.values(factions).find((faction) => faction.isHuman);
+    return humanFaction?.id || Object.keys(factions)[0];
+}
+
+function resolvePlayerStartingTerritoryIds(startLocationConfig, allTerritories, connectedTerritories) {
+    if (startLocationConfig.startScope === START_LOCATION_SCOPE.TERRITORY) {
+        return resolveTerritoryStart(startLocationConfig, allTerritories, connectedTerritories);
+    }
+
+    return resolveCountryStart(startLocationConfig, allTerritories, connectedTerritories);
+}
+
+function resolveCountryStart(startLocationConfig, allTerritories, connectedTerritories) {
+    if (
+        startLocationConfig.selectionMode === START_LOCATION_SELECTION_MODE.SPECIFIC
+        && startLocationConfig.countryName
+    ) {
+        const specifiedTerritories = getTerritoriesByCountry(startLocationConfig.countryName);
+        if (specifiedTerritories.length > 0) {
+            return specifiedTerritories;
+        }
+    }
+
+    const baseTerritories = connectedTerritories.length > 0 ? connectedTerritories : allTerritories;
+    const candidateCountries = [...new Set(
+        baseTerritories
+            .map((territoryId) => getTerritoryDefinition(territoryId)?.countryName)
+            .filter(Boolean),
+    )];
+    const countryName = pickRandom(candidateCountries);
+
+    if (!countryName) {
+        return resolveTerritoryStart({
+            ...startLocationConfig,
+            startScope: START_LOCATION_SCOPE.TERRITORY,
+            selectionMode: START_LOCATION_SELECTION_MODE.RANDOM,
+        }, allTerritories, connectedTerritories);
+    }
+
+    return getTerritoriesByCountry(countryName);
+}
+
+function resolveTerritoryStart(startLocationConfig, allTerritories, connectedTerritories) {
+    if (
+        startLocationConfig.selectionMode === START_LOCATION_SELECTION_MODE.SPECIFIC
+        && allTerritories.includes(startLocationConfig.territoryId)
+    ) {
+        return [startLocationConfig.territoryId];
+    }
+
+    const baseTerritories = connectedTerritories.length > 0 ? connectedTerritories : allTerritories;
+    const randomTerritoryId = pickRandom(baseTerritories) || pickRandom(allTerritories);
+
+    return randomTerritoryId ? [randomTerritoryId] : [];
+}
+
+function chooseCapitalTerritoryId(territoryIds) {
+    return territoryIds
+        .map((territoryId) => ({
+            territoryId,
+            score: getTerritoryStartScore(territoryId),
+        }))
+        .sort((left, right) => (
+            right.score - left.score
+            || left.territoryId.localeCompare(right.territoryId)
+        ))[0]?.territoryId;
+}
+
+function getTerritoryStartScore(territoryId) {
+    const definition = getTerritoryDefinition(territoryId) || {};
+    return (
+        (definition.serverNodeLevel || 0) * 100000000
+        + (definition.moneyYield || 0) * 100000
+        + (definition.basePopulation || 0)
+    );
+}
+
+function claimTerritoryForFaction(territory, factionId, { capital = false } = {}) {
+    if (!territory || !factionId) {
+        return;
+    }
+
+    territory.owner = factionId;
+    territory.satisfaction = capital ? 80 : 68;
+    territory.supply = capital ? 1000 : Math.max(300, territory.supply);
+
+    if (capital) {
+        territory.population = Math.round(territory.population * 1.35);
+        territory.army.regulars = 25000;
+        territory.factories = territory.server_node_level >= 2 ? 2 : 1;
+        territory.civilian_factories = territory.server_node_level >= 1 ? 2 : 1;
+        territory.is_capital = true;
+        return;
+    }
+
+    territory.army.militia = Math.max(1800, Math.round(territory.population * 0.003));
+    if (territory.server_node_level >= 2) {
+        territory.factories = Math.max(territory.factories, 1);
+    }
+    if (territory.server_node_level >= 1) {
+        territory.civilian_factories = Math.max(territory.civilian_factories, 1);
+    }
+}
+
+function takeRandomTerritory(territoryIds) {
+    if (territoryIds.length === 0) {
+        return null;
+    }
+
+    const randomIndex = Math.floor(Math.random() * territoryIds.length);
+    const [territoryId] = territoryIds.splice(randomIndex, 1);
+    return territoryId;
+}
+
+function removeTerritoryId(territoryIds, territoryId) {
+    const index = territoryIds.indexOf(territoryId);
+    if (index >= 0) {
+        territoryIds.splice(index, 1);
+    }
+}
+
+function pickRandom(items) {
+    if (!items || items.length === 0) {
+        return null;
+    }
+
+    return items[Math.floor(Math.random() * items.length)];
 }
 
 export function calculateFactionTotals(factionId, territories) {

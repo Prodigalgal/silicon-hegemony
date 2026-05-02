@@ -5,6 +5,8 @@ export function createMockTerritoryCatalog() {
         Alpha: {
             id: 'Alpha',
             name: 'Alpha',
+            regionName: 'Alpha',
+            countryName: 'Country One',
             latitude: 40,
             longitude: 10,
             terrain: 'PLAINS',
@@ -15,6 +17,8 @@ export function createMockTerritoryCatalog() {
         Bravo: {
             id: 'Bravo',
             name: 'Bravo',
+            regionName: 'Bravo',
+            countryName: 'Country One',
             latitude: 15,
             longitude: 20,
             terrain: 'URBAN',
@@ -25,6 +29,8 @@ export function createMockTerritoryCatalog() {
         Charlie: {
             id: 'Charlie',
             name: 'Charlie',
+            regionName: 'Charlie',
+            countryName: 'Country Two',
             latitude: -10,
             longitude: 35,
             terrain: 'SWAMP',
@@ -35,6 +41,8 @@ export function createMockTerritoryCatalog() {
         Delta: {
             id: 'Delta',
             name: 'Delta',
+            regionName: 'Delta',
+            countryName: 'Country Three',
             latitude: 55,
             longitude: -5,
             terrain: 'MOUNTAIN',

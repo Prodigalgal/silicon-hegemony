@@ -1,10 +1,21 @@
 /* src/components/SetupScreen.jsx */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useDispatch } from 'react-redux';
 import { useGameClient } from '../hooks/useGameClient.js';
 import { COMMANDER_ARCHETYPES } from '../store/prompt';
 import { showSnackbar } from '../store/uiSlice';
 import { testAIConnection } from '../services/llmService';
+import { useTerritoryGeometryContext } from '../context/TerritoryGeometryContext.jsx';
+import {
+    buildCountrySelectionOptionsFromCatalog,
+    buildTerritorySelectionOptionsFromCatalog,
+} from '../game/mapUtils';
+import {
+    DEFAULT_START_LOCATION_CONFIG,
+    START_LOCATION_SCOPE,
+    START_LOCATION_SELECTION_MODE,
+    normalizeStartLocationConfig,
+} from '../game/utils';
 import {
     getProviderById,
     getProviderLabel,
@@ -39,6 +50,39 @@ const createInitialFactionConfig = (index, isHuman = false) => {
 const normalizeConfigMap = (configs = {}) => Object.fromEntries(
     Object.entries(configs).map(([id, config]) => [id, normalizeAiConfig(config)])
 );
+
+const getStoredFactionConfig = (savedData) => {
+    if (savedData?.factionsConfig && typeof savedData.factionsConfig === 'object') {
+        return savedData.factionsConfig;
+    }
+
+    return savedData && typeof savedData === 'object' ? savedData : {};
+};
+
+const getStoredStartLocationConfig = (savedData) => {
+    if (savedData?.startLocationConfig && typeof savedData.startLocationConfig === 'object') {
+        return normalizeStartLocationConfig(savedData.startLocationConfig);
+    }
+
+    return DEFAULT_START_LOCATION_CONFIG;
+};
+
+const getStartLocationSummary = (startLocationConfig, countryOptions, territoryOptions) => {
+    const normalizedConfig = normalizeStartLocationConfig(startLocationConfig);
+    const scopeLabel = normalizedConfig.startScope === START_LOCATION_SCOPE.COUNTRY ? '国家' : '行政区块';
+
+    if (normalizedConfig.selectionMode === START_LOCATION_SELECTION_MODE.RANDOM) {
+        return `随机${scopeLabel}`;
+    }
+
+    if (normalizedConfig.startScope === START_LOCATION_SCOPE.COUNTRY) {
+        const country = countryOptions.find((option) => option.countryName === normalizedConfig.countryName);
+        return country ? `指定国家：${country.label}` : '指定国家';
+    }
+
+    const territory = territoryOptions.find((option) => option.territoryId === normalizedConfig.territoryId);
+    return territory ? `指定行政区块：${territory.label}` : '指定行政区块';
+};
 
 function FactionConfigCard({ config, onConfigChange }) {
     // ... (保持不变，省略以节省篇幅，实际代码中请保留原样)
@@ -209,11 +253,22 @@ function AIServiceConfig({ factionsConfig, onConfigChange }) {
     );
 }
 
-function ReviewStep({ factionsConfig }) {
+function ReviewStep({ factionsConfig, startLocationConfig, countryOptions, territoryOptions }) {
     // ... (保持不变，请保留原样)
     return (
         <Stack spacing={2}>
             <Typography variant="h6">配置总览</Typography>
+            <Paper variant="outlined" sx={{ p: 1.5 }}>
+                <Typography variant="body1" sx={{ fontWeight: 'bold' }} component="div">
+                    玩家开局
+                    <Chip
+                        label={getStartLocationSummary(startLocationConfig, countryOptions, territoryOptions)}
+                        color="primary"
+                        size="small"
+                        sx={{ ml: 1 }}
+                    />
+                </Typography>
+            </Paper>
             {Object.values(factionsConfig).map(config => (
                 <Paper key={config.name} variant="outlined" sx={{ p: 1.5 }}>
                     <Typography variant="body1" sx={{ fontWeight: 'bold' }} component="div">
@@ -242,10 +297,25 @@ function ReviewStep({ factionsConfig }) {
 function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initialConfig, onConfigSave, onCancel, isSaving = false }) {
     const gameClient = useGameClient();
     const dispatch = useDispatch();
+    const { territoryCatalog } = useTerritoryGeometryContext();
     const [activeStep, setActiveStep] = useState(0);
     const [factionCount, setFactionCount] = useState(2);
     const [factionsConfig, setFactionsConfig] = useState({});
+    const [startLocationConfig, setStartLocationConfig] = useState(DEFAULT_START_LOCATION_CONFIG);
     const [loadStatus, setLoadStatus] = useState(''); // 'Loaded' or ''
+    const startLocationOptions = useMemo(() => {
+        if (!territoryCatalog) {
+            return {
+                countries: [],
+                territories: [],
+            };
+        }
+
+        return {
+            countries: buildCountrySelectionOptionsFromCatalog(territoryCatalog),
+            territories: buildTerritorySelectionOptionsFromCatalog(territoryCatalog),
+        };
+    }, [territoryCatalog]);
 
     const steps = ['全局设定', '势力配置', 'AI服务配置', '审阅与开始'];
 
@@ -270,13 +340,15 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
                 // 如果保存的数据是对象形式
                 if (savedData && typeof savedData === 'object') {
                     console.log("[日志][SetupScreen] 从本地存储加载配置。");
+                    const savedFactionConfig = getStoredFactionConfig(savedData);
                     // 恢复势力数量
-                    const savedCount = Object.keys(savedData).length;
+                    const savedCount = Object.keys(savedFactionConfig).length;
                     if (savedCount >= 2) {
                         initialCount = savedCount;
                         setFactionCount(savedCount);
                     }
-                    initialConfigs = normalizeConfigMap(savedData);
+                    initialConfigs = normalizeConfigMap(savedFactionConfig);
+                    setStartLocationConfig(getStoredStartLocationConfig(savedData));
                     setLoadStatus('配置已恢复');
                 }
             } catch (e) {
@@ -310,6 +382,50 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
         }
     }, [factionCount, isSingleFactionMode]);
 
+    useEffect(() => {
+        if (isSingleFactionMode) {
+            return;
+        }
+
+        setStartLocationConfig(prev => {
+            const normalizedConfig = normalizeStartLocationConfig(prev);
+
+            if (normalizedConfig.selectionMode !== START_LOCATION_SELECTION_MODE.SPECIFIC) {
+                return normalizedConfig;
+            }
+
+            if (
+                normalizedConfig.startScope === START_LOCATION_SCOPE.COUNTRY
+                && !normalizedConfig.countryName
+                && startLocationOptions.countries[0]
+            ) {
+                return {
+                    ...normalizedConfig,
+                    countryName: startLocationOptions.countries[0].countryName,
+                };
+            }
+
+            if (
+                normalizedConfig.startScope === START_LOCATION_SCOPE.TERRITORY
+                && !normalizedConfig.territoryId
+                && startLocationOptions.territories[0]
+            ) {
+                return {
+                    ...normalizedConfig,
+                    territoryId: startLocationOptions.territories[0].territoryId,
+                };
+            }
+
+            return normalizedConfig;
+        });
+    }, [
+        isSingleFactionMode,
+        startLocationConfig.startScope,
+        startLocationConfig.selectionMode,
+        startLocationOptions.countries,
+        startLocationOptions.territories,
+    ]);
+
     const handleConfigChange = (id, fieldOrConfig, value) => {
         setFactionsConfig(prev => {
             if (typeof fieldOrConfig === 'object' && fieldOrConfig !== null) {
@@ -318,6 +434,13 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
 
             return { ...prev, [id]: normalizeAiConfig({ ...prev[id], [fieldOrConfig]: value }) };
         });
+    };
+
+    const handleStartLocationChange = (field, value) => {
+        setStartLocationConfig(prev => normalizeStartLocationConfig({
+            ...prev,
+            [field]: value,
+        }));
     };
 
     // 清除缓存
@@ -330,14 +453,36 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
             defaults[`faction_${i + 1}`] = createInitialFactionConfig(i, i === 0);
         }
         setFactionsConfig(defaults);
+        setStartLocationConfig(DEFAULT_START_LOCATION_CONFIG);
         dispatch(showSnackbar({ message: "本地配置已清除，重置为默认。", severity: 'info' }));
     };
 
     const handleNext = () => setActiveStep((prev) => prev + 1);
     const handleBack = () => setActiveStep((prev) => prev - 1);
 
+    const getResolvedStartLocationConfig = () => {
+        const normalizedConfig = normalizeStartLocationConfig(startLocationConfig);
+
+        if (normalizedConfig.selectionMode !== START_LOCATION_SELECTION_MODE.SPECIFIC) {
+            return normalizedConfig;
+        }
+
+        if (normalizedConfig.startScope === START_LOCATION_SCOPE.COUNTRY) {
+            return normalizeStartLocationConfig({
+                ...normalizedConfig,
+                countryName: normalizedConfig.countryName || startLocationOptions.countries[0]?.countryName || '',
+            });
+        }
+
+        return normalizeStartLocationConfig({
+            ...normalizedConfig,
+            territoryId: normalizedConfig.territoryId || startLocationOptions.territories[0]?.territoryId || '',
+        });
+    };
+
     const handleStartGame = () => {
         const finalConfigsArray = Object.values(factionsConfig);
+        const finalStartLocationConfig = getResolvedStartLocationConfig();
 
         // 验证
         for (const config of finalConfigsArray) {
@@ -363,15 +508,21 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
 
         // [Feature 1] 保存配置到本地
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(factionsConfig));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                factionsConfig,
+                startLocationConfig: finalStartLocationConfig,
+            }));
             console.log("[日志][SetupScreen] 配置已保存到本地。");
         } catch (e) {
             console.warn("无法保存配置到本地存储", e);
         }
 
-        console.log("[日志][SetupScreen] 开始游戏，提交最终配置:", finalConfigsArray);
+        console.log("[日志][SetupScreen] 开始游戏，提交最终配置:", finalConfigsArray, finalStartLocationConfig);
         gameClient.setAiConfigurations(factionsConfig);
-        gameClient.startGame({ factionsConfig: finalConfigsArray });
+        gameClient.startGame({
+            factionsConfig: finalConfigsArray,
+            startLocationConfig: finalStartLocationConfig,
+        });
     };
 
     if (isSingleFactionMode) {
@@ -406,10 +557,19 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
     }
 
     const getStepContent = (step) => {
+        const normalizedStartLocationConfig = normalizeStartLocationConfig(startLocationConfig);
+        const isSpecificStart = normalizedStartLocationConfig.selectionMode === START_LOCATION_SELECTION_MODE.SPECIFIC;
+        const isCountryStart = normalizedStartLocationConfig.startScope === START_LOCATION_SCOPE.COUNTRY;
+        const menuProps = {
+            PaperProps: {
+                sx: { maxHeight: 360 },
+            },
+        };
+
         switch (step) {
             case 0:
                 return (
-                    <Box>
+                    <Stack spacing={2}>
                         <Stack direction="row" spacing={2} alignItems="center">
                             <TextField
                                 label="势力数量 (2-8)" type="number" value={factionCount}
@@ -426,7 +586,78 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
                             </Tooltip>
                         </Stack>
                         {loadStatus && <Typography variant="caption" color="success.main" sx={{mt:1, display:'block'}}>{loadStatus}</Typography>}
-                    </Box>
+                        <Paper variant="outlined" sx={{ p: 2 }}>
+                            <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 'bold' }}>
+                                玩家开局
+                            </Typography>
+                            <Grid container spacing={2}>
+                                <Grid size={{ xs: 12, md: 6 }}>
+                                    <FormControl fullWidth size="small">
+                                        <InputLabel>开局范围</InputLabel>
+                                        <Select
+                                            value={normalizedStartLocationConfig.startScope}
+                                            label="开局范围"
+                                            onChange={(e) => handleStartLocationChange('startScope', e.target.value)}
+                                        >
+                                            <MenuItem value={START_LOCATION_SCOPE.COUNTRY}>国家</MenuItem>
+                                            <MenuItem value={START_LOCATION_SCOPE.TERRITORY}>行政区块</MenuItem>
+                                        </Select>
+                                    </FormControl>
+                                </Grid>
+                                <Grid size={{ xs: 12, md: 6 }}>
+                                    <FormControl fullWidth size="small">
+                                        <InputLabel>选择方式</InputLabel>
+                                        <Select
+                                            value={normalizedStartLocationConfig.selectionMode}
+                                            label="选择方式"
+                                            onChange={(e) => handleStartLocationChange('selectionMode', e.target.value)}
+                                        >
+                                            <MenuItem value={START_LOCATION_SELECTION_MODE.RANDOM}>随机</MenuItem>
+                                            <MenuItem value={START_LOCATION_SELECTION_MODE.SPECIFIC}>指定</MenuItem>
+                                        </Select>
+                                    </FormControl>
+                                </Grid>
+                                {isSpecificStart && isCountryStart && (
+                                    <Grid size={{ xs: 12 }}>
+                                        <FormControl fullWidth size="small">
+                                            <InputLabel>指定国家</InputLabel>
+                                            <Select
+                                                value={normalizedStartLocationConfig.countryName || startLocationOptions.countries[0]?.countryName || ''}
+                                                label="指定国家"
+                                                MenuProps={menuProps}
+                                                onChange={(e) => handleStartLocationChange('countryName', e.target.value)}
+                                            >
+                                                {startLocationOptions.countries.map((option) => (
+                                                    <MenuItem key={option.countryName} value={option.countryName}>
+                                                        {option.label} ({option.territoryCount})
+                                                    </MenuItem>
+                                                ))}
+                                            </Select>
+                                        </FormControl>
+                                    </Grid>
+                                )}
+                                {isSpecificStart && !isCountryStart && (
+                                    <Grid size={{ xs: 12 }}>
+                                        <FormControl fullWidth size="small">
+                                            <InputLabel>指定行政区块</InputLabel>
+                                            <Select
+                                                value={normalizedStartLocationConfig.territoryId || startLocationOptions.territories[0]?.territoryId || ''}
+                                                label="指定行政区块"
+                                                MenuProps={menuProps}
+                                                onChange={(e) => handleStartLocationChange('territoryId', e.target.value)}
+                                            >
+                                                {startLocationOptions.territories.map((option) => (
+                                                    <MenuItem key={option.territoryId} value={option.territoryId}>
+                                                        {option.label}
+                                                    </MenuItem>
+                                                ))}
+                                            </Select>
+                                        </FormControl>
+                                    </Grid>
+                                )}
+                            </Grid>
+                        </Paper>
+                    </Stack>
                 );
             // Case 1, 2, 3 保持不变
             case 1:
@@ -445,7 +676,14 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
             case 2:
                 return <AIServiceConfig factionsConfig={factionsConfig} onConfigChange={handleConfigChange} />;
             case 3:
-                return <ReviewStep factionsConfig={factionsConfig} />;
+                return (
+                    <ReviewStep
+                        factionsConfig={factionsConfig}
+                        startLocationConfig={getResolvedStartLocationConfig()}
+                        countryOptions={startLocationOptions.countries}
+                        territoryOptions={startLocationOptions.territories}
+                    />
+                );
             default:
                 return '未知步骤';
         }

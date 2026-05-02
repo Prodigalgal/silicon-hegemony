@@ -28,7 +28,10 @@ export const startGame = createAsyncThunk(
     async (setupConfig, { rejectWithValue }) => {
         try {
             const engine = getEngineInstance();
-            let newInitialState = createInitialGameState(setupConfig.factionsConfig);
+            let newInitialState = createInitialGameState(
+                setupConfig.factionsConfig,
+                setupConfig.startLocationConfig,
+            );
             const finalState = engine.prepareTurn(newInitialState, 'faction_1');
             return finalState;
         } catch (error) {

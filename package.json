@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "test": "node --experimental-specifier-resolution=node --test",
     "preview": "next start --hostname 0.0.0.0 --port 5174",
-    "playwright:smoke": "node scripts/playwright-smoke.mjs"
+    "playwright:smoke": "node scripts/playwright-smoke.mjs",
+    "playwright:map": "node scripts/playwright-map-visual-smoke.mjs"
   },
   "dependencies": {
     "@babel/plugin-transform-react-jsx": "^7.27.1",
@@ -23,10 +24,9 @@
     "@stomp/stompjs": "^7.2.1",
     "chart.js": "^4.5.1",
     "d3-geo": "^3.1.1",
+    "earcut": "^3.0.2",
     "next": "^15.5.14",
     "openai": "^6.9.1",
-    "pixi-filters": "^6.1.4",
-    "pixi.js": "^8.14.2",
     "react": "^18.2.0",
     "react-chartjs-2": "^5.3.1",
     "react-dom": "^18.2.0",

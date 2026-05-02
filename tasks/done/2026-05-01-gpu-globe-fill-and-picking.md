@@ -2,11 +2,11 @@
 
 ## 状态
 
-- 当前状态：已完成
+- 当前状态：已完成并由稳定填充方案替代
 - 创建日期：2026-05-01
 - 关联需求：`docs/requirements/2026-05-01-gpu-globe-boundary-renderer.md`
 - 关联决策：`docs/decisions/2026-05-01-adopt-gpu-globe-renderer.md`
-- 前置任务：`tasks/in-progress/2026-05-01-gpu-globe-boundary-renderer.md`
+- 前置任务：`tasks/done/2026-05-01-gpu-globe-boundary-renderer.md`
 
 ## 背景
 
@@ -18,7 +18,7 @@
 2. 基于填充面片的 `faceIndex -> territoryId` 映射实现更准确的 hover/click。
 3. 支持政治、补给、经济、军事、赛博地图模式的基础填色。
 4. 保留边界线作为高精度轮廓层。
-5. 保留 Pixi fallback，不删除旧链路。
+5. Pixi fallback 不再保留，GPU globe 是唯一地图方向。
 
 ## 本轮范围
 
@@ -44,8 +44,8 @@
 
 ## 风险
 
-- 三角扇是第一阶段近似方案，极大区域或跨日期变更线区域可能存在轻微填充瑕疵。
-- 洞和内环暂不填充裁剪，后续需要更严谨的球面 triangulation。
+- 三角扇是第一阶段近似方案，极大区域、凹多边形、多环区域或跨日期变更线区域可能产生明显错乱三角形。
+- 洞和内环暂不填充裁剪，已确认不适合作为默认可见填充方案，后续需要更严谨的 triangulation 或离屏 picking。
 - 单一大 mesh 的颜色更新需要谨慎控制 attribute 更新频率。
 
 ## 验收标准
@@ -65,6 +65,9 @@
 - [x] 改用 faceIndex 命中 territory。
 - [x] 运行验证。
 - [x] 回写任务与需求文档。
+- [x] 根据用户反馈确认第二轮可见 fill mesh 存在视觉回归。
+- [x] 从默认 GPU 地图中移除第二轮可见 fill mesh 和 `faceIndex` picking。
+- [x] 通过地图视觉 smoke 验证回滚后的 GPU 地图仍非空且可拖拽。
 
 ## 遗漏事项跟踪
 
@@ -80,14 +83,18 @@
 
 ## 实现结果
 
-- `src/three/globeGeometry.js` 新增行政区球面 fill mesh 构建：
+- 已验证 `src/three/globeGeometry.js` 的行政区球面 fill mesh 试验方案：
   - 以 GeoJSON outer ring 生成球面三角扇。
   - 为每个三角面记录 `territoryId`。
-  - 新增 `fillPositions`、`fillTerritoryIdsByFace`、`buildFillColorBuffer`、`getTerritoryIdFromFace`。
-- `src/components/GpuGlobeMap.jsx` 新增行政区填充 mesh：
+  - 曾新增 `fillPositions`、`fillTerritoryIdsByFace`、`buildFillColorBuffer`、`getTerritoryIdFromFace`。
+- 根据 2026-05-01 用户反馈，该试验方案已从默认渲染路径移除：
+  - `src/three/globeGeometry.js` 不再构建可见 fill mesh。
+  - `src/components/GpuGlobeMap.jsx` 不再渲染三角扇 fill mesh。
+  - hover/click 暂时恢复到第一轮 GPU 的球面最近中心点近似。
+- 第二轮曾在 `src/components/GpuGlobeMap.jsx` 新增行政区填充 mesh：
   - 使用 `meshBasicMaterial` + `vertexColors` 渲染地图模式颜色。
   - 通过 `event.faceIndex` 反查行政区，实现比中心点近似更准确的 hover/click。
-  - 保留边界线和中心点，边界负责高精度轮廓，填充负责区域色和命中。
+  - 该实现因视觉错乱不再作为默认方案。
 
 ## 验证情况
 
@@ -95,6 +102,7 @@
 - `npm run build`：通过。
 - `npm run test`：通过，10 个测试全部通过。
 - `npm run playwright:smoke`：通过。
+- `npm run playwright:map`：通过，`brightRatio=0.3142`、`chromaRatio=0.0893`、`dragDiff=0.0142`。
 - GPU fill canvas 验证：
   - `canvas=1440x900`
   - `brightRatio=0.3125`
@@ -103,6 +111,32 @@
 
 ## 遗留问题
 
-- 当前 fill triangulation 是三角扇近似方案，复杂多边形、洞、跨日期变更线区域后续需要更严谨算法。
+- 当前 fill triangulation 是三角扇近似方案，复杂多边形、洞、跨日期变更线区域已出现视觉回归，需要从默认可见路径中移除或替换。
 - 前线、补给线、图标、天气、行动动画尚未迁移到 GPU globe。
 - 地图数据仍在运行时加载 10m GeoJSON，后续需要本地化、LOD、二进制化或 PMTiles/MVT。
+
+## 2026-05-01 回归记录
+
+- 用户反馈第二轮 GPU 地图显示有点错乱，没有第一轮 GPU 地图好。
+- 初步结论：可见 fill mesh 使用三角扇近似，容易在复杂行政区上生成跨区域三角形；该方案可作为技术试验，但不应继续作为默认可见渲染。
+- 修正方向：先恢复第一轮 GPU 地图的边界线 + 中心点视觉基线；精确 picking 改列为后续离屏 color picking / 空间索引任务。
+
+## 修正结果
+
+- 已从 `src/three/globeGeometry.js` 移除默认 fill mesh 构建输出。
+- 已从 `src/components/GpuGlobeMap.jsx` 移除 fill mesh 渲染、fill color buffer 更新和 `faceIndex` picking。
+- 当前 GPU 地图回到第一轮视觉基线：球体、边界线、中心点、拖拽旋转、最近中心点 hover/click。
+- 后续若继续做行政区面填充，需要采用更稳的方案：
+  - 构建期 planar/球面 triangulation，并处理洞、多环、跨经线。
+  - 或将可见填充与 picking 分离，使用离屏 color picking / 空间索引。
+
+## 2026-05-02 替代方案闭环
+
+- 精确 picking 已改为 `raycast -> lon/lat -> GeoJSON picking index`。
+- 稳定可见填充已由 `src/three/globeFillPreprocess.js` 接管：
+  - 使用 `earcut` 做 triangulation。
+  - 支持 holes、MultiPolygon、凹多边形和跨经线。
+  - 对大三角做细分，避免第二轮三角扇切球和跨区错乱。
+- 默认 GPU 地图已重新显示低透明度 fill layer。
+- fill mesh 不参与 picking，不恢复本任务中的 `faceIndex -> territoryId` 试验路径。
+- 该任务作为失败试验和回归记录关闭，后续以 `tasks/done/2026-05-01-gpu-map-accurate-picking-stable-fill.md` 为最终闭环记录。

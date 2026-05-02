@@ -5,7 +5,7 @@
 - 日期：2026-05-01
 - 决策状态：已采纳
 - 关联需求：`docs/requirements/2026-05-01-gpu-globe-boundary-renderer.md`
-- 关联任务：`tasks/in-progress/2026-05-01-gpu-globe-boundary-renderer.md`
+- 关联任务：`tasks/done/2026-05-01-gpu-globe-boundary-renderer.md`
 
 ## 决策
 
@@ -29,7 +29,7 @@
 
 ## 迁移原则
 
-- 分阶段推进，不一次性删除 Pixi 地图。
+- 分阶段推进；当前 Pixi fallback 已移除，后续不再维护旧 Pixi 地图链路。
 - 规则层和游戏状态继续保持框架无关。
 - 渲染层作为适配器，不把游戏规则写入 Three/R3F 组件。
 - 先做边界线和拖拽流畅性，再迁移填充、hover、前线、链接、图标、天气和动画。
@@ -37,8 +37,7 @@
 
 ## 后续动作
 
-1. 新增 GPU globe 渲染组件和球面几何工具。
-2. 接入 GameMap，保留 Pixi fallback。
-3. 通过构建和基础浏览器验证确认场景可见、非空、可拖拽。
-4. 后续补 LOD、GPU picking、区域填充与玩法图层迁移。
-
+1. GPU globe 渲染组件和球面几何工具已完成。
+2. GameMap 已切换为 GPU globe 唯一路径，Pixi fallback 已移除。
+3. 构建、基础浏览器验证和地图视觉 smoke 已通过。
+4. 后续继续补 LOD、二进制地图数据和玩法图层迁移。
