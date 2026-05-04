@@ -50,6 +50,54 @@ export function getTerritoriesByCountry(countryName) {
     return allTerritoryIds.filter((territoryId) => definitionsById[territoryId]?.countryName === countryName);
 }
 
+export function getCountryNameForTerritory(territoryId) {
+    return getTerritoryDefinition(territoryId)?.countryName || '';
+}
+
+export function getCountryViewCenter(countryName) {
+    const territoryIds = getTerritoriesByCountry(countryName);
+    if (territoryIds.length === 0) {
+        return null;
+    }
+
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    let totalWeight = 0;
+
+    territoryIds.forEach((territoryId) => {
+        const definition = getTerritoryDefinition(territoryId);
+        if (!definition || !Number.isFinite(definition.longitude) || !Number.isFinite(definition.latitude)) {
+            return;
+        }
+
+        const weight = Math.max(1, definition.area || 1);
+        const longitude = definition.longitude * Math.PI / 180;
+        const latitude = definition.latitude * Math.PI / 180;
+        const cosLatitude = Math.cos(latitude);
+
+        x += Math.cos(longitude) * cosLatitude * weight;
+        y += Math.sin(longitude) * cosLatitude * weight;
+        z += Math.sin(latitude) * weight;
+        totalWeight += weight;
+    });
+
+    if (totalWeight <= 0) {
+        return null;
+    }
+
+    const longitude = Math.atan2(y / totalWeight, x / totalWeight) * 180 / Math.PI;
+    const hypotenuse = Math.hypot(x / totalWeight, y / totalWeight);
+    const latitude = Math.atan2(z / totalWeight, hypotenuse) * 180 / Math.PI;
+
+    return {
+        countryName,
+        latitude,
+        longitude,
+        territoryIds,
+    };
+}
+
 export function getCountrySelectionOptions() {
     return buildCountrySelectionOptionsFromCatalog(requireTerritoryCatalog());
 }
@@ -111,7 +159,12 @@ export function getAdjacencySnapshot(territoryIds = null) {
 }
 
 export function hasSupplyLine(startTerritoryId, endTerritoryId, factionId, territories) {
-    if (!endTerritoryId || !territories[startTerritoryId]) return false;
+    if (!startTerritoryId || !endTerritoryId || !factionId) return false;
+
+    const startTerritory = territories[startTerritoryId];
+    const endTerritory = territories[endTerritoryId];
+    if (!startTerritory || !endTerritory) return false;
+    if (startTerritory.owner !== factionId || endTerritory.owner !== factionId) return false;
     if (startTerritoryId === endTerritoryId) return true;
 
     const queue = [startTerritoryId];
@@ -122,15 +175,17 @@ export function hasSupplyLine(startTerritoryId, endTerritoryId, factionId, terri
         const neighbors = getAdjacentTerritories(currentId);
 
         for (const neighborId of neighbors) {
+            const neighborTerritory = territories[neighborId];
+            if (!neighborTerritory || neighborTerritory.owner !== factionId || visited.has(neighborId)) {
+                continue;
+            }
+
             if (neighborId === endTerritoryId) {
                 return true;
             }
 
-            const neighborTerritory = territories[neighborId];
-            if (neighborTerritory && neighborTerritory.owner === factionId && !visited.has(neighborId)) {
-                visited.add(neighborId);
-                queue.push(neighborId);
-            }
+            visited.add(neighborId);
+            queue.push(neighborId);
         }
     }
 

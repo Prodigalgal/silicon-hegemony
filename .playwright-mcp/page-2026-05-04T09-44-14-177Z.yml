@@ -1,0 +1,88 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e26]:
+    - generic [ref=e28]:
+      - generic [ref=e29]: 语言
+      - group "语言" [ref=e30]:
+        - button "简体中文" [pressed] [ref=e31] [cursor=pointer]: 中文
+        - button "English" [ref=e32] [cursor=pointer]: EN
+    - heading "游戏设定" [level=1] [ref=e33]
+    - generic [ref=e34]:
+      - generic [ref=e36]:
+        - img [ref=e112]
+        - generic [ref=e42]: 全局设定
+      - generic [ref=e85]:
+        - img [ref=e179]
+        - generic [ref=e91]: 势力配置
+      - generic [ref=e94]:
+        - generic [ref=e95]:
+          - img [ref=e97]:
+            - generic [ref=e99]: "3"
+          - generic [ref=e101]: AI 服务配置
+        - generic [ref=e184]:
+          - generic [ref=e186]:
+            - generic [ref=e187]:
+              - heading "Faction 1 - OpenAI-Compatible 配置" [level=6] [ref=e188]
+              - generic [ref=e189]:
+                - generic [ref=e190]:
+                  - generic [ref=e191]: 模型名称
+                  - generic [ref=e192]:
+                    - textbox "模型名称" [ref=e193]: gpt-4.1-mini
+                    - group:
+                      - generic: 模型名称
+                  - paragraph [ref=e194]: 默认使用 gemma-4-26b-a4b-it，也可填写兼容 OpenAI Chat Completions 的模型名称。
+                - generic [ref=e195]:
+                  - generic [ref=e196]: 服务端点 (Base URL)
+                  - generic [ref=e197]:
+                    - textbox "服务端点 (Base URL)" [ref=e198]:
+                      - /placeholder: https://ai.mnnu.eu.org/v1
+                      - text: https://api.openai.com/v1
+                    - group:
+                      - generic: 服务端点 (Base URL)
+                  - paragraph [ref=e199]: 默认使用本地配置的 OpenAI-compatible 网关，也支持替换为其他兼容服务。
+                - generic [ref=e200]:
+                  - generic [ref=e201]:
+                    - text: API Key / Gateway Client Token
+                    - generic [ref=e202]: "*"
+                  - generic [ref=e203]:
+                    - textbox "API Key / Gateway Client Token" [ref=e204]: __LEGACY_SERVER_DEFAULT__
+                    - group:
+                      - generic: API Key / Gateway Client Token *
+                  - paragraph [ref=e205]: 如果接的是 ai-gateway，这里直接填写 gateway client token。
+                - button "测试连接" [ref=e207] [cursor=pointer]: 测试连接
+            - generic [ref=e208]:
+              - heading "Faction 2 - OpenAI-Compatible 配置" [level=6] [ref=e209]
+              - generic [ref=e210]:
+                - generic [ref=e211]:
+                  - generic [ref=e212]: 模型名称
+                  - generic [ref=e213]:
+                    - textbox "模型名称" [ref=e214]: gpt-4.1-mini
+                    - group:
+                      - generic: 模型名称
+                  - paragraph [ref=e215]: 默认使用 gemma-4-26b-a4b-it，也可填写兼容 OpenAI Chat Completions 的模型名称。
+                - generic [ref=e216]:
+                  - generic [ref=e217]: 服务端点 (Base URL)
+                  - generic [ref=e218]:
+                    - textbox "服务端点 (Base URL)" [ref=e219]:
+                      - /placeholder: https://ai.mnnu.eu.org/v1
+                      - text: https://api.openai.com/v1
+                    - group:
+                      - generic: 服务端点 (Base URL)
+                  - paragraph [ref=e220]: 默认使用本地配置的 OpenAI-compatible 网关，也支持替换为其他兼容服务。
+                - generic [ref=e221]:
+                  - generic [ref=e222]:
+                    - text: API Key / Gateway Client Token
+                    - generic [ref=e223]: "*"
+                  - generic [ref=e224]:
+                    - textbox "API Key / Gateway Client Token" [ref=e225]: "156151"
+                    - group:
+                      - generic: API Key / Gateway Client Token *
+                  - paragraph [ref=e226]: 如果接的是 ai-gateway，这里直接填写 gateway client token。
+                - button "测试连接" [ref=e228] [cursor=pointer]
+          - generic [ref=e230]:
+            - button "下一步" [ref=e231] [cursor=pointer]
+            - button "上一步" [ref=e232] [cursor=pointer]
+      - generic [ref=e105]:
+        - img [ref=e107]:
+          - generic [ref=e109]: "4"
+        - generic [ref=e111]: 审阅与开始
+  - alert [ref=e3]

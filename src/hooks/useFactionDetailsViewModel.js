@@ -5,6 +5,7 @@
 
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { useI18n } from '../i18n/I18nContext.jsx';
 import {
     selectFactionById,
     selectControlledTerritories,
@@ -14,6 +15,7 @@ import {
 import { TECH_DOCTRINES, GENERAL_TRAITS } from '../game/constants';
 
 export function useFactionDetailsViewModel(factionId) {
+    const { t } = useI18n();
     const faction = useSelector(state => selectFactionById(state, factionId));
     const controlledTerritories = useSelector(state => selectControlledTerritories(state, factionId));
     const factionStats = useSelector(state => selectFactionStats(state, factionId));
@@ -26,7 +28,7 @@ export function useFactionDetailsViewModel(factionId) {
         const { regulars, militia } = faction.totalArmy;
         const totalArmyCount = regulars + militia;
 
-        let doctrineName = "未选择路线";
+        let doctrineName = t('faction.noDoctrine');
         let techInfo = "Tech Level 0";
         if (faction.doctrine && TECH_DOCTRINES[faction.doctrine]) {
             doctrineName = TECH_DOCTRINES[faction.doctrine].name;
@@ -42,14 +44,14 @@ export function useFactionDetailsViewModel(factionId) {
         }));
 
         const stats = [
-            { label: "💰 金钱", value: faction.money.toLocaleString() },
-            { label: "🔋 算力 (CP)", value: faction.computing_power.toLocaleString() },
-            { label: "📦 总补给", value: factionStats.totalSupply.toLocaleString() },
-            { label: "🌍 领土数量", value: factionStats.territoryCount },
-            { label: "👥 总人口", value: faction.totalPopulation.toLocaleString() },
-            { label: "😊 平均满意度", value: `${faction.avgSatisfaction}%` },
-            { label: "🔬 战略路线", value: doctrineName },
-            { label: "📈 科技等级", value: techInfo },
+            { label: t('faction.stat.money'), value: faction.money.toLocaleString() },
+            { label: t('faction.stat.compute'), value: faction.computing_power.toLocaleString() },
+            { label: t('faction.stat.supply'), value: factionStats.totalSupply.toLocaleString() },
+            { label: t('faction.stat.territories'), value: factionStats.territoryCount },
+            { label: t('faction.stat.population'), value: faction.totalPopulation.toLocaleString() },
+            { label: t('faction.stat.satisfaction'), value: `${faction.avgSatisfaction}%` },
+            { label: t('faction.stat.doctrine'), value: doctrineName },
+            { label: t('faction.stat.tech'), value: techInfo },
         ];
 
         const armyBreakdown = {
@@ -63,34 +65,34 @@ export function useFactionDetailsViewModel(factionId) {
         // 创建一个副本进行排序，避免修改 Redux 状态（虽然 filter 返回的是新数组，但为了严谨）
         const formattedTerritories = [...controlledTerritories]
             .sort((a, b) => b.is_capital - a.is_capital)
-            .map(t => ({
-                id: t.id,
-                name: `${t.id}`,
-                isCapital: t.is_capital,
-                hasGeneral: !!t.generalId,
+            .map(territory => ({
+                id: territory.id,
+                name: `${territory.id}`,
+                isCapital: territory.is_capital,
+                hasGeneral: !!territory.generalId,
                 chips: [
-                    { title: "人口", label: `👥 ${t.population.toLocaleString()}`, color: "default" },
-                    { title: "驻军", label: `⚔️ ${(t.army.regulars + t.army.militia).toLocaleString()}`, color: "default" },
-                    { title: "满意度", label: `😊 ${t.satisfaction}`, color: "default" },
-                    { title: "本地补给", label: `📦 ${t.supply || 0}`, color: "default" },
-                    { title: "节点等级", label: `📡 Lv.${t.server_node_level}`, color: "info" },
-                    { title: "军工厂", label: `🏭 ${t.factories}`, color: "default" },
-                    { title: "防御工事", label: `🛡️ ${t.fort_level}`, color: "default" },
-                    ...(t.has_supply_shortage ? [{ title: "补给短缺", label: '补给短缺', color: 'warning', variant: 'outlined' }] : []),
-                    ...(t.sabotaged_turns > 0 ? [{ title: "被破坏", label: `被破坏 (${t.sabotaged_turns})`, color: 'error', variant: 'outlined' }] : []),
-                    ...(t.is_blackout ? [{ title: "停电", label: '🚫 停电', color: 'error', variant: 'filled' }] : [])
+                    { title: t('faction.chip.population'), label: `👥 ${territory.population.toLocaleString()}`, color: "default" },
+                    { title: t('faction.chip.garrison'), label: `⚔️ ${(territory.army.regulars + territory.army.militia).toLocaleString()}`, color: "default" },
+                    { title: t('faction.chip.satisfaction'), label: `😊 ${territory.satisfaction}`, color: "default" },
+                    { title: t('faction.chip.localSupply'), label: `📦 ${territory.supply || 0}`, color: "default" },
+                    { title: t('faction.chip.node'), label: `📡 Lv.${territory.server_node_level}`, color: "info" },
+                    { title: t('faction.chip.factory'), label: `🏭 ${territory.factories}`, color: "default" },
+                    { title: t('faction.chip.fort'), label: `🛡️ ${territory.fort_level}`, color: "default" },
+                    ...(territory.has_supply_shortage ? [{ title: t('faction.chip.shortage'), label: t('faction.chip.shortage'), color: 'warning', variant: 'outlined' }] : []),
+                    ...(territory.sabotaged_turns > 0 ? [{ title: t('faction.chip.sabotaged'), label: `${t('faction.chip.sabotaged')} (${territory.sabotaged_turns})`, color: 'error', variant: 'outlined' }] : []),
+                    ...(territory.is_blackout ? [{ title: t('faction.chip.blackout'), label: `🚫 ${t('faction.chip.blackout')}`, color: 'error', variant: 'filled' }] : [])
                 ]
             }));
 
         return {
             name: faction.name,
             color: faction.color,
-            commanderName: aiConfig.isHuman ? '玩家' : (aiConfig.commanderName || '未知'),
+            commanderName: aiConfig.isHuman ? t('common.player') : (aiConfig.commanderName || t('common.unknown')),
             stats,
             armyBreakdown,
             // [修复] 这里必须返回 formattedTerritories，而不是原始的 controlledTerritories
             controlledTerritories: formattedTerritories,
             generals,
         };
-    }, [faction, controlledTerritories, factionStats, rawAiConfig]);
+    }, [faction, controlledTerritories, factionStats, rawAiConfig, t]);
 }

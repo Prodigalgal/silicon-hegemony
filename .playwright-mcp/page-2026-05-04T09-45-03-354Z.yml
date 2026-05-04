@@ -1,0 +1,180 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - alert [ref=e422]:
+      - img [ref=e424]
+      - generic [ref=e426]: "为势力 faction_2 的AI决策生成失败: 与 OpenAI-Compatible 通信失败: Incorrect API key provided: 156151. You can find your API key at https://platform.openai.com/account/api-keys."
+      - button "Close" [ref=e428] [cursor=pointer]:
+        - img [ref=e429]
+    - generic [ref=e264]:
+      - application "GPU 球体地图" [ref=e267]:
+        - generic [ref=e271]:
+          - button "缩小地图" [ref=e272] [cursor=pointer]:
+            - img [ref=e273]
+          - paragraph [ref=e275]: 59%
+          - button "放大地图" [ref=e276] [cursor=pointer]:
+            - img [ref=e277]
+          - button "重置地图缩放" [ref=e279] [cursor=pointer]:
+            - img [ref=e280]
+      - generic:
+        - generic: 战情同步
+        - generic:
+          - generic: T1
+        - generic:
+          - generic: "AI 思考中: 0"
+        - generic:
+          - generic: 实时模拟
+        - generic:
+          - generic: Ops 0
+      - generic [ref=e282]:
+        - heading "COMMS LOG // T1" [level=6] [ref=e284]
+        - generic [ref=e286]:
+          - 'heading "回合: 1 - 事件日志" [level=2] [ref=e287]'
+          - generic [ref=e288]:
+            - generic [ref=e431]:
+              - generic [ref=e432]:
+                - generic [ref=e433]: D1
+                - generic [ref=e435]: AI
+                - generic [ref=e437]: WARNING
+              - paragraph [ref=e438]: Faction 2 思考失败
+              - paragraph [ref=e439]: "为势力 faction_2 的AI决策生成失败: 与 OpenAI-Compatible 通信失败: Incorrect API key provided: 156151. You can find your API key at https://platform.openai.com/account/api-keys. ×2"
+            - generic [ref=e440]:
+              - generic [ref=e441]:
+                - generic [ref=e442]: D1
+                - generic [ref=e444]: AI
+                - generic [ref=e446]: WARNING
+              - paragraph [ref=e447]: Faction 1 思考失败
+              - paragraph [ref=e448]: "为势力 faction_1 的AI决策生成失败: 与 OpenAI-Compatible 通信失败: Incorrect API key provided: sk-gw-03*******************************************jRIp. You can find your API key at https://platform.openai.com/account/api-keys. ×2"
+            - generic [ref=e289]:
+              - generic [ref=e290]:
+                - generic [ref=e291]: D1
+                - generic [ref=e293]: SYSTEM
+                - generic [ref=e295]: INFO
+              - paragraph [ref=e296]: 实时制模拟启动
+              - paragraph [ref=e297]: 本局已进入 AI 看海实时沙盘，回合制入口已停用。
+            - generic [ref=e298]:
+              - generic [ref=e299]:
+                - generic [ref=e300]: D1
+                - generic [ref=e302]: SYSTEM
+                - generic [ref=e304]: INFO
+              - paragraph [ref=e305]: 模拟开始
+              - paragraph [ref=e306]: AI 看海实时沙盘已初始化。
+      - generic [ref=e307]:
+        - generic [ref=e309]:
+          - heading "COMMAND CENTER" [level=6] [ref=e310]
+          - group "语言" [ref=e312]:
+            - button "简体中文" [pressed] [ref=e313] [cursor=pointer]:
+              - img [ref=e314]
+            - button "English" [ref=e316] [cursor=pointer]: EN
+        - generic [ref=e318]:
+          - tablist "info panel tabs" [ref=e322]:
+            - tab "全局" [selected] [ref=e323] [cursor=pointer]
+            - tab "图表" [ref=e324] [cursor=pointer]
+            - tab "势力" [ref=e325] [cursor=pointer]
+          - tabpanel "全局" [ref=e327]:
+            - generic [ref=e329]:
+              - generic [ref=e330]:
+                - heading "游戏控制" [level=6] [ref=e331]
+                - paragraph [ref=e332]: 第 1 日 · realtime_running
+                - generic [ref=e333]:
+                  - button "暂停" [ref=e334] [cursor=pointer]:
+                    - img [ref=e336]
+                    - text: 暂停
+                  - button "重置" [ref=e338] [cursor=pointer]:
+                    - img [ref=e340]
+                    - text: 重置
+                - generic [ref=e342]:
+                  - button "保存游戏" [ref=e343] [cursor=pointer]:
+                    - img [ref=e345]
+                    - text: 保存游戏
+                  - button "读取游戏" [ref=e347] [cursor=pointer]:
+                    - img [ref=e349]
+                    - text: 读取游戏
+                  - button "保存并退出" [ref=e351] [cursor=pointer]:
+                    - img [ref=e353]
+                    - text: 保存并退出
+              - separator [ref=e355]
+              - generic [ref=e356]:
+                - heading "AI 状态" [level=6] [ref=e357]
+                - generic [ref=e358]:
+                  - generic [ref=e359]:
+                    - paragraph [ref=e360]: Faction 1
+                    - generic [ref=e362]: cooldown
+                  - generic [ref=e363]:
+                    - paragraph [ref=e364]: Faction 2
+                    - generic [ref=e366]: cooldown
+              - separator [ref=e367]
+              - generic [ref=e368]:
+                - heading "AI 决策解释" [level=6] [ref=e369]
+                - generic [ref=e370]:
+                  - generic [ref=e449]:
+                    - generic [ref=e450]:
+                      - paragraph [ref=e451]: Faction 2
+                      - generic [ref=e453]: failed
+                    - generic [ref=e454]: 暂无推理摘要。
+                    - generic [ref=e455]: "准入: 0 接受 / 0 推迟 / 1 拒绝"
+                  - generic [ref=e456]:
+                    - generic [ref=e457]:
+                      - paragraph [ref=e458]: Faction 1
+                      - generic [ref=e460]: failed
+                    - generic [ref=e461]: 暂无推理摘要。
+                    - generic [ref=e462]: "准入: 0 接受 / 0 推迟 / 1 拒绝"
+                  - generic [ref=e463]:
+                    - generic [ref=e464]:
+                      - paragraph [ref=e465]: Faction 2
+                      - generic [ref=e467]: failed
+                    - generic [ref=e468]: 暂无推理摘要。
+                    - generic [ref=e469]: "准入: 0 接受 / 0 推迟 / 1 拒绝"
+                  - generic [ref=e470]:
+                    - generic [ref=e471]:
+                      - paragraph [ref=e472]: Faction 1
+                      - generic [ref=e474]: failed
+                    - generic [ref=e475]: 暂无推理摘要。
+                    - generic [ref=e476]: "准入: 0 接受 / 0 推迟 / 1 拒绝"
+              - separator [ref=e372]
+              - generic [ref=e373]:
+                - heading "观战热点" [level=6] [ref=e374]
+                - paragraph [ref=e376]: 暂无热点。
+              - separator [ref=e377]
+              - generic [ref=e378]:
+                - heading "Operation 队列" [level=6] [ref=e379]
+                - paragraph [ref=e381]: 暂无运行或排队的 operation。
+              - separator [ref=e382]
+              - generic [ref=e383]:
+                - heading "世界事件" [level=6] [ref=e384]
+                - generic [ref=e385]:
+                  - generic [ref=e477]:
+                    - paragraph [ref=e478]: Faction 2 思考失败
+                    - text: "为势力 faction_2 的AI决策生成失败: 与 OpenAI-Compatible 通信失败: Incorrect API key provided: 156151. You can find your API key at https://platform.openai.com/account/api-keys."
+                  - generic [ref=e479]:
+                    - paragraph [ref=e480]: Faction 1 思考失败
+                    - text: "为势力 faction_1 的AI决策生成失败: 与 OpenAI-Compatible 通信失败: Incorrect API key provided: sk-gw-03*******************************************jRIp. You can find your API key at https://platform.openai.com/account/api-keys."
+                  - generic [ref=e386]:
+                    - paragraph [ref=e387]: 实时制模拟启动
+                    - text: 本局已进入 AI 看海实时沙盘，回合制入口已停用。
+                  - generic [ref=e388]:
+                    - paragraph [ref=e389]: 模拟开始
+                    - text: AI 看海实时沙盘已初始化。
+              - separator [ref=e390]
+              - heading "历史回溯" [level=6] [ref=e392]
+          - tabpanel "图表"
+          - tabpanel "势力"
+      - generic [ref=e394]:
+        - group "地图模式" [ref=e395]:
+          - button "political" [pressed] [ref=e396] [cursor=pointer]:
+            - img [ref=e397]
+          - button "supply" [ref=e399] [cursor=pointer]:
+            - img [ref=e400]
+          - button "economic" [ref=e402] [cursor=pointer]:
+            - img [ref=e403]
+          - button "military" [ref=e405] [cursor=pointer]:
+            - img [ref=e406]
+          - button "cyber" [ref=e408] [cursor=pointer]:
+            - img [ref=e409]
+        - generic "图例" [ref=e412]:
+          - generic [ref=e413]: 图例
+          - generic "中立/无人控制" [ref=e414]: 中立/无人控制
+          - generic "势力控制" [ref=e416]: 势力控制
+          - generic "当前选中" [ref=e418]: 当前选中
+  - alert [ref=e3]
+  - tooltip "重置地图缩放" [ref=e481]:
+    - generic [ref=e482]: 重置地图缩放

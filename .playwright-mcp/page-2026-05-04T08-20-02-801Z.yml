@@ -1,0 +1,81 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e35]:
+    - generic [ref=e37]:
+      - generic [ref=e38]: 语言
+      - group "语言" [ref=e39]:
+        - button "简体中文" [pressed] [ref=e40] [cursor=pointer]: 中文
+        - button "English" [ref=e41] [cursor=pointer]: EN
+    - heading "游戏设定" [level=1] [ref=e42]
+    - generic [ref=e43]:
+      - generic [ref=e45]:
+        - img [ref=e121]
+        - generic [ref=e51]: 全局设定
+      - generic [ref=e93]:
+        - generic [ref=e94]:
+          - img [ref=e96]:
+            - generic [ref=e98]: "2"
+          - generic [ref=e100]: 势力配置
+        - generic [ref=e126]:
+          - generic [ref=e128]:
+            - generic [ref=e130]:
+              - heading "势力 1" [level=6] [ref=e131]
+              - generic [ref=e132]:
+                - generic [ref=e133] [cursor=pointer]:
+                  - generic [ref=e134]:
+                    - checkbox "由玩家控制" [checked] [ref=e135]
+                    - img [ref=e136]
+                  - generic [ref=e139]:
+                    - img [ref=e140]
+                    - text: 由玩家控制
+                - generic [ref=e142]:
+                  - generic [ref=e143]: 势力名称
+                  - generic [ref=e144]:
+                    - textbox "势力名称" [ref=e145]: Faction 1
+                    - group:
+                      - generic: 势力名称
+            - generic [ref=e147]:
+              - heading "势力 2" [level=6] [ref=e148]
+              - generic [ref=e149]:
+                - generic [ref=e150] [cursor=pointer]:
+                  - generic [ref=e151]:
+                    - checkbox "由 AI 控制" [ref=e152]
+                    - img [ref=e153]
+                  - generic [ref=e156]:
+                    - img [ref=e157]
+                    - text: 由 AI 控制
+                - generic [ref=e159]:
+                  - generic [ref=e160]: 势力名称
+                  - generic [ref=e161]:
+                    - textbox "势力名称" [ref=e162]: Faction 2
+                    - group:
+                      - generic: 势力名称
+                - generic [ref=e163]:
+                  - generic [ref=e164]: 指挥官原型
+                  - generic [ref=e165]:
+                    - combobox [ref=e166] [cursor=pointer]: Economic Industrialist
+                    - textbox: Economic Industrialist
+                    - img
+                    - group:
+                      - generic: 指挥官原型
+                - generic "你的目标是建立一个经济帝国。优先考虑能带来长期金钱收益的行动。积极寻求和平与贸易协定以避免代价高昂的战争。你会根据国库情况灵活调整税率。间谍活动对你而言是保护和扩张商业利益的必要工具，你会倾向于窃取资金或破坏对手的经济。" [ref=e167]:
+                  - generic: 补充策略 (可选)
+                  - generic [ref=e168]:
+                    - textbox "补充策略 (可选)" [ref=e169]:
+                      - /placeholder: 在此处为 AI 追加额外指令或目标...
+                    - group:
+                      - generic: 补充策略 (可选)
+                  - paragraph [ref=e170]: "基础策略: 你的目标是建立一个经济帝国。优先考虑能带来长期金钱收益的行动。积极寻求和平与贸易协定以避免代价高昂的..."
+          - generic [ref=e172]:
+            - button "下一步" [ref=e173] [cursor=pointer]
+            - button "上一步" [ref=e174] [cursor=pointer]
+      - generic [ref=e104]:
+        - img [ref=e106]:
+          - generic [ref=e108]: "3"
+        - generic [ref=e110]: AI 服务配置
+      - generic [ref=e114]:
+        - img [ref=e116]:
+          - generic [ref=e118]: "4"
+        - generic [ref=e120]: 审阅与开始
+  - button "Open Next.js Dev Tools" [ref=e29] [cursor=pointer]:
+    - img [ref=e30]
+  - alert [ref=e33]

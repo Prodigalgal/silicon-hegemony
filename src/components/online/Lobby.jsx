@@ -10,6 +10,7 @@ import { useGameClient } from '../../hooks/useGameClient';
 import { showSnackbar } from '../../store/uiSlice';
 import SetupScreen from '../SetupScreen';
 import { Box, Button, Chip, Container, Grid, List, ListItem, ListItemIcon, ListItemText, Paper, Stack, Typography, Tooltip, IconButton, CircularProgress } from '@mui/material';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
@@ -18,6 +19,7 @@ import EditIcon from '@mui/icons-material/Edit';
 function Lobby() {
     const gameClient = useGameClient();
     const dispatch = useDispatch();
+    const { t } = useI18n();
     const { roomId, roomName, hostPlayerId, players, factionsConfig } = useSelector(selectRoom);
     const { id: myId } = useSelector(selectUser);
     const myPlayerInfo = players.find(p => p.id === myId);
@@ -38,7 +40,7 @@ function Lobby() {
             gameClient.startGame();
             console.log("[日志][Lobby] 开始游戏指令已发送。");
         } else {
-            const errorMsg = '需要至少2名玩家且所有玩家都已准备！';
+            const errorMsg = t('online.startBlocked');
             dispatch(showSnackbar({ message: errorMsg, severity: 'warning' }));
             console.warn(`[日志][Lobby] 开始游戏失败: ${errorMsg}`);
         }
@@ -96,9 +98,9 @@ function Lobby() {
             <Paper elevation={3} sx={{ p: 4, borderRadius: 2 }}>
                 <Typography variant="h4" component="h1" gutterBottom align="center">{roomName}</Typography>
                 <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', mb: 4 }}>
-                    <Typography variant="subtitle1" color="text.secondary">房间ID:</Typography>
+                    <Typography variant="subtitle1" color="text.secondary">{t('online.roomId')}</Typography>
                     <Chip label={roomId} variant="outlined" sx={{ mx: 1, fontSize: '1.1rem', borderColor: 'primary.main' }} />
-                    <Tooltip title={copied ? "已复制!" : "复制ID"}>
+                    <Tooltip title={copied ? t('online.copied') : t('online.copyId')}>
                         <IconButton onClick={handleCopyRoomId} size="small">
                             <ContentCopyIcon />
                         </IconButton>
@@ -108,16 +110,16 @@ function Lobby() {
                 <Grid container spacing={4}>
                     {/* [MUI v2 Grid Fix] 使用 size */}
                     <Grid size={{ xs: 12, md: 7 }}>
-                        <Typography variant="h6" gutterBottom>玩家列表 ({players.length}/8)</Typography>
+                        <Typography variant="h6" gutterBottom>{t('online.playerList', { count: players.length })}</Typography>
                         <List component={Paper} variant="outlined" sx={{ bgcolor: 'background.default' }}>
                             {players.map(p => {
                                 let statusIcon, statusChip;
                                 if (p.status === 'configuring_ai') {
                                     statusIcon = <EditIcon color="warning" />;
-                                    statusChip = <Chip label='配置中...' color='warning' size="small" />;
+                                    statusChip = <Chip label={t('common.configuring')} color='warning' size="small" />;
                                 } else {
                                     statusIcon = p.isReady ? <CheckCircleIcon color="success" /> : <CancelIcon color="disabled" />;
-                                    statusChip = <Chip label={p.isReady ? '已准备' : '未准备'} color={p.isReady ? 'success' : 'default'} size="small" />;
+                                    statusChip = <Chip label={p.isReady ? t('common.ready') : t('common.unready')} color={p.isReady ? 'success' : 'default'} size="small" />;
                                 }
 
                                 return (
@@ -125,7 +127,7 @@ function Lobby() {
                                         <ListItemIcon>{statusIcon}</ListItemIcon>
                                         <ListItemText
                                             primary={`${p.name} ${p.id === hostPlayerId ? '👑' : ''}`}
-                                            secondary={p.factionId ? (factionsConfig[p.factionId]?.name || p.factionId) : '观战'}
+                                            secondary={p.factionId ? (factionsConfig[p.factionId]?.name || p.factionId) : t('online.spectating')}
                                             primaryTypographyProps={{ fontWeight: 'bold' }}
                                             secondaryTypographyProps={{ color: factionsConfig[p.factionId]?.color || 'text.secondary' }}
                                         />
@@ -137,7 +139,7 @@ function Lobby() {
                     </Grid>
                     <Grid size={{ xs: 12, md: 5 }}>
                         <Typography variant="h6" gutterBottom>
-                            {myPlayerInfo?.factionId ? `你已认领: ${factionsConfig[myPlayerInfo.factionId]?.name}` : "认领你的势力"}
+                            {myPlayerInfo?.factionId ? t('online.claimed', { name: factionsConfig[myPlayerInfo.factionId]?.name }) : t('online.claimFaction')}
                         </Typography>
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                             {!myPlayerInfo?.factionId && availableFactions.map(fid => (
@@ -155,18 +157,18 @@ function Lobby() {
 
                 <Stack direction="row" spacing={2} justifyContent="center" sx={{ mt: 4, pt: 3, borderTop: 1, borderColor: 'divider' }}>
                     <Button variant="outlined" onClick={handleEnterConfig} disabled={!myPlayerInfo?.factionId || isConfiguring}>
-                        配置AI策略
+                        {t('online.configureAi')}
                     </Button>
                     <Button variant="contained" onClick={() => {
                         const nextReadyState = !myPlayerInfo?.isReady;
                         console.log(`[日志][Lobby] 玩家 ${myId} 设置准备状态为: ${nextReadyState}`);
                         gameClient.setReady(nextReadyState);
                     }} color={myPlayerInfo?.isReady ? 'secondary' : 'primary'}>
-                        {myPlayerInfo?.isReady ? '取消准备' : '准备就绪'}
+                        {myPlayerInfo?.isReady ? t('online.cancelReady') : t('online.readyUp')}
                     </Button>
                     {isHost && (
                         <Button variant="contained" color="success" onClick={handleStartGame} disabled={!allReady} sx={{ fontWeight: 'bold' }}>
-                            开始游戏
+                            {t('online.startGame')}
                         </Button>
                     )}
                 </Stack>

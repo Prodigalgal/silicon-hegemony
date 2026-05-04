@@ -175,9 +175,10 @@ export class GameEngine {
             ACTION_TYPES.RECRUIT, ACTION_TYPES.BUILD_FACTORY, ACTION_TYPES.BUILD_FORTIFICATION,
             ACTION_TYPES.BUILD_PROPAGANDA_TOWER, ACTION_TYPES.PROPAGANDA, ACTION_TYPES.SCOUT,
             ACTION_TYPES.LOBBYING, ACTION_TYPES.ESPIONAGE, ACTION_TYPES.BUILD_CIVILIAN_FACTORY,
-            ACTION_TYPES.BUILD_SUPPLY_DEPOT
+            ACTION_TYPES.BUILD_SUPPLY_DEPOT, ACTION_TYPES.RECRUIT_GENERAL, ACTION_TYPES.MOVE_GENERAL,
+            ACTION_TYPES.CYBER_ATTACK_BLACKOUT, ACTION_TYPES.CYBER_ATTACK_DEEPFAKE
         ].includes(act.type)) {
-            animationPayload.target = act.territory_id || act.target_territory_id;
+            animationPayload.target = act.territory_id || act.target_territory_id || act.to_territory_id;
             if (act.type === ACTION_TYPES.SCOUT) {
                 const homeTerritory = Object.values(state.territories).find(t => t.owner === factionId && t.is_capital) || Object.values(state.territories).find(t => t.owner === factionId);
                 if (homeTerritory) animationPayload.from = homeTerritory.id;

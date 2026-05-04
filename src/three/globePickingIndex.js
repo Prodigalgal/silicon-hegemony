@@ -8,36 +8,126 @@ import {
 const DEFAULT_BUCKET_SIZE_DEGREES = 10;
 const EPSILON = 1e-9;
 
+export const PICKING_INDEX_CACHE_SCHEMA_VERSION = 1;
+
 export function buildGlobePickingIndex(territoryCatalog, options = {}) {
     const bucketSizeDegrees = options.bucketSizeDegrees || DEFAULT_BUCKET_SIZE_DEGREES;
-    const polygons = [];
-    const buckets = new Map();
-    const featuresById = territoryCatalog?.featuresById || {};
-
-    Object.entries(featuresById).forEach(([territoryId, feature]) => {
-        extractFeaturePolygons(feature).forEach((rawPolygon, polygonIndex) => {
-            const polygon = buildIndexedPolygon(territoryId, rawPolygon, polygonIndex);
-            if (!polygon) {
-                return;
-            }
-
-            const index = polygons.length;
-            polygons.push(polygon);
-            getBucketKeysForPolygon(polygon, bucketSizeDegrees).forEach((bucketKey) => {
-                if (!buckets.has(bucketKey)) {
-                    buckets.set(bucketKey, []);
-                }
-
-                buckets.get(bucketKey).push(index);
-            });
-        });
-    });
+    const polygons = buildGlobePickingPolygons(territoryCatalog);
+    const buckets = buildPickingBuckets(polygons, bucketSizeDegrees);
 
     return {
         bucketSizeDegrees,
         buckets,
         polygons,
     };
+}
+
+export function buildGlobePickingPolygons(territoryCatalog) {
+    const polygons = [];
+    const featuresById = territoryCatalog?.featuresById || {};
+
+    Object.entries(featuresById).forEach(([territoryId, feature]) => {
+        extractFeaturePolygons(feature).forEach((rawPolygon, polygonIndex) => {
+            const polygon = buildIndexedPolygon(territoryId, rawPolygon, polygonIndex);
+            if (polygon) {
+                polygons.push(polygon);
+            }
+        });
+    });
+
+    return polygons;
+}
+
+export function serializeGlobePickingBucketCache(pickingIndex) {
+    if (!pickingIndex || !Array.isArray(pickingIndex.polygons) || !(pickingIndex.buckets instanceof Map)) {
+        throw new Error('Cannot serialize an invalid globe picking index bucket cache');
+    }
+
+    return {
+        schemaVersion: PICKING_INDEX_CACHE_SCHEMA_VERSION,
+        mode: 'bucket-cache',
+        bucketSizeDegrees: pickingIndex.bucketSizeDegrees || DEFAULT_BUCKET_SIZE_DEGREES,
+        polygonKeys: pickingIndex.polygons.map((polygon) => [polygon.territoryId, polygon.polygonIndex]),
+        buckets: serializePickingBuckets(pickingIndex.buckets),
+    };
+}
+
+export function hydrateGlobePickingIndexFromBucketCache(territoryCatalog, serializedBucketCache) {
+    if (
+        !serializedBucketCache
+        || serializedBucketCache.schemaVersion !== PICKING_INDEX_CACHE_SCHEMA_VERSION
+        || serializedBucketCache.mode !== 'bucket-cache'
+    ) {
+        throw new Error(`Unsupported globe picking bucket cache schema: ${serializedBucketCache?.schemaVersion}`);
+    }
+
+    const polygons = buildGlobePickingPolygons(territoryCatalog);
+    assertPolygonKeysMatchCache(polygons, serializedBucketCache.polygonKeys || []);
+    const buckets = hydratePickingBuckets(serializedBucketCache.buckets, polygons.length);
+
+    return {
+        bucketSizeDegrees: serializedBucketCache.bucketSizeDegrees || DEFAULT_BUCKET_SIZE_DEGREES,
+        buckets,
+        polygons,
+    };
+}
+
+function buildPickingBuckets(polygons, bucketSizeDegrees) {
+    const buckets = new Map();
+
+    polygons.forEach((polygon, polygonIndex) => {
+        getBucketKeysForPolygon(polygon, bucketSizeDegrees).forEach((bucketKey) => {
+            if (!buckets.has(bucketKey)) {
+                buckets.set(bucketKey, []);
+            }
+
+            buckets.get(bucketKey).push(polygonIndex);
+        });
+    });
+
+    return buckets;
+}
+
+function serializePickingBuckets(buckets) {
+    return Array.from(buckets.entries())
+        .sort(([leftKey], [rightKey]) => leftKey.localeCompare(rightKey))
+        .map(([bucketKey, polygonIndexes]) => [bucketKey, Array.from(polygonIndexes)]);
+}
+
+function hydratePickingBuckets(serializedBuckets, polygonCount) {
+    const buckets = new Map();
+
+    (serializedBuckets || []).forEach((entry) => {
+        const [bucketKey, polygonIndexes] = entry || [];
+        if (typeof bucketKey !== 'string' || !Array.isArray(polygonIndexes)) {
+            return;
+        }
+
+        const validIndexes = polygonIndexes.map((polygonIndex) => {
+            if (!Number.isInteger(polygonIndex) || polygonIndex < 0 || polygonIndex >= polygonCount) {
+                throw new Error(`Globe picking cache contains invalid polygon index: ${polygonIndex}`);
+            }
+
+            return polygonIndex;
+        });
+
+        buckets.set(bucketKey, validIndexes);
+    });
+
+    return buckets;
+}
+
+function assertPolygonKeysMatchCache(polygons, polygonKeys) {
+    if (polygons.length !== polygonKeys.length) {
+        throw new Error(`Globe picking bucket cache polygon count mismatch: ${polygonKeys.length} !== ${polygons.length}`);
+    }
+
+    polygons.forEach((polygon, index) => {
+        const [territoryId, polygonIndex] = polygonKeys[index] || [];
+        if (polygon.territoryId !== territoryId || polygon.polygonIndex !== polygonIndex) {
+            throw new Error(`Globe picking bucket cache polygon order mismatch at ${index}`);
+        }
+    });
 }
 
 export function pickTerritoryIdByLonLat(longitude, latitude, pickingIndex) {

@@ -100,6 +100,7 @@ export const BATTLE_CONSTANTS = {
 
 export const SUPPLY_CONSTANTS = {
     SUPPLY_PER_FACTORY: 75,
+    TROOP_SUPPLY_SCALE: 1000,
     REGULAR_UPKEEP: 1.5,
     MILITIA_UPKEEP: 1,
     NO_SUPPLY_PENALTY: 0.5,
@@ -117,7 +118,24 @@ export const INTRIGUE_CONSTANTS = {
 };
 
 export const REBELLION_THRESHOLD = 20;
-export const BASE_ACTION_POINTS = 5;
+export const START_BALANCE = Object.freeze({
+    NEUTRAL_MILITIA: { multiplier: 5.5, min: 1500, max: 65000 },
+    OCCUPIED_MILITIA: { multiplier: 3.0, min: 1200, max: 35000 },
+    CAPITAL_REGULARS: { multiplier: 7.5, min: 28000, max: 85000, threatRatio: 0.9, threatCap: 90000 },
+});
+
+export const REALTIME_RESOURCE_TUNING = Object.freeze({
+    initialActionPoints: 8,
+    actionPointCap: 16,
+    actionPointTickMs: 8000,
+    initialMoney: 1500,
+    economyTickMs: 10000,
+    economyIncomeMultiplier: 0.18,
+    initialOperationSlots: 2,
+    commandQueueCap: 6,
+});
+
+export const BASE_ACTION_POINTS = REALTIME_RESOURCE_TUNING.initialActionPoints;
 export const PACT_DURATION = 10;
 export const TRADE_PACT_BONUS = 0.15;
 export const COALITION_POWER_THRESHOLD = 0.6;

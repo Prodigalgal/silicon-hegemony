@@ -1,0 +1,73 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e35]:
+    - generic [ref=e37]:
+      - generic [ref=e38]: 语言
+      - group "语言" [ref=e39]:
+        - button "简体中文" [pressed] [ref=e40] [cursor=pointer]: 中文
+        - button "English" [ref=e41] [cursor=pointer]: EN
+    - heading "游戏设定" [level=1] [ref=e42]
+    - generic [ref=e43]:
+      - generic [ref=e44]:
+        - generic [ref=e45]:
+          - img [ref=e47]:
+            - generic [ref=e49]: "1"
+          - generic [ref=e51]: 全局设定
+        - generic [ref=e55]:
+          - generic [ref=e57]:
+            - generic [ref=e58]:
+              - generic [ref=e59]:
+                - generic [ref=e60]: 势力数量 (2-8)
+                - generic [ref=e61]:
+                  - spinbutton "势力数量 (2-8)" [ref=e62]: "2"
+                  - group:
+                    - generic: 势力数量 (2-8)
+              - button "清除本地保存的配置" [ref=e63] [cursor=pointer]:
+                - img [ref=e64]
+            - generic [ref=e66]: 配置已恢复
+            - generic [ref=e67]:
+              - heading "玩家初始控制" [level=6] [ref=e68]
+              - generic [ref=e69]:
+                - generic [ref=e71]:
+                  - generic [ref=e72]: 初始控制范围
+                  - generic [ref=e73]:
+                    - combobox [ref=e74] [cursor=pointer]: 国家
+                    - textbox: COUNTRY
+                    - img
+                    - group:
+                      - generic: 初始控制范围
+                - generic [ref=e76]:
+                  - generic [ref=e77]: 选择方式
+                  - generic [ref=e78]:
+                    - combobox [ref=e79] [cursor=pointer]: 随机
+                    - textbox: RANDOM
+                    - img
+                    - group:
+                      - generic: 选择方式
+            - generic [ref=e80]:
+              - heading "地图显示" [level=6] [ref=e81]
+              - generic [ref=e84]:
+                - generic [ref=e85]: 地图显示范围
+                - generic [ref=e86]:
+                  - combobox [ref=e87] [cursor=pointer]: 全球地图
+                  - textbox: WORLD
+                  - img
+                  - group:
+                    - generic: 地图显示范围
+          - generic [ref=e89]:
+            - button "下一步" [ref=e90] [cursor=pointer]
+            - button "上一步" [disabled]
+      - generic [ref=e94]:
+        - img [ref=e96]:
+          - generic [ref=e98]: "2"
+        - generic [ref=e100]: 势力配置
+      - generic [ref=e104]:
+        - img [ref=e106]:
+          - generic [ref=e108]: "3"
+        - generic [ref=e110]: AI 服务配置
+      - generic [ref=e114]:
+        - img [ref=e116]:
+          - generic [ref=e118]: "4"
+        - generic [ref=e120]: 审阅与开始
+  - button "Open Next.js Dev Tools" [ref=e29] [cursor=pointer]:
+    - img [ref=e30]
+  - alert [ref=e33]

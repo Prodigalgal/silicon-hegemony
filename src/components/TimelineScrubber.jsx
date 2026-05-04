@@ -6,10 +6,12 @@
 import React from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { setViewingTurn, selectHistory } from '../store/historySlice';
+import { useI18n } from '../i18n/I18nContext.jsx';
 import { Box, Typography, Slider, Button } from '@mui/material';
 
 function TimelineScrubber() {
     const dispatch = useDispatch();
+    const { t } = useI18n();
     const { snapshots, viewingTurn } = useSelector(selectHistory);
 
     if (snapshots.length < 2) {
@@ -36,13 +38,15 @@ function TimelineScrubber() {
         ? getTurnNumber(maxTurnIndex)
         : getTurnNumber(viewingTurn);
 
-    const label = viewingTurn === -1 ? `实时 (T${displayedTurnNumber})` : `回溯 (T${displayedTurnNumber})`;
+    const label = viewingTurn === -1
+        ? t('timeline.live', { turn: displayedTurnNumber })
+        : t('timeline.replay', { turn: displayedTurnNumber });
 
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 1 }}>
             <Typography variant="body2" sx={{ minWidth: '120px' }}>{label}</Typography>
             <Slider
-                aria-label="Turn Scrubber"
+                aria-label={t('timeline.aria')}
                 value={sliderValue}
                 onChange={handleSliderChange}
                 min={0}
@@ -60,7 +64,7 @@ function TimelineScrubber() {
                 disabled={viewingTurn === -1}
                 sx={{ ml: 2 }}
             >
-                返回实时
+                {t('timeline.backToLive')}
             </Button>
         </Box>
     );

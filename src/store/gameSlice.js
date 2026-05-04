@@ -5,11 +5,12 @@
  */
 
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { GameEngine } from '../engine/GameEngine';
-import { getEngineInstance, setEngineInstance } from '../engine/engineInstance';
-import { createInitialGameState } from '../game/utils';
+import { PLAYER_CONTROL_GUARD_REASON, RealtimeSimulationEngine } from '../engine/RealtimeSimulationEngine.js';
+import { getEngineInstance, setEngineInstance } from '../engine/engineInstance.js';
+import { createInitialGameState } from '../game/utils.js';
+import { sanitizeGameForLoad } from '../services/saveGameStorage.js';
 
-setEngineInstance(new GameEngine());
+setEngineInstance(new RealtimeSimulationEngine());
 
 const initialState = {
     game: null,
@@ -19,6 +20,7 @@ const initialState = {
     view: {
         selectedTerritory: null,
         highlightedTerritories: [],
+        playerActionDraft: null,
     },
     animationQueue: [],
 };
@@ -32,7 +34,7 @@ export const startGame = createAsyncThunk(
                 setupConfig.factionsConfig,
                 setupConfig.startLocationConfig,
             );
-            const finalState = engine.prepareTurn(newInitialState, 'faction_1');
+            const finalState = engine.initializeState(newInitialState);
             return finalState;
         } catch (error) {
             console.error("[错误][Thunk:startGame]", error);
@@ -43,12 +45,19 @@ export const startGame = createAsyncThunk(
 
 export const executeFactionTurn = createAsyncThunk(
     'game/executeFactionTurn',
-    async (turnPayload, { getState, rejectWithValue }) => {
-        if (turnPayload.isOnline) return turnPayload.payload;
+    async (_turnPayload, { getState }) => {
+        return getState().game.game;
+    }
+);
+
+export const advanceSimulation = createAsyncThunk(
+    'game/advanceSimulation',
+    async (deltaMs, { getState, rejectWithValue }) => {
         try {
             const engine = getEngineInstance();
             const currentState = getState().game.game;
-            const newState = engine.processTurnForFaction(currentState, turnPayload);
+            if (!currentState) return null;
+            const newState = engine.advanceSimulation(currentState, deltaMs);
             return newState;
         } catch (error) {
             return rejectWithValue(error.message);
@@ -58,11 +67,65 @@ export const executeFactionTurn = createAsyncThunk(
 
 export const endTurn = createAsyncThunk(
     'game/endTurn',
+    async (_factionId, { getState }) => {
+        return getState().game.game;
+    }
+);
+
+export const markAiThinking = createAsyncThunk(
+    'game/markAiThinking',
     async (factionId, { getState, rejectWithValue }) => {
         try {
             const engine = getEngineInstance();
             const currentState = getState().game.game;
-            const newState = engine.completeTurnForFaction(currentState, factionId);
+            const newState = engine.markAiThinking(currentState, factionId);
+            return newState;
+        } catch (error) {
+            return rejectWithValue(error.message);
+        }
+    }
+);
+
+export const markAiFailure = createAsyncThunk(
+    'game/markAiFailure',
+    async ({ factionId, errorMessage }, { getState, rejectWithValue }) => {
+        try {
+            const engine = getEngineInstance();
+            const currentState = getState().game.game;
+            const newState = engine.markAiFailure(currentState, factionId, errorMessage);
+            return newState;
+        } catch (error) {
+            return rejectWithValue(error.message);
+        }
+    }
+);
+
+export const submitAiDecision = createAsyncThunk(
+    'game/submitAiDecision',
+    async ({ factionId, decision }, { getState, rejectWithValue }) => {
+        try {
+            const engine = getEngineInstance();
+            const currentState = getState().game.game;
+            const newState = engine.submitAiDecision(currentState, factionId, decision);
+            return newState;
+        } catch (error) {
+            return rejectWithValue(error.message);
+        }
+    }
+);
+
+export const submitPlayerOperations = createAsyncThunk(
+    'game/submitPlayerOperations',
+    async ({ factionId, actions, metadata }, { getState, rejectWithValue }) => {
+        try {
+            const engine = getEngineInstance();
+            const currentState = getState().game.game;
+            if (!currentState) return null;
+            const faction = currentState.factions?.[factionId];
+            if (!faction || !faction.isHuman) {
+                return rejectWithValue(PLAYER_CONTROL_GUARD_REASON);
+            }
+            const newState = engine.submitPlayerOperations(currentState, factionId, actions, metadata);
             return newState;
         } catch (error) {
             return rejectWithValue(error.message);
@@ -78,13 +141,16 @@ const gameSlice = createSlice({
             state.game = action.payload;
             state.animationQueue = action.payload.animationQueue || [];
             state.isPaused = false; // [修复] 确保重置后也是运行状态
+            if (state.game) state.game.isPaused = false;
             state.mapMode = 'POLITICAL'; // 重置地图模式
         },
         togglePause: (state) => {
             state.isPaused = !state.isPaused;
+            if (state.game) state.game.isPaused = state.isPaused;
         },
         setPaused: (state, action) => {
             state.isPaused = action.payload;
+            if (state.game) state.game.isPaused = action.payload;
         },
         // [v1.3] 设置地图显示模式
         setMapMode: (state, action) => {
@@ -92,19 +158,15 @@ const gameSlice = createSlice({
         },
         prepareFactionTurn: (state, action) => {
             if (state.game) {
-                const { factionId, actionPoints, logEntry } = action.payload;
-                const faction = state.game.factions[factionId];
-                if(faction) {
-                    state.game.activeFactionId = factionId;
-                    state.game.turn.factionId = factionId;
-                    state.game.turn.phase = 'planning';
-                    state.game.factions[factionId].actionPoints = actionPoints;
-                    if(logEntry) state.game.log.unshift(logEntry);
-                    if (faction.isHuman) {
-                        state.game.gameStatus = 'awaiting_human_input';
-                    } else {
-                        state.game.gameStatus = 'awaiting_ai_input';
-                    }
+                const { logEntry } = action.payload;
+                state.game.turn.phase = 'realtime';
+                state.game.turn.factionId = null;
+                state.game.gameStatus = 'realtime_running';
+                if(logEntry) {
+                    state.game.log.unshift({
+                        ...logEntry,
+                        message: `[已忽略旧回合入口] ${logEntry.message ?? ''}`,
+                    });
                 }
             }
         },
@@ -113,17 +175,50 @@ const gameSlice = createSlice({
         },
         territorySelected: (state, action) => {
             state.view.selectedTerritory = action.payload;
+            if (!action.payload) {
+                state.view.playerActionDraft = null;
+            }
+        },
+        playerActionDraftSet: (state, action) => {
+            state.view.playerActionDraft = {
+                ...(action.payload ?? {}),
+                createdAt: Date.now(),
+            };
+        },
+        playerActionDraftCleared: (state) => {
+            state.view.playerActionDraft = null;
         },
         highlightTerritories: (state, action) => {
             state.view.highlightedTerritories = action.payload;
         },
+        gameLoadedFromSave: (state, action) => {
+            setEngineInstance(new RealtimeSimulationEngine());
+            const payload = action.payload ?? {};
+            const loadedGame = sanitizeGameForLoad(payload.game);
+            state.game = loadedGame;
+            state.animationQueue = [];
+            state.isPaused = true;
+            state.mapMode = payload.ui?.mapMode ?? 'POLITICAL';
+            state.view = {
+                selectedTerritory: payload.ui?.selectedTerritory ?? null,
+                highlightedTerritories: [],
+                playerActionDraft: null,
+            };
+            if (state.game) {
+                state.game.isPaused = true;
+                state.game.animationQueue = [];
+            }
+        },
         animationCompleted: (state, action) => {
-            if(Array.isArray(state.animationQueue)) {
+            if (Array.isArray(state.animationQueue)) {
                 state.animationQueue = state.animationQueue.filter(anim => anim.key !== action.payload);
+            }
+            if (Array.isArray(state.game?.animationQueue)) {
+                state.game.animationQueue = state.game.animationQueue.filter(anim => anim.key !== action.payload);
             }
         },
         resetGame: (state) => {
-            setEngineInstance(new GameEngine());
+            setEngineInstance(new RealtimeSimulationEngine());
             Object.assign(state, initialState);
             state.isPaused = false; // [修复] 重置后继续
         },
@@ -135,6 +230,7 @@ const gameSlice = createSlice({
                     state.game = action.payload;
                     state.animationQueue = action.payload.animationQueue || [];
                     state.isPaused = false; // [修复] 启动后继续
+                    state.game.isPaused = false;
                 }
             })
             .addCase(executeFactionTurn.fulfilled, (state, action) => {
@@ -144,6 +240,31 @@ const gameSlice = createSlice({
             .addCase(endTurn.fulfilled, (state, action) => {
                 state.game = action.payload;
                 state.animationQueue = action.payload.animationQueue || [];
+            })
+            .addCase(advanceSimulation.fulfilled, (state, action) => {
+                if (action.payload) {
+                    state.game = action.payload;
+                    state.animationQueue = action.payload.animationQueue || [];
+                    state.isPaused = Boolean(action.payload.isPaused);
+                }
+            })
+            .addCase(markAiThinking.fulfilled, (state, action) => {
+                state.game = action.payload;
+                state.animationQueue = action.payload.animationQueue || [];
+            })
+            .addCase(markAiFailure.fulfilled, (state, action) => {
+                state.game = action.payload;
+                state.animationQueue = action.payload.animationQueue || [];
+            })
+            .addCase(submitAiDecision.fulfilled, (state, action) => {
+                state.game = action.payload;
+                state.animationQueue = action.payload.animationQueue || [];
+            })
+            .addCase(submitPlayerOperations.fulfilled, (state, action) => {
+                if (action.payload) {
+                    state.game = action.payload;
+                    state.animationQueue = action.payload.animationQueue || [];
+                }
             });
     },
 });
@@ -156,7 +277,10 @@ export const {
     prepareFactionTurn,
     simulationSpeedChanged,
     territorySelected,
+    playerActionDraftSet,
+    playerActionDraftCleared,
     highlightTerritories,
+    gameLoadedFromSave,
     animationCompleted,
     resetGame,
 } = gameSlice.actions;

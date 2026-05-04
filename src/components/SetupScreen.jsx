@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useDispatch } from 'react-redux';
 import { useGameClient } from '../hooks/useGameClient.js';
+import { useI18n } from '../i18n/I18nContext.jsx';
 import { COMMANDER_ARCHETYPES } from '../store/prompt';
 import { showSnackbar } from '../store/uiSlice';
 import { testAIConnection } from '../services/llmService';
@@ -12,6 +13,7 @@ import {
 } from '../game/mapUtils';
 import {
     DEFAULT_START_LOCATION_CONFIG,
+    START_MAP_SCOPE,
     START_LOCATION_SCOPE,
     START_LOCATION_SELECTION_MODE,
     normalizeStartLocationConfig,
@@ -30,6 +32,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import SaveIcon from '@mui/icons-material/Save';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
+import LanguageSwitcher from './LanguageSwitcher.jsx';
 
 const STORAGE_KEY = 'SILICON_HEGEMONY_CONFIG_V1'; // 本地存储Key
 
@@ -43,7 +46,6 @@ const createInitialFactionConfig = (index, isHuman = false) => {
         commanderName: commander.name,
         supplementalStrategy: "",
         providerId: 'openai_compatible',
-        apiKey: '',
     });
 };
 
@@ -67,27 +69,44 @@ const getStoredStartLocationConfig = (savedData) => {
     return DEFAULT_START_LOCATION_CONFIG;
 };
 
-const getStartLocationSummary = (startLocationConfig, countryOptions, territoryOptions) => {
+const getStartLocationSummary = (startLocationConfig, countryOptions, territoryOptions, t) => {
     const normalizedConfig = normalizeStartLocationConfig(startLocationConfig);
-    const scopeLabel = normalizedConfig.startScope === START_LOCATION_SCOPE.COUNTRY ? '国家' : '行政区块';
+    const scopeLabel = normalizedConfig.startScope === START_LOCATION_SCOPE.COUNTRY
+        ? t('setup.country')
+        : t('setup.territory');
+    const mapScopeLabel = normalizedConfig.mapScope === START_MAP_SCOPE.COUNTRY
+        ? t('setup.countryMapSummary', { country: getMapCountryLabel(normalizedConfig, countryOptions, t) })
+        : t('setup.wholeGlobe');
+    let startLabel = '';
 
     if (normalizedConfig.selectionMode === START_LOCATION_SELECTION_MODE.RANDOM) {
-        return `随机${scopeLabel}`;
-    }
-
-    if (normalizedConfig.startScope === START_LOCATION_SCOPE.COUNTRY) {
+        startLabel = t('setup.randomScope', { scope: scopeLabel });
+    } else if (normalizedConfig.startScope === START_LOCATION_SCOPE.COUNTRY) {
         const country = countryOptions.find((option) => option.countryName === normalizedConfig.countryName);
-        return country ? `指定国家：${country.label}` : '指定国家';
+        startLabel = t('setup.specificCountrySummary', { country: country?.label || t('setup.specificCountry') });
+    } else {
+        const territory = territoryOptions.find((option) => option.territoryId === normalizedConfig.territoryId);
+        startLabel = t('setup.specificTerritorySummary', { territory: territory?.label || t('setup.specificTerritory') });
     }
 
-    const territory = territoryOptions.find((option) => option.territoryId === normalizedConfig.territoryId);
-    return territory ? `指定行政区块：${territory.label}` : '指定行政区块';
+    return `${startLabel} · ${t('setup.mapSummary', { scope: mapScopeLabel })}`;
+};
+
+const getMapCountryLabel = (startLocationConfig, countryOptions, t) => {
+    if (!startLocationConfig.mapCountryName) {
+        return t('setup.followPlayerCountry');
+    }
+
+    const country = countryOptions.find((option) => option.countryName === startLocationConfig.mapCountryName);
+    return country?.label || startLocationConfig.mapCountryName;
 };
 
 function FactionConfigCard({ config, onConfigChange }) {
+    const { t } = useI18n();
     // ... (保持不变，省略以节省篇幅，实际代码中请保留原样)
     const selectedCommander = commanderOptions.find(c => c.name === config.commanderName) || commanderOptions[0];
     const isCustom = config.commanderName === 'Custom';
+    const commanderDescription = isCustom ? t('setup.customCommanderDescription') : selectedCommander.description;
 
     return (
         <Stack spacing={2}>
@@ -96,28 +115,28 @@ function FactionConfigCard({ config, onConfigChange }) {
                 label={
                     <Box sx={{ display: 'flex', alignItems: 'center' }}>
                         {config.isHuman ? <PersonIcon sx={{ mr: 1 }} /> : <SmartToyIcon sx={{ mr: 1 }} />}
-                        {config.isHuman ? "由玩家控制" : "由AI控制"}
+                        {config.isHuman ? t('setup.humanControlled') : t('setup.aiControlled')}
                     </Box>
                 }
             />
-            <TextField label="势力名称" value={config.name} onChange={(e) => onConfigChange('name', e.target.value)} size="small" />
+            <TextField label={t('setup.factionName')} value={config.name} onChange={(e) => onConfigChange('name', e.target.value)} size="small" />
             {!config.isHuman && (
                 <>
                     <FormControl fullWidth size="small">
-                        <InputLabel>指挥官原型</InputLabel>
-                        <Select value={config.commanderName} label="指挥官原型" onChange={(e) => onConfigChange('commanderName', e.target.value)}>
+                        <InputLabel>{t('setup.commanderArchetype')}</InputLabel>
+                        <Select value={config.commanderName} label={t('setup.commanderArchetype')} onChange={(e) => onConfigChange('commanderName', e.target.value)}>
                             {commanderOptions.map(cmd => <MenuItem key={cmd.name} value={cmd.name}>{cmd.name}</MenuItem>)}
                         </Select>
                     </FormControl>
-                    <Tooltip title={selectedCommander.description} placement="top-start">
+                    <Tooltip title={commanderDescription} placement="top-start">
                         <TextField
-                            label="补充策略 (可选)"
+                            label={t('setup.supplementalStrategy')}
                             multiline
                             rows={4}
                             value={config.supplementalStrategy}
                             onChange={(e) => onConfigChange('supplementalStrategy', e.target.value)}
-                            placeholder={isCustom ? "为你的自定义指挥官编写核心策略..." : "在此处为AI追加额外指令或目标..."}
-                            helperText={`基础策略: ${selectedCommander.description.substring(0, 50)}...`}
+                            placeholder={isCustom ? t('setup.customStrategyPlaceholder') : t('setup.extraStrategyPlaceholder')}
+                            helperText={t('setup.baseStrategy', { description: commanderDescription.substring(0, 50) })}
                         />
                     </Tooltip>
                 </>
@@ -128,12 +147,13 @@ function FactionConfigCard({ config, onConfigChange }) {
 
 function AIServiceConfig({ factionsConfig, onConfigChange }) {
     const dispatch = useDispatch();
+    const { t } = useI18n();
     const aiFactions = Object.entries(factionsConfig).filter(([, config]) => !config.isHuman);
     const [testingById, setTestingById] = useState({});
     const [testResultById, setTestResultById] = useState({});
 
     if (aiFactions.length === 0) {
-        return <Typography sx={{ color: 'text.secondary', textAlign: 'center', mt: 2 }}>没有需要配置AI服务的势力。</Typography>;
+        return <Typography sx={{ color: 'text.secondary', textAlign: 'center', mt: 2 }}>{t('setup.noAiFactions')}</Typography>;
     }
 
     const handleTestConnection = async (id) => {
@@ -141,17 +161,17 @@ function AIServiceConfig({ factionsConfig, onConfigChange }) {
         const provider = getProviderById();
 
         if (!config.apiKey.trim()) {
-            dispatch(showSnackbar({ message: `请先为 "${config.name}" 填写 ${provider.apiKeyLabel}。`, severity: 'warning' }));
+            dispatch(showSnackbar({ message: t('setup.needApiKey', { name: config.name, label: provider.apiKeyLabel }), severity: 'warning' }));
             return;
         }
 
         if (!config.model.trim()) {
-            dispatch(showSnackbar({ message: `请先为 "${config.name}" 填写模型名称。`, severity: 'warning' }));
+            dispatch(showSnackbar({ message: t('setup.needModel', { name: config.name }), severity: 'warning' }));
             return;
         }
 
         if (provider.supportsCustomBaseUrl && !config.baseUrl.trim()) {
-            dispatch(showSnackbar({ message: `请先为 "${config.name}" 填写服务端点。`, severity: 'warning' }));
+            dispatch(showSnackbar({ message: t('setup.needBaseUrl', { name: config.name }), severity: 'warning' }));
             return;
         }
 
@@ -160,7 +180,11 @@ function AIServiceConfig({ factionsConfig, onConfigChange }) {
 
         try {
             const result = await testAIConnection(config);
-            const successMessage = `${config.name} 连接成功：${result.providerLabel} / ${result.model}`;
+            const successMessage = t('setup.connectionOk', {
+                model: result.model,
+                name: config.name,
+                provider: result.providerLabel,
+            });
             setTestResultById(prev => ({
                 ...prev,
                 [id]: {
@@ -188,7 +212,7 @@ function AIServiceConfig({ factionsConfig, onConfigChange }) {
         <Stack spacing={3}>
             {aiFactions.map(([id, config]) => (
                 <Paper key={id} variant="outlined" sx={{ p: 2 }}>
-                    <Typography variant="h6" gutterBottom>{config.name} - OpenAI-Compatible 配置</Typography>
+                    <Typography variant="h6" gutterBottom>{t('setup.aiServiceTitle', { name: config.name })}</Typography>
                     {(() => {
                         const provider = getProviderById();
                         const testResult = testResultById[id];
@@ -197,7 +221,7 @@ function AIServiceConfig({ factionsConfig, onConfigChange }) {
                         return (
                             <Stack spacing={2}>
                                 <TextField
-                                    label="模型名称"
+                                    label={t('setup.modelName')}
                                     value={config.model}
                                     onChange={(e) => onConfigChange(id, 'model', e.target.value)}
                                     size="small"
@@ -205,7 +229,7 @@ function AIServiceConfig({ factionsConfig, onConfigChange }) {
                                 />
 
                                 <TextField
-                                    label="服务端点 (Base URL)"
+                                    label={t('setup.baseUrl')}
                                     value={config.baseUrl}
                                     onChange={(e) => onConfigChange(id, 'baseUrl', e.target.value)}
                                     size="small"
@@ -220,18 +244,18 @@ function AIServiceConfig({ factionsConfig, onConfigChange }) {
                                     value={config.apiKey}
                                     onChange={(e) => onConfigChange(id, 'apiKey', e.target.value)}
                                     size="small"
-                                    helperText="如果接的是 ai-gateway，这里直接填写 gateway client token。"
+                                    helperText={t('setup.apiKeyHelper')}
                                 />
 
                                 <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
                                     <Button
                                         variant="outlined"
                                         onClick={() => handleTestConnection(id)}
-                                        disabled={isTesting}
-                                        startIcon={isTesting ? <CircularProgress size={18} color="inherit" /> : null}
-                                    >
-                                        {isTesting ? '测试中...' : '测试连接'}
-                                    </Button>
+                                    disabled={isTesting}
+                                    startIcon={isTesting ? <CircularProgress size={18} color="inherit" /> : null}
+                                >
+                                        {isTesting ? t('setup.testing') : t('setup.testConnection')}
+                                </Button>
                                 </Stack>
 
                                 {testResult && (
@@ -239,7 +263,7 @@ function AIServiceConfig({ factionsConfig, onConfigChange }) {
                                         <Typography variant="body2">{testResult.message}</Typography>
                                         {testResult.detail && (
                                             <Typography variant="caption" sx={{ display: 'block', mt: 0.5, opacity: 0.85 }}>
-                                                返回片段: {testResult.detail}
+                                                {t('setup.preview', { detail: testResult.detail })}
                                             </Typography>
                                         )}
                                     </Alert>
@@ -254,15 +278,16 @@ function AIServiceConfig({ factionsConfig, onConfigChange }) {
 }
 
 function ReviewStep({ factionsConfig, startLocationConfig, countryOptions, territoryOptions }) {
+    const { t } = useI18n();
     // ... (保持不变，请保留原样)
     return (
         <Stack spacing={2}>
-            <Typography variant="h6">配置总览</Typography>
+            <Typography variant="h6">{t('setup.reviewTitle')}</Typography>
             <Paper variant="outlined" sx={{ p: 1.5 }}>
                 <Typography variant="body1" sx={{ fontWeight: 'bold' }} component="div">
-                    玩家开局
+                    {t('setup.reviewPlayerStart')}
                     <Chip
-                        label={getStartLocationSummary(startLocationConfig, countryOptions, territoryOptions)}
+                        label={getStartLocationSummary(startLocationConfig, countryOptions, territoryOptions, t)}
                         color="primary"
                         size="small"
                         sx={{ ml: 1 }}
@@ -274,7 +299,7 @@ function ReviewStep({ factionsConfig, startLocationConfig, countryOptions, terri
                     <Typography variant="body1" sx={{ fontWeight: 'bold' }} component="div">
                         {config.name}
                         <Chip
-                            label={config.isHuman ? "玩家" : "AI"}
+                            label={config.isHuman ? t('common.player') : t('common.ai')}
                             color={config.isHuman ? "success" : "info"}
                             size="small"
                             sx={{ ml: 1 }}
@@ -282,13 +307,13 @@ function ReviewStep({ factionsConfig, startLocationConfig, countryOptions, terri
                     </Typography>
                     {!config.isHuman && (
                         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                            指挥官: {config.commanderName} | 服务: {getProviderLabel(config)} ({config.model})
+                            {t('setup.commander')}: {config.commanderName} | {t('setup.service')}: {getProviderLabel(config)} ({config.model})
                         </Typography>
                     )}
                 </Paper>
             ))}
             <Typography sx={{ pt: 2, color: 'text.secondary' }}>
-                请审阅您的配置。一切就绪后，即可开始模拟。
+                {t('setup.reviewReady')}
             </Typography>
         </Stack>
     );
@@ -297,12 +322,17 @@ function ReviewStep({ factionsConfig, startLocationConfig, countryOptions, terri
 function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initialConfig, onConfigSave, onCancel, isSaving = false }) {
     const gameClient = useGameClient();
     const dispatch = useDispatch();
-    const { territoryCatalog } = useTerritoryGeometryContext();
+    const { t } = useI18n();
+    const {
+        error: mapDataError,
+        loading: isMapDataLoading,
+        territoryCatalog,
+    } = useTerritoryGeometryContext();
     const [activeStep, setActiveStep] = useState(0);
     const [factionCount, setFactionCount] = useState(2);
     const [factionsConfig, setFactionsConfig] = useState({});
     const [startLocationConfig, setStartLocationConfig] = useState(DEFAULT_START_LOCATION_CONFIG);
-    const [loadStatus, setLoadStatus] = useState(''); // 'Loaded' or ''
+    const [loadStatus, setLoadStatus] = useState('');
     const startLocationOptions = useMemo(() => {
         if (!territoryCatalog) {
             return {
@@ -316,8 +346,14 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
             territories: buildTerritorySelectionOptionsFromCatalog(territoryCatalog),
         };
     }, [territoryCatalog]);
+    const isMapCatalogReady = Boolean(territoryCatalog);
 
-    const steps = ['全局设定', '势力配置', 'AI服务配置', '审阅与开始'];
+    const steps = [
+        t('setup.steps.global'),
+        t('setup.steps.factions'),
+        t('setup.steps.aiService'),
+        t('setup.steps.review'),
+    ];
 
     // [Feature 1] 初始化与本地读取
     // 这里只在挂载或模式切换时初始化，避免在用户编辑过程中重复覆盖配置。
@@ -349,7 +385,7 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
                     }
                     initialConfigs = normalizeConfigMap(savedFactionConfig);
                     setStartLocationConfig(getStoredStartLocationConfig(savedData));
-                    setLoadStatus('配置已恢复');
+                    setLoadStatus('setup.cacheRestored');
                 }
             } catch (e) {
                 console.error("Failed to parse saved config", e);
@@ -446,7 +482,7 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
     // 清除缓存
     const handleClearCache = () => {
         localStorage.removeItem(STORAGE_KEY);
-        setLoadStatus('缓存已清除');
+        setLoadStatus('setup.cacheCleared');
         // 重置为默认
         const defaults = {};
         for (let i = 0; i < factionCount; i++) {
@@ -454,7 +490,7 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
         }
         setFactionsConfig(defaults);
         setStartLocationConfig(DEFAULT_START_LOCATION_CONFIG);
-        dispatch(showSnackbar({ message: "本地配置已清除，重置为默认。", severity: 'info' }));
+        dispatch(showSnackbar({ message: t('setup.cacheClearedMessage'), severity: 'info' }));
     };
 
     const handleNext = () => setActiveStep((prev) => prev + 1);
@@ -481,6 +517,14 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
     };
 
     const handleStartGame = () => {
+        if (!isMapCatalogReady) {
+            dispatch(showSnackbar({
+                message: mapDataError ? t('setup.mapDataError') : t('setup.mapDataLoading'),
+                severity: mapDataError ? 'error' : 'info',
+            }));
+            return;
+        }
+
         const finalConfigsArray = Object.values(factionsConfig);
         const finalStartLocationConfig = getResolvedStartLocationConfig();
 
@@ -491,17 +535,17 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
             const provider = getProviderById();
 
             if (!normalizedConfig.apiKey.trim()) {
-                dispatch(showSnackbar({ message: `请为AI势力 "${config.name}" 输入 ${provider.apiKeyLabel}。`, severity: 'error' }));
+                dispatch(showSnackbar({ message: t('setup.needAiApiKey', { name: config.name, label: provider.apiKeyLabel }), severity: 'error' }));
                 setActiveStep(2); return;
             }
 
             if (!normalizedConfig.model.trim()) {
-                dispatch(showSnackbar({ message: `请为AI势力 "${config.name}" 填写模型名称。`, severity: 'error' }));
+                dispatch(showSnackbar({ message: t('setup.needAiModel', { name: config.name }), severity: 'error' }));
                 setActiveStep(2); return;
             }
 
             if (provider.supportsCustomBaseUrl && !normalizedConfig.baseUrl.trim()) {
-                dispatch(showSnackbar({ message: `请为AI势力 "${config.name}" 填写服务端点。`, severity: 'error' }));
+                dispatch(showSnackbar({ message: t('setup.needAiBaseUrl', { name: config.name }), severity: 'error' }));
                 setActiveStep(2); return;
             }
         }
@@ -528,19 +572,19 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
     if (isSingleFactionMode) {
         // 单人配置模式代码保持不变...
         const config = factionsConfig[factionIdToConfigure];
-        if (!config) return <Container sx={{py: 4}}><Typography>正在加载配置...</Typography></Container>;
+        if (!config) return <Container sx={{py: 4}}><Typography>{t('setup.loadingConfig')}</Typography></Container>;
         return (
             <Container maxWidth="sm" sx={{ py: 4 }}>
                 <Paper elevation={3} sx={{ p: { xs: 2, md: 4 } }}>
                     <Typography variant="h5" component="h1" gutterBottom align="center">
-                        配置AI策略: {config.name}
+                        {t('setup.singleFactionTitle', { name: config.name })}
                     </Typography>
                     <FactionConfigCard
                         config={config}
                         onConfigChange={(field, value) => handleConfigChange(factionIdToConfigure, field, value)}
                     />
                     <Stack direction="row" spacing={2} sx={{ mt: 4 }}>
-                        <Button variant="outlined" color="secondary" onClick={onCancel} disabled={isSaving}>取消</Button>
+                        <Button variant="outlined" color="secondary" onClick={onCancel} disabled={isSaving}>{t('common.cancel')}</Button>
                         <Button
                             variant="contained"
                             color="primary"
@@ -548,7 +592,7 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
                             disabled={isSaving}
                             startIcon={isSaving ? <CircularProgress size={20} color="inherit" /> : null}
                         >
-                            {isSaving ? "保存中..." : "保存并返回"}
+                            {isSaving ? t('setup.saving') : t('setup.saveAndReturn')}
                         </Button>
                     </Stack>
                 </Paper>
@@ -560,6 +604,18 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
         const normalizedStartLocationConfig = normalizeStartLocationConfig(startLocationConfig);
         const isSpecificStart = normalizedStartLocationConfig.selectionMode === START_LOCATION_SELECTION_MODE.SPECIFIC;
         const isCountryStart = normalizedStartLocationConfig.startScope === START_LOCATION_SCOPE.COUNTRY;
+        const isCountryMapStart = normalizedStartLocationConfig.mapScope === START_MAP_SCOPE.COUNTRY;
+        const countryOptionSet = new Set(startLocationOptions.countries.map((option) => option.countryName));
+        const territoryOptionSet = new Set(startLocationOptions.territories.map((option) => option.territoryId));
+        const selectedCountryValue = countryOptionSet.has(normalizedStartLocationConfig.countryName)
+            ? normalizedStartLocationConfig.countryName
+            : (startLocationOptions.countries[0]?.countryName || '');
+        const selectedTerritoryValue = territoryOptionSet.has(normalizedStartLocationConfig.territoryId)
+            ? normalizedStartLocationConfig.territoryId
+            : (startLocationOptions.territories[0]?.territoryId || '');
+        const selectedMapCountryValue = countryOptionSet.has(normalizedStartLocationConfig.mapCountryName)
+            ? normalizedStartLocationConfig.mapCountryName
+            : '';
         const menuProps = {
             PaperProps: {
                 sx: { maxHeight: 360 },
@@ -570,60 +626,65 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
             case 0:
                 return (
                     <Stack spacing={2}>
+                        {!isMapCatalogReady && (
+                            <Alert severity={mapDataError ? 'error' : 'info'}>
+                                {mapDataError ? t('setup.mapDataError') : t('setup.mapDataLoading')}
+                            </Alert>
+                        )}
                         <Stack direction="row" spacing={2} alignItems="center">
                             <TextField
-                                label="势力数量 (2-8)" type="number" value={factionCount}
+                                label={t('setup.factionCount')} type="number" value={factionCount}
                                 onChange={(e) => {
                                     const count = parseInt(e.target.value, 10);
                                     if (!isNaN(count) && count >= 2 && count <= 8) setFactionCount(count);
                                 }}
                                 inputProps={{ min: 2, max: 8 }} fullWidth
                             />
-                            <Tooltip title="清除本地保存的配置">
+                            <Tooltip title={t('setup.clearCache')}>
                                 <IconButton onClick={handleClearCache} color="warning">
                                     <DeleteForeverIcon />
                                 </IconButton>
                             </Tooltip>
                         </Stack>
-                        {loadStatus && <Typography variant="caption" color="success.main" sx={{mt:1, display:'block'}}>{loadStatus}</Typography>}
+                        {loadStatus && <Typography variant="caption" color="success.main" sx={{mt:1, display:'block'}}>{t(loadStatus)}</Typography>}
                         <Paper variant="outlined" sx={{ p: 2 }}>
                             <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 'bold' }}>
-                                玩家开局
+                                {t('setup.playerStart')}
                             </Typography>
                             <Grid container spacing={2}>
                                 <Grid size={{ xs: 12, md: 6 }}>
-                                    <FormControl fullWidth size="small">
-                                        <InputLabel>开局范围</InputLabel>
+                                    <FormControl fullWidth size="small" disabled={!isMapCatalogReady}>
+                                        <InputLabel>{t('setup.startScope')}</InputLabel>
                                         <Select
                                             value={normalizedStartLocationConfig.startScope}
-                                            label="开局范围"
+                                            label={t('setup.startScope')}
                                             onChange={(e) => handleStartLocationChange('startScope', e.target.value)}
                                         >
-                                            <MenuItem value={START_LOCATION_SCOPE.COUNTRY}>国家</MenuItem>
-                                            <MenuItem value={START_LOCATION_SCOPE.TERRITORY}>行政区块</MenuItem>
+                                            <MenuItem value={START_LOCATION_SCOPE.COUNTRY}>{t('setup.country')}</MenuItem>
+                                            <MenuItem value={START_LOCATION_SCOPE.TERRITORY}>{t('setup.territory')}</MenuItem>
                                         </Select>
                                     </FormControl>
                                 </Grid>
                                 <Grid size={{ xs: 12, md: 6 }}>
-                                    <FormControl fullWidth size="small">
-                                        <InputLabel>选择方式</InputLabel>
+                                    <FormControl fullWidth size="small" disabled={!isMapCatalogReady}>
+                                        <InputLabel>{t('setup.selectionMode')}</InputLabel>
                                         <Select
                                             value={normalizedStartLocationConfig.selectionMode}
-                                            label="选择方式"
+                                            label={t('setup.selectionMode')}
                                             onChange={(e) => handleStartLocationChange('selectionMode', e.target.value)}
                                         >
-                                            <MenuItem value={START_LOCATION_SELECTION_MODE.RANDOM}>随机</MenuItem>
-                                            <MenuItem value={START_LOCATION_SELECTION_MODE.SPECIFIC}>指定</MenuItem>
+                                            <MenuItem value={START_LOCATION_SELECTION_MODE.RANDOM}>{t('setup.random')}</MenuItem>
+                                            <MenuItem value={START_LOCATION_SELECTION_MODE.SPECIFIC}>{t('setup.specific')}</MenuItem>
                                         </Select>
                                     </FormControl>
                                 </Grid>
                                 {isSpecificStart && isCountryStart && (
                                     <Grid size={{ xs: 12 }}>
-                                        <FormControl fullWidth size="small">
-                                            <InputLabel>指定国家</InputLabel>
+                                        <FormControl fullWidth size="small" disabled={!isMapCatalogReady}>
+                                            <InputLabel>{t('setup.specificCountry')}</InputLabel>
                                             <Select
-                                                value={normalizedStartLocationConfig.countryName || startLocationOptions.countries[0]?.countryName || ''}
-                                                label="指定国家"
+                                                value={selectedCountryValue}
+                                                label={t('setup.specificCountry')}
                                                 MenuProps={menuProps}
                                                 onChange={(e) => handleStartLocationChange('countryName', e.target.value)}
                                             >
@@ -638,17 +699,59 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
                                 )}
                                 {isSpecificStart && !isCountryStart && (
                                     <Grid size={{ xs: 12 }}>
-                                        <FormControl fullWidth size="small">
-                                            <InputLabel>指定行政区块</InputLabel>
+                                        <FormControl fullWidth size="small" disabled={!isMapCatalogReady}>
+                                            <InputLabel>{t('setup.specificTerritory')}</InputLabel>
                                             <Select
-                                                value={normalizedStartLocationConfig.territoryId || startLocationOptions.territories[0]?.territoryId || ''}
-                                                label="指定行政区块"
+                                                value={selectedTerritoryValue}
+                                                label={t('setup.specificTerritory')}
                                                 MenuProps={menuProps}
                                                 onChange={(e) => handleStartLocationChange('territoryId', e.target.value)}
                                             >
                                                 {startLocationOptions.territories.map((option) => (
                                                     <MenuItem key={option.territoryId} value={option.territoryId}>
                                                         {option.label}
+                                                    </MenuItem>
+                                                ))}
+                                            </Select>
+                                        </FormControl>
+                                    </Grid>
+                                )}
+                            </Grid>
+                        </Paper>
+                        <Paper variant="outlined" sx={{ p: 2 }}>
+                            <Typography variant="subtitle1" sx={{ mb: 2, fontWeight: 'bold' }}>
+                                {t('setup.mapStartView')}
+                            </Typography>
+                            <Grid container spacing={2}>
+                                <Grid size={{ xs: 12, md: 6 }}>
+                                    <FormControl fullWidth size="small" disabled={!isMapCatalogReady}>
+                                        <InputLabel>{t('setup.mapScope')}</InputLabel>
+                                        <Select
+                                            data-testid="setup-map-scope-select"
+                                            value={normalizedStartLocationConfig.mapScope}
+                                            label={t('setup.mapScope')}
+                                            onChange={(e) => handleStartLocationChange('mapScope', e.target.value)}
+                                        >
+                                            <MenuItem value={START_MAP_SCOPE.WORLD}>{t('setup.wholeGlobe')}</MenuItem>
+                                            <MenuItem value={START_MAP_SCOPE.COUNTRY}>{t('setup.countryMap')}</MenuItem>
+                                        </Select>
+                                    </FormControl>
+                                </Grid>
+                                {isCountryMapStart && (
+                                    <Grid size={{ xs: 12, md: 6 }}>
+                                        <FormControl fullWidth size="small" disabled={!isMapCatalogReady}>
+                                            <InputLabel>{t('setup.countryMapTarget')}</InputLabel>
+                                            <Select
+                                                data-testid="setup-map-country-select"
+                                                value={selectedMapCountryValue}
+                                                label={t('setup.countryMapTarget')}
+                                                MenuProps={menuProps}
+                                                onChange={(e) => handleStartLocationChange('mapCountryName', e.target.value)}
+                                            >
+                                                <MenuItem value="">{t('setup.followPlayerCountry')}</MenuItem>
+                                                {startLocationOptions.countries.map((option) => (
+                                                    <MenuItem key={option.countryName} value={option.countryName}>
+                                                        {option.label} ({option.territoryCount})
                                                     </MenuItem>
                                                 ))}
                                             </Select>
@@ -666,7 +769,7 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
                         {Object.entries(factionsConfig).map(([id, config], index) => (
                             <Grid size={{ xs: 12, md: 6 }} key={id}>
                                 <Paper variant="outlined" sx={{ p: 2, height: '100%' }}>
-                                    <Typography variant="h6" gutterBottom>势力 {index + 1}</Typography>
+                                    <Typography variant="h6" gutterBottom>{t('setup.factionTitle', { index: index + 1 })}</Typography>
                                     <FactionConfigCard config={config} onConfigChange={(field, value) => handleConfigChange(id, field, value)} />
                                 </Paper>
                             </Grid>
@@ -685,14 +788,17 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
                     />
                 );
             default:
-                return '未知步骤';
+                return t('common.unknown');
         }
     };
 
     return (
         <Container maxWidth="md" sx={{ py: 4 }}>
-            <Paper elevation={3} sx={{ p: { xs: 2, md: 4 } }}>
-                <Typography variant="h4" component="h1" gutterBottom align="center">游戏设定</Typography>
+            <Paper elevation={3} sx={{ p: { xs: 2, md: 4 }, position: 'relative' }}>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+                    <LanguageSwitcher />
+                </Box>
+                <Typography variant="h4" component="h1" gutterBottom align="center">{t('setup.title')}</Typography>
                 <Stepper activeStep={activeStep} orientation="vertical">
                     {steps.map((label, index) => (
                         <Step key={label}>
@@ -706,11 +812,12 @@ function SetupScreen({ isSingleFactionMode = false, factionIdToConfigure, initia
                                             onClick={index === steps.length - 1 ? handleStartGame : handleNext}
                                             sx={{ mt: 1, mr: 1 }}
                                             startIcon={index === steps.length - 1 ? <SaveIcon/> : null}
+                                            disabled={index === steps.length - 1 && (isMapDataLoading || !isMapCatalogReady)}
                                         >
-                                            {index === steps.length - 1 ? '保存配置并开始' : '下一步'}
+                                            {index === steps.length - 1 ? t('setup.saveAndStart') : t('setup.next')}
                                         </Button>
                                         <Button disabled={index === 0} onClick={handleBack} sx={{ mt: 1, mr: 1 }}>
-                                            上一步
+                                            {t('common.back')}
                                         </Button>
                                     </div>
                                 </Box>

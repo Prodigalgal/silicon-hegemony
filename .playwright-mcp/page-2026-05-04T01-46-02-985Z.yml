@@ -1,0 +1,82 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e34]:
+    - generic [ref=e36]:
+      - generic [ref=e37]: 语言
+      - group "语言" [ref=e38]:
+        - button "简体中文" [pressed] [ref=e39] [cursor=pointer]: 中文
+        - button "English" [ref=e40] [cursor=pointer]: EN
+    - heading "游戏设定" [level=1] [ref=e41]
+    - generic [ref=e42]:
+      - generic [ref=e43]:
+        - generic [ref=e44]:
+          - img [ref=e46]:
+            - generic [ref=e48]: "1"
+          - generic [ref=e50]: 全局设定
+        - generic [ref=e54]:
+          - generic [ref=e56]:
+            - generic [ref=e57]:
+              - generic [ref=e58]:
+                - generic [ref=e59]: 势力数量 (2-8)
+                - generic [ref=e60]:
+                  - spinbutton "势力数量 (2-8)" [ref=e61]: "2"
+                  - group:
+                    - generic: 势力数量 (2-8)
+              - button "清除本地保存的配置" [ref=e62] [cursor=pointer]:
+                - img [ref=e63]
+            - generic [ref=e65]: 配置已恢复
+            - generic [ref=e66]:
+              - heading "玩家初始控制" [level=6] [ref=e67]
+              - generic [ref=e68]:
+                - generic [ref=e70]:
+                  - generic [ref=e71]: 初始控制范围
+                  - generic [ref=e72]:
+                    - combobox [ref=e73] [cursor=pointer]: 行政区块
+                    - textbox: TERRITORY
+                    - img
+                    - group:
+                      - generic: 初始控制范围
+                - generic [ref=e75]:
+                  - generic [ref=e76]: 选择方式
+                  - generic [ref=e77]:
+                    - combobox [ref=e78] [cursor=pointer]: 随机
+                    - textbox: RANDOM
+                    - img
+                    - group:
+                      - generic: 选择方式
+            - generic [ref=e79]:
+              - heading "地图显示" [level=6] [ref=e80]
+              - generic [ref=e81]:
+                - generic [ref=e83]:
+                  - generic [ref=e84]: 地图显示范围
+                  - generic [ref=e85]:
+                    - combobox [ref=e86] [cursor=pointer]: 国家聚焦地图
+                    - textbox: COUNTRY
+                    - img
+                    - group:
+                      - generic: 地图显示范围
+                - generic [ref=e88]:
+                  - generic [ref=e89]: 显示国家
+                  - generic [ref=e90]:
+                    - combobox [ref=e91] [cursor=pointer]: United States of America (51)
+                    - textbox: United States of America
+                    - img
+                    - group:
+                      - generic: 显示国家
+          - generic [ref=e93]:
+            - button "下一步" [ref=e94] [cursor=pointer]
+            - button "上一步" [disabled]
+      - generic [ref=e98]:
+        - img [ref=e100]:
+          - generic [ref=e102]: "2"
+        - generic [ref=e104]: 势力配置
+      - generic [ref=e108]:
+        - img [ref=e110]:
+          - generic [ref=e112]: "3"
+        - generic [ref=e114]: AI 服务配置
+      - generic [ref=e118]:
+        - img [ref=e120]:
+          - generic [ref=e122]: "4"
+        - generic [ref=e124]: 审阅与开始
+  - button "Open Next.js Dev Tools" [ref=e8] [cursor=pointer]:
+    - img [ref=e9]
+  - alert [ref=e12]

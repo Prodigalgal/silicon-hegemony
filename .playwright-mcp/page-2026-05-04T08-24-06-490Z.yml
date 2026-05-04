@@ -1,0 +1,25 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e852]:
+    - generic [ref=e854]:
+      - generic [ref=e855]: 语言
+      - group "语言" [ref=e856]:
+        - button "简体中文" [pressed] [ref=e857] [cursor=pointer]: 中文
+        - button "English" [ref=e858] [cursor=pointer]: EN
+    - heading "欢迎来到 Silicon Hegemony" [level=1] [ref=e859]
+    - heading "选择你的体验:" [level=5] [ref=e860]
+    - generic [ref=e861]:
+      - button "本地游玩 与可完全自定义的 AI 进行快速、离线的个人推演。" [ref=e863] [cursor=pointer]:
+        - generic [ref=e864]:
+          - img [ref=e865]
+          - heading "本地游玩" [level=4] [ref=e867]
+          - paragraph [ref=e868]: 与可完全自定义的 AI 进行快速、离线的个人推演。
+      - generic [ref=e869]:
+        - button "联机游玩 实时制重构第一阶段暂时禁用联机模式。" [disabled]:
+          - generic:
+            - img
+            - heading "联机游玩" [level=4]
+            - paragraph: 实时制重构第一阶段暂时禁用联机模式。
+    - button "读取存档" [ref=e871] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=e872] [cursor=pointer]:
+    - img [ref=e30]
+  - alert [ref=e33]

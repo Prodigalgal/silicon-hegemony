@@ -5,13 +5,16 @@
 
 import { GameClient } from './GameClient';
 // [修改] 导入新的 Thunks 和 Actions
-import { startGame as startGameThunk, endTurn as endTurnThunk, resetGame as resetGameAction } from '../../store/gameSlice';
+import { startGame as startGameThunk, resetGame as resetGameAction, gameLoadedFromSave } from '../../store/gameSlice';
 import { AIServiceController } from '../AIServiceController.js';
+import { getSaveSlot } from '../saveGameStorage.js';
 
 export class LocalGameClient extends GameClient {
 
-    constructor(dispatch, getState) {
+    constructor(dispatch, getState, options = {}) {
         super(dispatch, getState);
+        this.onExitToMainMenu = options.onExitToMainMenu ?? null;
+        this.onLoadLanguage = options.onLoadLanguage ?? null;
         // 在客户端初始化时，也初始化AI服务控制器
         AIServiceController.init({ dispatch, getState });
         console.log("[日志][LocalClient] 本地游戏客户端已初始化。");
@@ -20,6 +23,10 @@ export class LocalGameClient extends GameClient {
     setAiConfigurations(configs) {
         console.log("[日志][LocalClient] 正在设置AI配置。");
         AIServiceController.setAiConfigurations(configs);
+    }
+
+    getAiConfigurations() {
+        return AIServiceController.getAiConfigurations();
     }
 
     startGame(setupConfig) {
@@ -32,29 +39,54 @@ export class LocalGameClient extends GameClient {
         this.dispatch(resetGameAction());
     }
 
+    loadSavedGame(slotIdOrPayload) {
+        const payload = typeof slotIdOrPayload === 'string'
+            ? getSaveSlot(slotIdOrPayload)?.payload
+            : slotIdOrPayload?.payload ?? slotIdOrPayload;
+
+        if (!payload?.game) {
+            throw new Error('存档不存在或已经损坏。');
+        }
+
+        console.log("[日志][LocalClient] 正在读取本地存档。");
+        AIServiceController.setAiConfigurations(payload.aiConfigurations ?? {});
+        if (payload.language) {
+            this.onLoadLanguage?.(payload.language);
+        }
+        this.dispatch(gameLoadedFromSave(payload));
+    }
+
+    exitToMainMenu() {
+        console.log("[日志][LocalClient] 正在退出到主菜单。");
+        this.dispatch(resetGameAction());
+        this.onExitToMainMenu?.();
+    }
+
     setSimulationSpeed(speed) {
         console.log(`[日志][LocalClient] 模拟速度已请求设置为 ${speed}。(由GameLoopController的状态变化驱动)`);
     }
 
     /**
      * @override
-     * 对于本地客户端，处理下一回合意味着调用AI服务为AI生成决策。
+     * 对于本地客户端，实时制调度意味着调用AI服务生成 proposal batch。
      */
-    processNextTurn(factionId, gameState) {
+    processAiDecision(factionId, gameState) {
         const currentFaction = gameState?.factions[factionId];
-        // 只为AI势力自动处理回合
-        if(gameState.gameStatus === 'awaiting_ai_input' && currentFaction && !currentFaction.isHuman) {
-            console.log(`[日志][LocalClient] 轮到本地AI ${currentFaction.name}，正在调用AIServiceController...`);
-            AIServiceController.generateTurn(factionId, gameState);
+        if(gameState?.gameStatus === 'realtime_running' && currentFaction) {
+            console.log(`[日志][LocalClient] 实时调度 ${currentFaction.name} 进入AI思考。`);
+            AIServiceController.generateRealtimeDecision(factionId, gameState);
         }
+    }
+
+    processNextTurn(factionId, gameState) {
+        this.processAiDecision(factionId, gameState);
     }
 
     /**
      * @override
-     * 通过派发endTurn Thunk来结束回合。
+     * 旧回合完成入口已停用；玩家操作现在通过实时 proposal/admission 链路提交。
      */
     completeTurn(factionId) {
-        console.log(`[日志][LocalClient] 正在为势力 ${factionId} 派发 endTurn Thunk...`);
-        this.dispatch(endTurnThunk(factionId));
+        console.warn(`[警告][LocalClient] completeTurn(${factionId}) 已停用：当前为实时制模拟。`);
     }
 }

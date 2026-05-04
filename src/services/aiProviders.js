@@ -3,19 +3,22 @@
  * @description 统一维护单一 OpenAI-Compatible 配置与旧配置兼容逻辑。
  */
 
+export const SERVER_DEFAULT_CREDENTIAL_SENTINEL = '__LEGACY_SERVER_DEFAULT__';
+
 export const OPENAI_COMPATIBLE_PROVIDER = {
     id: 'openai_compatible',
     label: 'OpenAI-Compatible',
     protocol: 'openai',
     apiKeyLabel: 'API Key / Gateway Client Token',
-    defaultModel: 'gpt-4.1-mini',
-    models: ['gpt-4.1-mini', 'gpt-4o-mini', 'gpt-4.1'],
-    baseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'gemma-4-26b-a4b-it',
+    defaultApiKey: SERVER_DEFAULT_CREDENTIAL_SENTINEL,
+    models: ['gemma-4-26b-a4b-it', 'gpt-4.1-mini', 'gpt-4o-mini', 'gpt-4.1'],
+    baseUrl: 'https://ai.mnnu.eu.org/v1',
     supportsCustomBaseUrl: true,
     supportsJsonResponseFormat: false,
-    placeholder: '填写兼容 OpenAI Chat Completions 的模型名称。',
-    baseUrlPlaceholder: 'https://your-openai-compatible-host/v1',
-    baseUrlHelperText: '支持 OpenAI 官方接口，也支持任何兼容 OpenAI Chat Completions 的服务。',
+    placeholder: '默认使用 gemma-4-26b-a4b-it，也可填写兼容 OpenAI Chat Completions 的模型名称。',
+    baseUrlPlaceholder: 'https://ai.mnnu.eu.org/v1',
+    baseUrlHelperText: '默认使用本地配置的 OpenAI-compatible 网关，也支持替换为其他兼容服务。',
 };
 
 const LEGACY_PROVIDER_IDS = new Set(['openai', 'custom_openai', OPENAI_COMPATIBLE_PROVIDER.id]);
@@ -52,7 +55,7 @@ export function normalizeAiConfig(rawConfig = {}) {
 
     const normalizedBaseUrl = `${rawConfig.baseUrl || OPENAI_COMPATIBLE_PROVIDER.baseUrl}`.trim()
         || OPENAI_COMPATIBLE_PROVIDER.baseUrl;
-    const normalizedCredential = `${rawConfig.apiKey || rawConfig.gatewayClientKey || rawConfig.clientKey || ''}`.trim();
+    const normalizedCredential = `${rawConfig.apiKey || rawConfig.gatewayClientKey || rawConfig.clientKey || OPENAI_COMPATIBLE_PROVIDER.defaultApiKey || ''}`.trim();
 
     return {
         ...rawConfig,

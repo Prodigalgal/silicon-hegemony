@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     buildGlobePickingIndex,
+    hydrateGlobePickingIndexFromBucketCache,
     pickTerritoryIdByLonLat,
     pointInRing,
+    serializeGlobePickingBucketCache,
 } from '../../src/three/globePickingIndex.js';
 import {
     createPickingCatalog,
@@ -180,4 +182,71 @@ test('重叠区域会优先返回更小的 polygon', () => {
     });
 
     assert.equal(pickTerritoryIdByLonLat(0, 0, index), 'Small');
+});
+
+test('bucket cache hydrate 复用运行时 polygon 并保持命中结果一致', () => {
+    const catalog = createPickingCatalog({
+        Alpha: polygonFeature([[
+            [-10, -10],
+            [10, -10],
+            [10, 10],
+            [-10, 10],
+            [-10, -10],
+        ]]),
+        Beta: polygonFeature([[
+            [30, -10],
+            [40, -10],
+            [40, 10],
+            [30, 10],
+            [30, -10],
+        ]]),
+    });
+    const runtimeIndex = buildGlobePickingIndex(catalog, { bucketSizeDegrees: 10 });
+    const cachedIndex = hydrateGlobePickingIndexFromBucketCache(
+        catalog,
+        serializeGlobePickingBucketCache(runtimeIndex),
+    );
+
+    assert.equal(cachedIndex.buckets.size, runtimeIndex.buckets.size);
+    assert.equal(cachedIndex.polygons.length, runtimeIndex.polygons.length);
+    assert.equal(pickTerritoryIdByLonLat(0, 0, cachedIndex), 'Alpha');
+    assert.equal(pickTerritoryIdByLonLat(35, 0, cachedIndex), 'Beta');
+});
+
+test('bucket cache hydrate 会拒绝损坏的 bucket index', () => {
+    const catalog = createPickingCatalog({
+        Alpha: polygonFeature([[
+            [-10, -10],
+            [10, -10],
+            [10, 10],
+            [-10, 10],
+            [-10, -10],
+        ]]),
+    });
+    const serialized = serializeGlobePickingBucketCache(buildGlobePickingIndex(catalog));
+    serialized.buckets = [['0:0', [999]]];
+
+    assert.throws(
+        () => hydrateGlobePickingIndexFromBucketCache(catalog, serialized),
+        /invalid polygon index/,
+    );
+});
+
+test('bucket cache hydrate 会拒绝 polygon 顺序不一致的 cache', () => {
+    const catalog = createPickingCatalog({
+        Alpha: polygonFeature([[
+            [-10, -10],
+            [10, -10],
+            [10, 10],
+            [-10, 10],
+            [-10, -10],
+        ]]),
+    });
+    const serialized = serializeGlobePickingBucketCache(buildGlobePickingIndex(catalog));
+    serialized.polygonKeys = [['Beta', 0]];
+
+    assert.throws(
+        () => hydrateGlobePickingIndexFromBucketCache(catalog, serialized),
+        /polygon order mismatch/,
+    );
 });

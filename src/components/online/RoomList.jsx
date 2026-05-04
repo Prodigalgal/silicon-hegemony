@@ -8,6 +8,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { selectUser } from '../../store/userSlice';
 import { showSnackbar } from '../../store/uiSlice';
 import { SERVER_URL } from '../../game/constants';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 import {
     Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, CircularProgress, Box, Typography, IconButton, Tooltip
 } from '@mui/material';
@@ -19,6 +20,7 @@ function RoomList() {
     const gameClient = useGameClient();
     const { name: playerName } = useSelector(selectUser);
     const dispatch = useDispatch();
+    const { t } = useI18n();
 
     const fetchRooms = useCallback(async () => {
         console.log("[日志][RoomList] 开始获取房间列表...");
@@ -34,11 +36,11 @@ function RoomList() {
             }
         } catch (error) {
             console.error("[错误][RoomList] 获取房间列表失败:", error);
-            dispatch(showSnackbar({ message: "无法获取房间列表，请检查网络连接。", severity: 'error' }));
+            dispatch(showSnackbar({ message: t('online.createFailed'), severity: 'error' }));
         } finally {
             setIsLoading(false);
         }
-    }, [dispatch]);
+    }, [dispatch, t]);
 
     useEffect(() => {
         fetchRooms();
@@ -49,7 +51,7 @@ function RoomList() {
             console.log(`[日志][RoomList] 玩家 ${playerName} 尝试加入房间 ${roomId}`);
             gameClient.joinRoom(roomId);
         } else {
-            dispatch(showSnackbar({ message: "无法加入房间。请先在上方设置一个昵称。", severity: 'warning' }));
+            dispatch(showSnackbar({ message: t('online.joinFailedNoName'), severity: 'warning' }));
         }
     };
 
@@ -57,7 +59,7 @@ function RoomList() {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
                 <CircularProgress />
-                <Typography sx={{ ml: 2 }}>正在加载房间列表...</Typography>
+                <Typography sx={{ ml: 2 }}>{t('online.loadingRooms')}</Typography>
             </Box>
         );
     }
@@ -65,22 +67,22 @@ function RoomList() {
     return (
         <Box>
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
-                <Tooltip title="刷新列表">
+                <Tooltip title={t('online.refresh')}>
                     <IconButton onClick={fetchRooms} disabled={isLoading}>
                         <RefreshIcon />
                     </IconButton>
                 </Tooltip>
             </Box>
             {rooms.length === 0 ? (
-                <Typography sx={{ textAlign: 'center', p: 4, color: 'text.secondary' }}>未找到可用房间。您可以创建一个新房间！</Typography>
+                <Typography sx={{ textAlign: 'center', p: 4, color: 'text.secondary' }}>{t('online.noRooms')}</Typography>
             ) : (
                 <TableContainer component={Paper} variant="outlined">
                     <Table aria-label="available rooms table">
                         <TableHead>
                             <TableRow>
-                                <TableCell>房间名称</TableCell>
-                                <TableCell align="right">玩家</TableCell>
-                                <TableCell align="center">操作</TableCell>
+                                <TableCell>{t('online.roomNameColumn')}</TableCell>
+                                <TableCell align="right">{t('online.playersColumn')}</TableCell>
+                                <TableCell align="center">{t('online.actionColumn')}</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -95,7 +97,7 @@ function RoomList() {
                                             onClick={() => handleJoin(room.roomId)}
                                             disabled={room.currentPlayerCount >= room.maxPlayers}
                                         >
-                                            加入
+                                            {t('common.join')}
                                         </Button>
                                     </TableCell>
                                 </TableRow>

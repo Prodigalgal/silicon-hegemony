@@ -12,9 +12,12 @@ import Lobby from './Lobby';
 import RoomList from './RoomList';
 import { Box, Button, Container, Paper, Stack, TextField, Typography, Divider, CircularProgress } from '@mui/material';
 import { showSnackbar } from '../../store/uiSlice.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
+import LanguageSwitcher from '../LanguageSwitcher.jsx';
 
 function MainMenu() {
-    const [newRoomName, setNewRoomName] = useState("AI的宏伟竞技场");
+    const { t } = useI18n();
+    const [newRoomName, setNewRoomName] = useState(() => t('online.defaultRoom'));
     const [isCreating, setIsCreating] = useState(false);
     const gameClient = useGameClient();
     const { roomId } = useSelector(selectRoom);
@@ -25,7 +28,7 @@ function MainMenu() {
 
     const handleCreateRoom = async () => {
         if (!newRoomName.trim() || !playerName.trim()) {
-            dispatch(showSnackbar({ message: "请输入有效的房间名和昵称！", severity: 'warning' }));
+            dispatch(showSnackbar({ message: t('online.invalidRoom'), severity: 'warning' }));
             return;
         }
 
@@ -36,7 +39,7 @@ function MainMenu() {
             console.log(`[日志][MainMenu] 房间创建请求已发送。`);
         } catch (error) {
             console.error("[错误][MainMenu] 创建房间失败:", error);
-            dispatch(showSnackbar({ message: "创建房间失败，请检查网络或稍后再试。", severity: 'error' }));
+            dispatch(showSnackbar({ message: t('online.createFailed'), severity: 'error' }));
         } finally {
             setIsCreating(false);
         }
@@ -45,22 +48,25 @@ function MainMenu() {
     return (
         <Container maxWidth="md" sx={{ py: 4 }}>
             <Paper elevation={3} sx={{ p: { xs: 2, md: 4 }, borderRadius: 2 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+                    <LanguageSwitcher />
+                </Box>
                 <Stack spacing={4}>
                     <Typography variant="h3" component="h1" align="center" gutterBottom>
-                        Silicon Hegemony - 在线对战
+                        {t('online.title')}
                     </Typography>
 
                     <Stack spacing={2} component={Paper} variant="outlined" sx={{ p: 3 }}>
-                        <Typography variant="h5" component="h2">开始新的模拟</Typography>
+                        <Typography variant="h5" component="h2">{t('online.newSimulation')}</Typography>
                         <TextField
-                            label="你的昵称"
+                            label={t('online.playerName')}
                             variant="outlined"
                             value={playerName}
                             onChange={(e) => dispatch(setName(e.target.value))}
                             fullWidth
                         />
                         <TextField
-                            label="新房间名称"
+                            label={t('online.roomName')}
                             variant="outlined"
                             value={newRoomName}
                             onChange={(e) => setNewRoomName(e.target.value)}
@@ -73,16 +79,16 @@ function MainMenu() {
                             disabled={isCreating}
                             startIcon={isCreating ? <CircularProgress size={20} color="inherit" /> : null}
                         >
-                            {isCreating ? '创建中...' : '创建并加入房间'}
+                            {isCreating ? t('online.creating') : t('online.createAndJoin')}
                         </Button>
                     </Stack>
 
                     <Divider>
-                        <Typography variant="overline">或者</Typography>
+                        <Typography variant="overline">{t('online.or')}</Typography>
                     </Divider>
 
                     <Box>
-                        <Typography variant="h5" component="h2" gutterBottom>加入一个已存在的房间</Typography>
+                        <Typography variant="h5" component="h2" gutterBottom>{t('online.joinExisting')}</Typography>
                         <RoomList />
                     </Box>
                 </Stack>

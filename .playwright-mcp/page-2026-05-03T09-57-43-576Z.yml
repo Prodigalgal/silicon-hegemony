@@ -1,0 +1,48 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e34]:
+    - generic [ref=e36]:
+      - generic [ref=e37]: 语言
+      - group "语言" [ref=e38]:
+        - button "简体中文" [pressed] [ref=e39] [cursor=pointer]: 中文
+        - button "English" [ref=e40] [cursor=pointer]: EN
+    - heading "游戏设定" [level=1] [ref=e41]
+    - generic [ref=e42]:
+      - generic [ref=e44]:
+        - img [ref=e125]
+        - generic [ref=e50]: 全局设定
+      - generic [ref=e98]:
+        - img [ref=e189]
+        - generic [ref=e104]: 势力配置
+      - generic [ref=e108]:
+        - img [ref=e243]
+        - generic [ref=e114]: AI 服务配置
+      - generic [ref=e117]:
+        - generic [ref=e118]:
+          - img [ref=e120]:
+            - generic [ref=e122]: "4"
+          - generic [ref=e124]: 审阅与开始
+        - generic [ref=e248]:
+          - generic [ref=e250]:
+            - heading "配置总览" [level=6] [ref=e251]
+            - generic [ref=e253]:
+              - text: 玩家初始控制
+              - generic [ref=e255]: 随机行政区块 · 显示：国家聚焦：United States of America
+            - generic [ref=e256]:
+              - generic [ref=e257]:
+                - text: Faction 1
+                - generic [ref=e259]: AI
+              - paragraph [ref=e260]: "指挥官: Aggressive Warlord | 服务: OpenAI-Compatible (gemma-4-26b-a4b-it)"
+            - generic [ref=e261]:
+              - generic [ref=e262]:
+                - text: Faction 2
+                - generic [ref=e264]: AI
+              - paragraph [ref=e265]: "指挥官: Economic Industrialist | 服务: OpenAI-Compatible (gemma-4-26b-a4b-it)"
+            - paragraph [ref=e266]: 请审阅您的配置。一切就绪后，即可开始模拟。
+          - generic [ref=e268]:
+            - button "保存配置并开始" [ref=e269] [cursor=pointer]:
+              - img [ref=e271]
+              - text: 保存配置并开始
+            - button "上一步" [ref=e273] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=e8] [cursor=pointer]:
+    - img [ref=e9]
+  - alert [ref=e12]

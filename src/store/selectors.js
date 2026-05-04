@@ -4,7 +4,6 @@
  */
 
 import { createSelector } from '@reduxjs/toolkit';
-import { getVisibleTerritoryIds } from '../game/mapUtils';
 
 const selectGameSlice = (state) => state.game;
 const selectRoomSlice = (state) => state.room;
@@ -27,11 +26,29 @@ export const selectMapMode = createSelector(
 export const selectCurrentFaction = createSelector(
     [selectGameData],
     (gameData) => {
-        if (!gameData || !gameData.activeFactionId || !gameData.factions) {
+        if (!gameData || !gameData.factions) {
             return null;
         }
-        return gameData.factions[gameData.activeFactionId] || null;
+        if (gameData.activeFactionId) {
+            return gameData.factions[gameData.activeFactionId] || null;
+        }
+        return Object.values(gameData.factions)[0] || null;
     }
+);
+
+export const selectHumanFactions = createSelector(
+    [selectGameData],
+    (gameData) => Object.values(gameData?.factions ?? {}).filter((faction) => faction?.isHuman)
+);
+
+export const selectPrimaryHumanFaction = createSelector(
+    [selectHumanFactions],
+    (humanFactions) => humanFactions[0] ?? null
+);
+
+export const selectHasHumanPlayer = createSelector(
+    [selectHumanFactions],
+    (humanFactions) => humanFactions.length > 0
 );
 
 export const selectFactionById = (state, factionId) =>
@@ -75,12 +92,8 @@ export const selectVisibleTerritoryIds = createSelector(
     ],
     (territories, factions) => {
         if (!factions || !territories) return new Set();
-        const humanFaction = Object.values(factions).find(f => f.isHuman);
-        if (humanFaction) {
-            return getVisibleTerritoryIds(humanFaction.id, territories, humanFaction.scouted_territories);
-        } else {
-            return new Set(Object.keys(territories));
-        }
+        // 实时制第一阶段是看海模式，默认展示全局战场，不再用玩家可见性裁剪地图。
+        return new Set(Object.keys(territories));
     }
 );
 

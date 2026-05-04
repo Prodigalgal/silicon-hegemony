@@ -10,6 +10,7 @@ import { selectGameData } from './store/selectors';
 import SetupScreen from './components/SetupScreen';
 import GameView from './components/GameView';
 import { selectUi, clearGlobalError, closeSnackbar } from './store/uiSlice';
+import { useI18n } from './i18n/I18nContext.jsx';
 import { Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 
 /**
@@ -19,6 +20,7 @@ import { Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogContentText,
 const GlobalErrorDisplay = () => {
     const dispatch = useDispatch();
     const { globalError } = useSelector(selectUi);
+    const { t } = useI18n();
 
     const handleClose = () => {
         console.log("[日志][App] 用户关闭了全局错误对话框。");
@@ -32,7 +34,7 @@ const GlobalErrorDisplay = () => {
             aria-labelledby="alert-dialog-title"
             aria-describedby="alert-dialog-description"
         >
-            <DialogTitle id="alert-dialog-title">{"发生错误"}</DialogTitle>
+            <DialogTitle id="alert-dialog-title">{t('common.error')}</DialogTitle>
             <DialogContent>
                 <DialogContentText id="alert-dialog-description">
                     {globalError}
@@ -40,7 +42,7 @@ const GlobalErrorDisplay = () => {
             </DialogContent>
             <DialogActions>
                 <Button onClick={handleClose} autoFocus>
-                    关闭
+                    {t('common.close')}
                 </Button>
             </DialogActions>
         </Dialog>

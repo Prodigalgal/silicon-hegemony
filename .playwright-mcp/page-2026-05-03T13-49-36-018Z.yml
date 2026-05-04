@@ -1,0 +1,65 @@
+- generic [ref=e1]:
+  - generic [ref=e34]:
+    - generic [ref=e36]:
+      - generic [ref=e37]: 语言
+      - group "语言" [ref=e38]:
+        - button "简体中文" [pressed] [ref=e39] [cursor=pointer]: 中文
+        - button "English" [ref=e40] [cursor=pointer]: EN
+    - heading "游戏设定" [level=1] [ref=e41]
+    - generic [ref=e42]:
+      - generic [ref=e44]:
+        - img [ref=e125]
+        - generic [ref=e50]: 全局设定
+      - generic [ref=e97]:
+        - generic [ref=e98]:
+          - img [ref=e243]:
+            - generic [ref=e245]: "2"
+          - generic [ref=e104]: 势力配置
+        - generic [ref=e248]:
+          - generic [ref=e250]:
+            - generic [ref=e252]:
+              - heading "势力 1" [level=6] [ref=e253]
+              - generic [ref=e254]:
+                - generic [ref=e255] [cursor=pointer]:
+                  - generic [ref=e256]:
+                    - checkbox "由玩家控制" [checked] [ref=e305]
+                    - img [ref=e306]
+                  - generic [ref=e261]:
+                    - img [ref=e308]
+                    - text: 由玩家控制
+                - generic [ref=e264]:
+                  - generic [ref=e265]: 势力名称
+                  - generic [ref=e266]:
+                    - textbox "势力名称" [ref=e267]: Faction 1
+                    - group:
+                      - generic: 势力名称
+            - generic [ref=e277]:
+              - heading "势力 2" [level=6] [ref=e278]
+              - generic [ref=e279]:
+                - generic [ref=e280] [cursor=pointer]:
+                  - generic [ref=e281]:
+                    - checkbox "由玩家控制" [checked] [active] [ref=e310]
+                    - img [ref=e311]
+                  - generic [ref=e286]:
+                    - img [ref=e313]
+                    - text: 由玩家控制
+                - generic [ref=e289]:
+                  - generic [ref=e290]: 势力名称
+                  - generic [ref=e291]:
+                    - textbox "势力名称" [ref=e292]: Faction 2
+                    - group:
+                      - generic: 势力名称
+          - generic [ref=e302]:
+            - button "下一步" [ref=e303] [cursor=pointer]
+            - button "上一步" [ref=e304] [cursor=pointer]
+      - generic [ref=e108]:
+        - img [ref=e110]:
+          - generic [ref=e112]: "3"
+        - generic [ref=e114]: AI 服务配置
+      - generic [ref=e118]:
+        - img [ref=e120]:
+          - generic [ref=e122]: "4"
+        - generic [ref=e124]: 审阅与开始
+  - button "Open Next.js Dev Tools" [ref=e8] [cursor=pointer]:
+    - img [ref=e9]
+  - alert [ref=e12]

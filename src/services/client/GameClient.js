@@ -1,8 +1,7 @@
 /**
  * @file GameClient.js
  * @description 定义了游戏客户端的抽象基类（接口）。
- * 规定了所有具体客户端（如LocalGameClient, OnlineGameClient）必须实现的方法，
- * 从而允许上层逻辑（如GameLoopController）以统一的方式与不同游戏模式进行交互。
+ * 规定本地实时制客户端必须实现的方法。
  */
 
 export class GameClient {
@@ -37,29 +36,43 @@ export class GameClient {
         throw new Error("方法 'resetGame()' 必须被实现。");
     }
 
+    loadSavedGame(_slotIdOrPayload) {
+        throw new Error("方法 'loadSavedGame()' 必须被实现。");
+    }
+
+    exitToMainMenu() {
+        throw new Error("方法 'exitToMainMenu()' 必须被实现。");
+    }
+
+    getAiConfigurations() {
+        throw new Error("方法 'getAiConfigurations()' 必须被实现。");
+    }
+
     /**
-     * 设置模拟速度（主要影响AI回合间的延迟）。
-     * @param {number} speed - 延迟时间（毫秒）。
+     * 设置模拟速度。
+     * @param {number} speed - 模拟倍速。
      */
     setSimulationSpeed(_speed) {
         throw new Error("方法 'setSimulationSpeed()' 必须被实现。");
     }
 
     /**
-     * 处理下一个回合，对于AI是生成决策，对于玩家则是等待输入。
-     * @param {string} factionId - 当前活动势力的ID。
+     * 处理实时制 AI 决策。
+     * @param {string} factionId - 需要思考的势力ID。
      * @param {object} gameState - 当前的游戏状态。
      */
+    processAiDecision(_factionId, _gameState) {
+        throw new Error("方法 'processAiDecision()' 必须被实现。");
+    }
+
     processNextTurn(_factionId, _gameState) {
-        throw new Error("方法 'processNextTurn()' 必须被实现。");
+        throw new Error("旧回合制入口 processNextTurn() 已停用。");
     }
 
     /**
-     * [新增] 结束指定势力的回合。
-     * 这个方法被 GameLoopController 调用，因此必须是接口的一部分。
-     * @param {string} factionId - 结束回合的势力ID。
+     * 旧回合制入口已停用。
      */
     completeTurn(_factionId) {
-        throw new Error("方法 'completeTurn()' 必须被实现。");
+        throw new Error("旧回合制入口 completeTurn() 已停用。");
     }
 }

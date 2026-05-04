@@ -19,4 +19,9 @@ export const store = configureStore({
         user: userReducer,
         ui: uiReducer,
     },
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware({
+        // 实时沙盘会保存大规模 territory/world state；开发态深度遍历检查会在 op 结算时造成明显卡顿。
+        immutableCheck: false,
+        serializableCheck: false,
+    }),
 });

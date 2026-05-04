@@ -1,0 +1,140 @@
+- generic [ref=e1]:
+  - generic [ref=e238]:
+    - application "GPU 球体地图" [active] [ref=e241]:
+      - generic [ref=e245]:
+        - button "缩小地图" [ref=e246] [cursor=pointer]:
+          - img [ref=e247]
+        - paragraph [ref=e249]: 59%
+        - button "放大地图" [ref=e250] [cursor=pointer]:
+          - img [ref=e251]
+        - button "重置地图缩放" [ref=e253] [cursor=pointer]:
+          - img [ref=e254]
+    - generic:
+      - generic: 战情同步
+      - generic:
+        - generic: T1
+      - generic:
+        - generic: "AI 思考中: 1"
+      - generic:
+        - generic: 实时模拟
+      - generic:
+        - generic: Ops 0
+    - generic [ref=e256]:
+      - heading "COMMS LOG // T1" [level=6] [ref=e258]
+      - generic [ref=e260]:
+        - 'heading "回合: 1 - 事件日志" [level=2] [ref=e261]'
+        - generic [ref=e262]:
+          - generic [ref=e263]:
+            - generic [ref=e264]:
+              - generic [ref=e265]: D1
+              - generic [ref=e267]: SYSTEM
+              - generic [ref=e269]: INFO
+            - paragraph [ref=e270]: 实时制模拟启动
+            - paragraph [ref=e271]: 本局已进入 AI 看海实时沙盘，回合制入口已停用。
+          - generic [ref=e272]:
+            - generic [ref=e273]:
+              - generic [ref=e274]: D1
+              - generic [ref=e276]: SYSTEM
+              - generic [ref=e278]: INFO
+            - paragraph [ref=e279]: 模拟开始
+            - paragraph [ref=e280]: AI 看海实时沙盘已初始化。
+    - generic [ref=e281]:
+      - generic [ref=e283]:
+        - heading "COMMAND CENTER" [level=6] [ref=e284]
+        - group "语言" [ref=e286]:
+          - button "简体中文" [pressed] [ref=e287] [cursor=pointer]:
+            - img [ref=e288]
+          - button "English" [ref=e290] [cursor=pointer]: EN
+      - generic [ref=e292]:
+        - tablist "info panel tabs" [ref=e296]:
+          - tab "全局" [selected] [ref=e297] [cursor=pointer]
+          - tab "指挥" [ref=e298] [cursor=pointer]
+          - tab "图表" [ref=e299] [cursor=pointer]
+          - tab "势力" [ref=e300] [cursor=pointer]
+        - tabpanel "全局" [ref=e302]:
+          - generic [ref=e304]:
+            - generic [ref=e305]:
+              - heading "游戏控制" [level=6] [ref=e306]
+              - paragraph [ref=e307]: 第 1 日 · realtime_running
+              - generic [ref=e308]:
+                - button "暂停" [ref=e309] [cursor=pointer]:
+                  - img [ref=e311]
+                  - text: 暂停
+                - button "重置" [ref=e313] [cursor=pointer]:
+                  - img [ref=e315]
+                  - text: 重置
+              - generic [ref=e317]:
+                - button "保存游戏" [ref=e318] [cursor=pointer]:
+                  - img [ref=e320]
+                  - text: 保存游戏
+                - button "读取游戏" [ref=e322] [cursor=pointer]:
+                  - img [ref=e324]
+                  - text: 读取游戏
+                - button "保存并退出" [ref=e326] [cursor=pointer]:
+                  - img [ref=e328]
+                  - text: 保存并退出
+            - separator [ref=e330]
+            - generic [ref=e331]:
+              - heading "AI 状态" [level=6] [ref=e332]
+              - generic [ref=e334]:
+                - paragraph [ref=e335]: Faction 2
+                - generic [ref=e337]: thinking
+            - separator [ref=e338]
+            - generic [ref=e339]:
+              - heading "AI 决策解释" [level=6] [ref=e340]
+              - paragraph [ref=e342]: 暂无 AI 决策记录。
+            - separator [ref=e343]
+            - generic [ref=e344]:
+              - heading "观战热点" [level=6] [ref=e345]
+              - paragraph [ref=e347]: 暂无热点。
+            - separator [ref=e348]
+            - generic [ref=e349]:
+              - heading "Operation 队列" [level=6] [ref=e350]
+              - paragraph [ref=e352]: 暂无运行或排队的 operation。
+            - separator [ref=e353]
+            - generic [ref=e354]:
+              - heading "世界事件" [level=6] [ref=e355]
+              - generic [ref=e356]:
+                - generic [ref=e357]:
+                  - paragraph [ref=e358]: 实时制模拟启动
+                  - text: 本局已进入 AI 看海实时沙盘，回合制入口已停用。
+                - generic [ref=e359]:
+                  - paragraph [ref=e360]: 模拟开始
+                  - text: AI 看海实时沙盘已初始化。
+            - separator [ref=e361]
+            - heading "历史回溯" [level=6] [ref=e363]
+        - tabpanel "指挥"
+        - tabpanel "图表"
+        - tabpanel "势力"
+    - generic [ref=e365]:
+      - group "地图模式" [ref=e366]:
+        - button "political" [pressed] [ref=e367] [cursor=pointer]:
+          - img [ref=e368]
+        - button "supply" [ref=e370] [cursor=pointer]:
+          - img [ref=e371]
+        - button "economic" [ref=e373] [cursor=pointer]:
+          - img [ref=e374]
+        - button "military" [ref=e376] [cursor=pointer]:
+          - img [ref=e377]
+        - button "cyber" [ref=e379] [cursor=pointer]:
+          - img [ref=e380]
+      - generic "图标" [ref=e383]:
+        - generic [ref=e384]: 图标
+        - generic "军力集结" [ref=e385]:
+          - img [ref=e387]
+          - text: 军力
+        - generic "工业/补给设施" [ref=e389]:
+          - img [ref=e391]
+          - text: 工业
+        - generic "防御工事" [ref=e393]:
+          - img [ref=e395]
+          - text: 防御
+        - generic "补给告警" [ref=e397]:
+          - img [ref=e399]
+          - text: 补给
+        - generic "赛博节点" [ref=e402]:
+          - img [ref=e404]
+          - text: 赛博
+  - button "Open Next.js Dev Tools" [ref=e29] [cursor=pointer]:
+    - img [ref=e30]
+  - alert [ref=e33]

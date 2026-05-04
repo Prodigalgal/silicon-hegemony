@@ -1,0 +1,44 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e34]:
+    - generic [ref=e36]:
+      - generic [ref=e37]: 语言
+      - group "语言" [ref=e38]:
+        - button "简体中文" [pressed] [ref=e39] [cursor=pointer]: 中文
+        - button "English" [ref=e40] [cursor=pointer]: EN
+    - heading "游戏设定" [level=1] [ref=e41]
+    - generic [ref=e42]:
+      - generic [ref=e44]:
+        - img [ref=e125]
+        - generic [ref=e50]: 全局设定
+      - generic [ref=e98]:
+        - img [ref=e315]
+        - generic [ref=e104]: 势力配置
+      - generic [ref=e108]:
+        - img [ref=e326]
+        - generic [ref=e114]: AI 服务配置
+      - generic [ref=e117]:
+        - generic [ref=e118]:
+          - img [ref=e120]:
+            - generic [ref=e122]: "4"
+          - generic [ref=e124]: 审阅与开始
+        - generic [ref=e331]:
+          - generic [ref=e333]:
+            - heading "配置总览" [level=6] [ref=e334]
+            - generic [ref=e336]:
+              - text: 玩家初始控制
+              - generic [ref=e338]: 随机行政区块 · 显示：国家聚焦：United States of America
+            - generic [ref=e340]:
+              - text: Faction 1
+              - generic [ref=e342]: 玩家
+            - generic [ref=e344]:
+              - text: Faction 2
+              - generic [ref=e346]: 玩家
+            - paragraph [ref=e347]: 请审阅您的配置。一切就绪后，即可开始模拟。
+          - generic [ref=e349]:
+            - button "保存配置并开始" [ref=e350] [cursor=pointer]:
+              - img [ref=e352]
+              - text: 保存配置并开始
+            - button "上一步" [ref=e354] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=e8] [cursor=pointer]:
+    - img [ref=e9]
+  - alert [ref=e12]

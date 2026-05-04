@@ -1,0 +1,244 @@
+- generic [ref=e1]:
+  - generic [ref=e238]:
+    - application [ref=e419]:
+      - generic [ref=e245]:
+        - button [ref=e420] [cursor=pointer]:
+          - img [ref=e247]
+        - paragraph [ref=e249]: 53%
+        - button [ref=e421] [cursor=pointer]:
+          - img [ref=e251]
+        - button [ref=e422] [cursor=pointer]:
+          - img [ref=e254]
+    - generic:
+      - generic: 战情同步
+      - generic:
+        - generic: T1
+      - generic:
+        - generic: "AI 思考中: 0"
+      - generic:
+        - generic: 实时模拟
+      - generic:
+        - generic: Ops 4
+    - generic [ref=e256]:
+      - heading [level=6] [ref=e423]: COMMS LOG // T1
+      - generic [ref=e260]:
+        - heading [level=2] [ref=e424]: "回合: 1 - 事件日志"
+        - generic [ref=e262]:
+          - generic [ref=e425]:
+            - generic [ref=e426]:
+              - generic [ref=e427]: D1
+              - generic [ref=e429]: AI
+              - generic [ref=e431]: INFO
+            - paragraph [ref=e432]: Faction 2 提交 4 个 operation
+            - paragraph [ref=e433]: 作为经济工业家，我决定采取“以战养战”的初期策略：一方面通过建设民用工厂强化首都的生产能力；另一方面，利用现有的兵力优势，低成本吞并周边无主领土以扩大税收规模和人口基数。
+          - generic [ref=e263]:
+            - generic [ref=e264]:
+              - generic [ref=e265]: D1
+              - generic [ref=e267]: SYSTEM
+              - generic [ref=e269]: INFO
+            - paragraph [ref=e270]: 实时制模拟启动
+            - paragraph [ref=e271]: 本局已进入 AI 看海实时沙盘，回合制入口已停用。
+          - generic [ref=e272]:
+            - generic [ref=e273]:
+              - generic [ref=e274]: D1
+              - generic [ref=e276]: SYSTEM
+              - generic [ref=e278]: INFO
+            - paragraph [ref=e279]: 模拟开始
+            - paragraph [ref=e280]: AI 看海实时沙盘已初始化。
+    - generic [ref=e281]:
+      - generic [ref=e283]:
+        - heading [level=6] [ref=e434]: COMMAND CENTER
+        - group [ref=e435]:
+          - button [pressed] [ref=e436] [cursor=pointer]:
+            - img [ref=e288]
+          - button [ref=e437] [cursor=pointer]: EN
+      - generic [ref=e292]:
+        - tablist [ref=e438]:
+          - tab [selected] [ref=e439] [cursor=pointer]: 全局
+          - tab [ref=e440] [cursor=pointer]: 指挥
+          - tab [ref=e441] [cursor=pointer]: 图表
+          - tab [ref=e442] [cursor=pointer]: 势力
+        - tabpanel [ref=e443]:
+          - generic [ref=e304]:
+            - generic [ref=e305]:
+              - heading [level=6] [ref=e407]: 游戏控制
+              - paragraph [ref=e307]: 第 1 日 · realtime_running
+              - generic [ref=e308]:
+                - button [ref=e408] [cursor=pointer]:
+                  - img [ref=e311]
+                  - text: 暂停
+                - button [ref=e409] [cursor=pointer]:
+                  - img [ref=e315]
+                  - text: 重置
+              - generic [ref=e317]:
+                - button [ref=e410] [cursor=pointer]:
+                  - img [ref=e320]
+                  - text: 保存游戏
+                - button [ref=e411] [cursor=pointer]:
+                  - img [ref=e324]
+                  - text: 读取游戏
+                - button [ref=e412] [cursor=pointer]:
+                  - img [ref=e328]
+                  - text: 保存并退出
+            - separator [ref=e330]
+            - generic [ref=e331]:
+              - heading [level=6] [ref=e413]: AI 状态
+              - generic [ref=e334]:
+                - paragraph [ref=e335]: Faction 2
+                - generic [ref=e337]: cooldown
+            - separator [ref=e338]
+            - generic [ref=e339]:
+              - heading [level=6] [ref=e414]: AI 决策解释
+              - generic [ref=e444]:
+                - generic [ref=e445]:
+                  - paragraph [ref=e446]: Faction 2
+                  - generic [ref=e448]: accepted
+                - generic [ref=e449]: 作为经济工业家，我决定采取“以战养战”的初期策略：一方面通过建设民用工厂强化首都的生产能力；另一方面，利用现有的兵力优势，低成本吞并周边无主领土以扩大税收规模和人口基数。
+                - generic [ref=e450]: "准入: 4 接受 / 0 推迟 / 0 拒绝"
+            - separator [ref=e343]
+            - generic [ref=e344]:
+              - heading [level=6] [ref=e415]: 观战热点
+              - generic [ref=e346]:
+                - generic [ref=e451]:
+                  - generic [ref=e452]:
+                    - paragraph [ref=e453]: Faction 2 提交 4 个 operation
+                    - generic [ref=e455]: "82"
+                  - text: 作为经济工业家，我决定采取“以战养战”的初期策略：一方面通过建设民用工厂强化首都的生产能力；另一方面，利用现有的兵力优势，低成本吞并周边无主领土以扩大税收规模和人口基数。
+                - generic [ref=e456]:
+                  - generic [ref=e457]:
+                    - paragraph [ref=e458]: 优先建设民用工厂以奠定长期的经济增长基础。
+                    - generic [ref=e460]: "52"
+                  - text: 优先建设民用工厂以奠定长期的经济增长基础。
+            - separator [ref=e348]
+            - generic [ref=e349]:
+              - heading [level=6] [ref=e416]: Operation 队列
+              - generic [ref=e351]:
+                - generic [ref=e461]:
+                  - generic [ref=e462]:
+                    - paragraph [ref=e463]: BUILD_CIVILIAN_FACTORY
+                    - generic [ref=e465]: running
+                  - generic [ref=e466]: 优先建设民用工厂以奠定长期的经济增长基础。
+                - generic [ref=e467]:
+                  - generic [ref=e468]:
+                    - paragraph [ref=e469]: ATTACK
+                    - generic [ref=e471]: queued
+                  - generic [ref=e472]: 通过吞并邻近的无主领土来扩大人口基数和税收来源。
+                - generic [ref=e473]:
+                  - generic [ref=e474]:
+                    - paragraph [ref=e475]: ATTACK
+                    - generic [ref=e477]: queued
+                  - generic [ref=e478]: 同步向另一方向扩张，确保边境领土的快速整合。
+                - generic [ref=e479]:
+                  - generic [ref=e480]:
+                    - paragraph [ref=e481]: SCOUT
+                    - generic [ref=e483]: queued
+                  - generic [ref=e484]: 确认目标领土的实际资源与兵力情况，降低扩张风险。
+            - separator [ref=e353]
+            - generic [ref=e354]:
+              - heading [level=6] [ref=e417]: 世界事件
+              - generic [ref=e356]:
+                - generic [ref=e485]:
+                  - paragraph [ref=e486]: Faction 2 提交 4 个 operation
+                  - text: 作为经济工业家，我决定采取“以战养战”的初期策略：一方面通过建设民用工厂强化首都的生产能力；另一方面，利用现有的兵力优势，低成本吞并周边无主领土以扩大税收规模和人口基数。
+                - generic [ref=e357]:
+                  - paragraph [ref=e358]: 实时制模拟启动
+                  - text: 本局已进入 AI 看海实时沙盘，回合制入口已停用。
+                - generic [ref=e359]:
+                  - paragraph [ref=e360]: 模拟开始
+                  - text: AI 看海实时沙盘已初始化。
+            - separator [ref=e361]
+            - heading [level=6] [ref=e418]: 历史回溯
+    - generic [ref=e365]:
+      - group [ref=e487]:
+        - button [pressed] [ref=e488] [cursor=pointer]:
+          - img [ref=e368]
+        - button [ref=e489] [cursor=pointer]:
+          - img [ref=e371]
+        - button [ref=e490] [cursor=pointer]:
+          - img [ref=e374]
+        - button [ref=e491] [cursor=pointer]:
+          - img [ref=e377]
+        - button [ref=e492] [cursor=pointer]:
+          - img [ref=e380]
+      - generic [ref=e493]:
+        - generic [ref=e384]: 图标
+        - generic [ref=e494]:
+          - img [ref=e387]
+          - text: 军力
+        - generic [ref=e495]:
+          - img [ref=e391]
+          - text: 工业
+        - generic [ref=e496]:
+          - img [ref=e395]
+          - text: 防御
+        - generic [ref=e497]:
+          - img [ref=e399]
+          - text: 补给
+        - generic [ref=e498]:
+          - img [ref=e404]
+          - text: 赛博
+  - button [ref=e499] [cursor=pointer]:
+    - img [ref=e30]
+  - alert [ref=e33]
+  - dialog "保存游戏" [ref=e502]:
+    - heading "保存游戏" [level=2] [ref=e503]
+    - generic [ref=e505]:
+      - generic [ref=e506]:
+        - generic: 存档名称
+        - generic [ref=e507]:
+          - textbox "存档名称" [ref=e508]:
+            - /placeholder: 例如：欧洲战线 T12
+          - group:
+            - generic: 存档名称
+      - list [ref=e509]:
+        - listitem [ref=e510]:
+          - generic [ref=e511]:
+            - heading "空槽位 1" [level=6] [ref=e514]
+            - text: 暂无存档数据
+          - generic [ref=e516]:
+            - button "保存" [ref=e517] [cursor=pointer]:
+              - img [ref=e519]
+              - text: 保存
+            - button "删除存档槽位" [disabled]:
+              - img
+        - listitem [ref=e521]:
+          - generic [ref=e522]:
+            - heading "空槽位 2" [level=6] [ref=e525]
+            - text: 暂无存档数据
+          - generic [ref=e527]:
+            - button "保存" [ref=e528] [cursor=pointer]:
+              - img [ref=e530]
+              - text: 保存
+            - button "删除存档槽位" [disabled]:
+              - img
+        - listitem [ref=e532]:
+          - generic [ref=e533]:
+            - heading "空槽位 3" [level=6] [ref=e536]
+            - text: 暂无存档数据
+          - generic [ref=e538]:
+            - button "保存" [ref=e539] [cursor=pointer]:
+              - img [ref=e541]
+              - text: 保存
+            - button "删除存档槽位" [disabled]:
+              - img
+        - listitem [ref=e543]:
+          - generic [ref=e544]:
+            - heading "空槽位 4" [level=6] [ref=e547]
+            - text: 暂无存档数据
+          - generic [ref=e549]:
+            - button "保存" [ref=e550] [cursor=pointer]:
+              - img [ref=e552]
+              - text: 保存
+            - button "删除存档槽位" [disabled]:
+              - img
+        - listitem [ref=e554]:
+          - generic [ref=e555]:
+            - heading "空槽位 5" [level=6] [ref=e558]
+            - text: 暂无存档数据
+          - generic [ref=e560]:
+            - button "保存" [ref=e561] [cursor=pointer]:
+              - img [ref=e563]
+              - text: 保存
+            - button "删除存档槽位" [disabled]:
+              - img
+    - button "取消" [ref=e566] [cursor=pointer]

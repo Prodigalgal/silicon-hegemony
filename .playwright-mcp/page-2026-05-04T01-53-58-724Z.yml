@@ -1,0 +1,449 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e212]:
+    - application "GPU 球体地图" [ref=e743]:
+      - generic:
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+        - generic:
+          - img
+      - generic [ref=e747]:
+        - button "缩小地图" [ref=e748] [cursor=pointer]:
+          - img [ref=e749]
+        - paragraph [ref=e751]: 93%
+        - button "放大地图" [ref=e752] [cursor=pointer]:
+          - img [ref=e753]
+        - button "重置地图缩放" [ref=e755] [cursor=pointer]:
+          - img [ref=e756]
+    - generic:
+      - generic: 战情同步
+      - generic:
+        - generic: T7
+      - generic:
+        - generic: "AI 思考中: 1"
+      - generic:
+        - generic: 实时模拟
+      - generic:
+        - generic: Ops 0
+    - generic [ref=e230]:
+      - heading "COMMS LOG // T7" [level=6] [ref=e758]
+      - generic [ref=e234]:
+        - 'heading "回合: 7 - 事件日志" [level=2] [ref=e759]'
+        - generic [ref=e236]:
+          - generic [ref=e760]:
+            - generic [ref=e761]:
+              - generic [ref=e762]: D7
+              - generic [ref=e764]: OPERATION
+              - generic [ref=e766]: INFO
+            - paragraph [ref=e767]: Faction 2 完成 BUILD_CIVILIAN_FACTORY
+            - paragraph [ref=e768]: 通过增加民用工厂来强化长期经济产出基础。
+          - generic [ref=e769]:
+            - generic [ref=e770]:
+              - generic [ref=e771]: D7
+              - generic [ref=e773]: ADMISSION
+              - generic [ref=e775]: WARNING
+            - paragraph [ref=e776]: Faction 2 有 proposal 未进入执行队列
+            - paragraph [ref=e777]: "deferred: 1, rejected: 2"
+          - generic [ref=e778]:
+            - generic [ref=e779]:
+              - generic [ref=e780]: D7
+              - generic [ref=e782]: AI
+              - generic [ref=e784]: INFO
+            - paragraph [ref=e785]: Faction 2 提交 1 个 operation
+            - paragraph [ref=e786]: 鉴于 Faction 1 表现出强烈的扩张倾向，Faction 2 将采取‘内敛增长’策略：通过建设民用工厂和提高税率来最大化资本积累，同时对邻近领土进行侦察，并利用间谍活动监控对手的经济动态，为未来的经济主导地位奠定基础。
+          - generic [ref=e787]:
+            - generic [ref=e788]:
+              - generic [ref=e789]: D6
+              - generic [ref=e791]: OPERATION
+              - generic [ref=e793]: INFO
+            - paragraph [ref=e794]: Faction 1 完成 RECRUIT
+            - paragraph [ref=e795]: 在首都进行大规模征兵，不断补充前线消耗的兵力。
+          - generic [ref=e705]:
+            - generic [ref=e706]:
+              - generic [ref=e707]: D6
+              - generic [ref=e709]: OPERATION
+              - generic [ref=e711]: INFO
+            - paragraph [ref=e712]: Faction 1 完成 ATTACK
+            - paragraph [ref=e713]: 同步向怀俄明推进，扩大征服范围，建立多线作战态势。
+          - generic [ref=e714]:
+            - generic [ref=e715]:
+              - generic [ref=e716]: D6
+              - generic [ref=e718]: OPERATION
+              - generic [ref=e720]: INFO
+            - paragraph [ref=e721]: Faction 1 完成 ATTACK
+            - paragraph [ref=e722]: 利用科罗拉多州的兵力优势，对堪萨斯发起闪击战，迅速吞并领土。
+          - generic [ref=e620]:
+            - generic [ref=e621]:
+              - generic [ref=e622]: D6
+              - generic [ref=e624]: ADMISSION
+              - generic [ref=e626]: INFO
+            - paragraph [ref=e627]: Faction 1 有 proposal 未进入执行队列
+            - paragraph [ref=e628]: "deferred: 1, rejected: 0"
+          - generic [ref=e629]:
+            - generic [ref=e630]:
+              - generic [ref=e631]: D6
+              - generic [ref=e633]: AI
+              - generic [ref=e635]: INFO
+            - paragraph [ref=e636]: Faction 1 提交 3 个 operation
+            - paragraph [ref=e637]: 科罗拉多州闪击战取得成功，现在必须乘胜追击。我将利用现有的兵力优势，对堪萨斯和怀俄明发起多线进攻，同时在战区建立工厂并持续扩充军队，以绝对的武力优势将领土版图迅速扩张。
+          - generic [ref=e638]:
+            - generic [ref=e639]:
+              - generic [ref=e640]: D5
+              - generic [ref=e642]: OPERATION
+              - generic [ref=e644]: INFO
+            - paragraph [ref=e645]: Faction 2 完成 BUILD_FACTORY
+            - paragraph [ref=e646]: 建立军事工业基础，以防范 Faction 1 表现出的军事扩张倾向。
+          - generic [ref=e647]:
+            - generic [ref=e648]:
+              - generic [ref=e649]: D5
+              - generic [ref=e651]: OPERATION
+              - generic [ref=e653]: INFO
+            - paragraph [ref=e654]: Faction 2 完成 SCOUT
+            - paragraph [ref=e655]: 对邻近的弗吉尼亚州进行侦察，评估其武装力量强度以应对潜在扩张威胁。
+          - generic [ref=e389]:
+            - generic [ref=e390]:
+              - generic [ref=e391]: D5
+              - generic [ref=e393]: OPERATION
+              - generic [ref=e395]: INFO
+            - paragraph [ref=e396]: Faction 2 完成 BUILD_CIVILIAN_FACTORY
+            - paragraph [ref=e397]: 继续扩充民用工厂以增强长期经济产出能力。
+          - generic [ref=e398]:
+            - generic [ref=e399]:
+              - generic [ref=e400]: D5
+              - generic [ref=e402]: ADMISSION
+              - generic [ref=e404]: WARNING
+            - paragraph [ref=e405]: Faction 2 有 proposal 未进入执行队列
+            - paragraph [ref=e406]: "deferred: 0, rejected: 1"
+          - generic [ref=e407]:
+            - generic [ref=e408]:
+              - generic [ref=e409]: D5
+              - generic [ref=e411]: AI
+              - generic [ref=e413]: INFO
+            - paragraph [ref=e414]: Faction 2 提交 3 个 operation
+            - paragraph [ref=e415]: 面对 Faction 1 的军事动向，Faction 2 决定执行“经济防御”策略：通过增加民用与军事工厂、提高税率来强化经济根基，并同步进行领土侦察以确保周边安全。
+          - generic [ref=e416]:
+            - generic [ref=e417]:
+              - generic [ref=e418]: D4
+              - generic [ref=e420]: OPERATION
+              - generic [ref=e422]: INFO
+            - paragraph [ref=e423]: Faction 1 完成 BUILD_FACTORY
+            - paragraph [ref=e424]: 在首都增设军事工厂，确保战争期间的持续产能。
+          - generic [ref=e425]:
+            - generic [ref=e426]:
+              - generic [ref=e427]: D4
+              - generic [ref=e429]: OPERATION
+              - generic [ref=e431]: INFO
+            - paragraph [ref=e432]: Faction 1 完成 ATTACK
+            - paragraph [ref=e433]: 军队已准备就绪，立即对科罗拉多州发起闪击战，开启领土扩张。
+          - generic [ref=e434]:
+            - generic [ref=e435]:
+              - generic [ref=e436]: D4
+              - generic [ref=e438]: ADMISSION
+              - generic [ref=e440]: INFO
+            - paragraph [ref=e441]: Faction 1 有 proposal 未进入执行队列
+            - paragraph [ref=e442]: "deferred: 1, rejected: 0"
+          - generic [ref=e443]:
+            - generic [ref=e444]:
+              - generic [ref=e445]: D4
+              - generic [ref=e447]: AI
+              - generic [ref=e449]: INFO
+            - paragraph [ref=e450]: Faction 1 提交 2 个 operation
+            - paragraph [ref=e451]: 军队已大规模扩充，我将立即发动进攻，以科罗拉多州为突破口，同时通过建设工厂和研究攻击科技来巩固战时工业与战斗力。
+          - generic [ref=e452]:
+            - generic [ref=e453]:
+              - generic [ref=e454]: D3
+              - generic [ref=e456]: OPERATION
+              - generic [ref=e458]: INFO
+            - paragraph [ref=e459]: Faction 2 完成 SCOUT
+            - paragraph [ref=e460]: 侦察邻近的马里兰州，以获取更准确的人口和兵力数据，评估其扩张价值。
+          - generic [ref=e461]:
+            - generic [ref=e462]:
+              - generic [ref=e463]: D3
+              - generic [ref=e465]: OPERATION
+              - generic [ref=e467]: INFO
+            - paragraph [ref=e468]: Faction 2 完成 BUILD_CIVILIAN_FACTORY
+            - paragraph [ref=e469]: 通过扩充民用工厂来提升长期的经济产出能力。
+          - generic [ref=e470]:
+            - generic [ref=e471]:
+              - generic [ref=e472]: D3
+              - generic [ref=e474]: ADMISSION
+              - generic [ref=e476]: WARNING
+            - paragraph [ref=e477]: Faction 2 有 proposal 未进入执行队列
+            - paragraph [ref=e478]: "deferred: 0, rejected: 2"
+          - generic [ref=e479]:
+            - generic [ref=e480]:
+              - generic [ref=e481]: D3
+              - generic [ref=e483]: AI
+              - generic [ref=e485]: INFO
+            - paragraph [ref=e486]: Faction 2 提交 2 个 operation
+            - paragraph [ref=e487]: 经济工业家策略启动：优先通过建设民用工厂奠定工业基础，同时利用侦察和间谍活动获取周边领土及潜在威胁 Faction 1 的情报，并提高税率以筹集后续扩张资金。
+          - generic [ref=e488]:
+            - generic [ref=e489]:
+              - generic [ref=e490]: D2
+              - generic [ref=e492]: OPERATION
+              - generic [ref=e494]: INFO
+            - paragraph [ref=e495]: Faction 1 完成 SCOUT
+            - paragraph [ref=e496]: 侦察邻近领土，确认敌方武装力量以评估征服难度。
+          - generic [ref=e497]:
+            - generic [ref=e498]:
+              - generic [ref=e499]: D2
+              - generic [ref=e501]: OPERATION
+              - generic [ref=e503]: INFO
+            - paragraph [ref=e504]: Faction 1 完成 BUILD_FACTORY
+            - paragraph [ref=e505]: 建立军事工业基础，为大规模战争提供持续产能。
+          - generic [ref=e506]:
+            - generic [ref=e507]:
+              - generic [ref=e508]: D2
+              - generic [ref=e510]: OPERATION
+              - generic [ref=e512]: INFO
+            - paragraph [ref=e513]: Faction 1 完成 RECRUIT
+            - paragraph [ref=e514]: 实施强制征召，不计代价地迅速扩充军队以备战争。
+          - generic [ref=e515]:
+            - generic [ref=e516]:
+              - generic [ref=e517]: D2
+              - generic [ref=e519]: AI
+              - generic [ref=e521]: INFO
+            - paragraph [ref=e522]: Faction 1 提交 3 个 operation
+            - paragraph [ref=e523]: 作为好战的领主，我将通过强制征召和扩充工厂来强化国力，并对邻近领土进行侦察，为即将到来的军事征服铺平道路。
+          - generic [ref=e237]:
+            - generic [ref=e238]:
+              - generic [ref=e239]: D1
+              - generic [ref=e241]: SYSTEM
+              - generic [ref=e243]: INFO
+            - paragraph [ref=e244]: 实时制模拟启动
+            - paragraph [ref=e245]: 本局已进入 AI 看海实时沙盘，回合制入口已停用。
+          - generic [ref=e246]:
+            - generic [ref=e247]:
+              - generic [ref=e248]: D1
+              - generic [ref=e250]: SYSTEM
+              - generic [ref=e252]: INFO
+            - paragraph [ref=e253]: 模拟开始
+            - paragraph [ref=e254]: AI 看海实时沙盘已初始化。
+    - generic [ref=e255]:
+      - generic [ref=e257]:
+        - heading "COMMAND CENTER" [level=6] [ref=e258]
+        - group "语言" [ref=e260]:
+          - button "简体中文" [pressed] [ref=e261] [cursor=pointer]:
+            - img [ref=e262]
+          - button "English" [ref=e264] [cursor=pointer]: EN
+      - generic [ref=e266]:
+        - tablist "info panel tabs" [ref=e270]:
+          - tab "全局" [selected] [ref=e271] [cursor=pointer]
+          - tab "图表" [ref=e272] [cursor=pointer]
+          - tab "势力" [ref=e273] [cursor=pointer]
+        - tabpanel "全局" [ref=e275]:
+          - generic [ref=e277]:
+            - generic [ref=e278]:
+              - heading "游戏控制" [level=6] [ref=e279]
+              - paragraph [ref=e280]: 第 7 日 · realtime_running
+              - generic [ref=e281]:
+                - button "暂停" [ref=e282] [cursor=pointer]:
+                  - img [ref=e284]
+                  - text: 暂停
+                - button "重置" [ref=e286] [cursor=pointer]:
+                  - img [ref=e288]
+                  - text: 重置
+            - separator [ref=e290]
+            - generic [ref=e291]:
+              - heading "AI 状态" [level=6] [ref=e292]
+              - generic [ref=e293]:
+                - generic [ref=e294]:
+                  - paragraph [ref=e295]: Faction 1
+                  - generic [ref=e297]: thinking
+                - generic [ref=e298]:
+                  - paragraph [ref=e299]: Faction 2
+                  - generic [ref=e301]: cooldown
+            - separator [ref=e302]
+            - generic [ref=e303]:
+              - heading "AI 决策解释" [level=6] [ref=e304]
+              - generic [ref=e305]:
+                - generic [ref=e796]:
+                  - generic [ref=e797]:
+                    - paragraph [ref=e798]: Faction 2
+                    - generic [ref=e800]: resolved
+                  - generic [ref=e801]: 鉴于 Faction 1 表现出强烈的扩张倾向，Faction 2 将采取‘内敛增长’策略：通过建设民用工厂和提高税率来最大化资本积累，同时对邻近领土进行侦察，并利用间谍活动监控对手的经济动态，为未来的经济主导地位奠定基础。
+                  - generic [ref=e802]: "准入: 1 接受 / 1 推迟 / 2 拒绝"
+                - generic [ref=e656]:
+                  - generic [ref=e657]:
+                    - paragraph [ref=e658]: Faction 1
+                    - generic [ref=e660]: resolved
+                  - generic [ref=e661]: 科罗拉多州闪击战取得成功，现在必须乘胜追击。我将利用现有的兵力优势，对堪萨斯和怀俄明发起多线进攻，同时在战区建立工厂并持续扩充军队，以绝对的武力优势将领土版图迅速扩张。
+                  - generic [ref=e662]: "准入: 3 接受 / 1 推迟 / 0 拒绝"
+                - generic [ref=e524]:
+                  - generic [ref=e525]:
+                    - paragraph [ref=e526]: Faction 2
+                    - generic [ref=e528]: resolved
+                  - generic [ref=e529]: 面对 Faction 1 的军事动向，Faction 2 决定执行“经济防御”策略：通过增加民用与军事工厂、提高税率来强化经济根基，并同步进行领土侦察以确保周边安全。
+                  - generic [ref=e530]: "准入: 3 接受 / 0 推迟 / 1 拒绝"
+                - generic [ref=e531]:
+                  - generic [ref=e532]:
+                    - paragraph [ref=e533]: Faction 1
+                    - generic [ref=e535]: resolved
+                  - generic [ref=e536]: 军队已大规模扩充，我将立即发动进攻，以科罗拉多州为突破口，同时通过建设工厂和研究攻击科技来巩固战时工业与战斗力。
+                  - generic [ref=e537]: "准入: 2 接受 / 1 推迟 / 0 拒绝"
+            - separator [ref=e307]
+            - generic [ref=e308]:
+              - heading "观战热点" [level=6] [ref=e309]
+              - generic [ref=e310]:
+                - generic [ref=e803]:
+                  - generic [ref=e804]:
+                    - paragraph [ref=e805]: Faction 2 有 proposal 未进入执行队列
+                    - generic [ref=e807]: "41"
+                  - text: "deferred: 1, rejected: 2"
+                - generic [ref=e562]:
+                  - generic [ref=e563]:
+                    - paragraph [ref=e564]: Faction 2 完成 BUILD_CIVILIAN_FACTORY
+                    - generic [ref=e566]: "34"
+                  - text: 通过增加民用工厂来强化长期经济产出基础。
+                - generic [ref=e808]:
+                  - generic [ref=e809]:
+                    - paragraph [ref=e810]: Faction 2 提交 1 个 operation
+                    - generic [ref=e812]: "32"
+                  - text: 鉴于 Faction 1 表现出强烈的扩张倾向，Faction 2 将采取‘内敛增长’策略：通过建设民用工厂和提高税率来最大化资本积累，同时对邻近领土进行侦察，并利用间谍活动监控对手的经济动态，为未来的经济主导地位奠定基础。
+                - generic [ref=e723]:
+                  - generic [ref=e724]:
+                    - paragraph [ref=e725]: Faction 1 完成 ATTACK
+                    - generic [ref=e727]: "23"
+                  - text: 同步向怀俄明推进，扩大征服范围，建立多线作战态势。
+                - generic [ref=e728]:
+                  - generic [ref=e729]:
+                    - paragraph [ref=e730]: Faction 1 完成 ATTACK
+                    - generic [ref=e732]: "21"
+                  - text: 军队已准备就绪，立即对科罗拉多州发起闪击战，开启领土扩张。
+                - generic [ref=e668]:
+                  - generic [ref=e669]:
+                    - paragraph [ref=e670]: Faction 1 提交 3 个 operation
+                    - generic [ref=e672]: "19"
+                  - text: 科罗拉多州闪击战取得成功，现在必须乘胜追击。我将利用现有的兵力优势，对堪萨斯和怀俄明发起多线进攻，同时在战区建立工厂并持续扩充军队，以绝对的武力优势将领土版图迅速扩张。
+            - separator [ref=e312]
+            - generic [ref=e313]:
+              - heading "Operation 队列" [level=6] [ref=e314]
+              - paragraph [ref=e813]: 暂无运行或排队的 operation。
+            - separator [ref=e317]
+            - generic [ref=e318]:
+              - heading "世界事件" [level=6] [ref=e319]
+              - generic [ref=e320]:
+                - generic [ref=e814]:
+                  - paragraph [ref=e815]: Faction 2 完成 BUILD_CIVILIAN_FACTORY
+                  - text: 通过增加民用工厂来强化长期经济产出基础。
+                - generic [ref=e816]:
+                  - paragraph [ref=e817]: Faction 2 有 proposal 未进入执行队列
+                  - text: "deferred: 1, rejected: 2"
+                - generic [ref=e818]:
+                  - paragraph [ref=e819]: Faction 2 提交 1 个 operation
+                  - text: 鉴于 Faction 1 表现出强烈的扩张倾向，Faction 2 将采取‘内敛增长’策略：通过建设民用工厂和提高税率来最大化资本积累，同时对邻近领土进行侦察，并利用间谍活动监控对手的经济动态，为未来的经济主导地位奠定基础。
+                - generic [ref=e820]:
+                  - paragraph [ref=e821]: Faction 1 完成 RECRUIT
+                  - text: 在首都进行大规模征兵，不断补充前线消耗的兵力。
+                - generic [ref=e738]:
+                  - paragraph [ref=e739]: Faction 1 完成 ATTACK
+                  - text: 同步向怀俄明推进，扩大征服范围，建立多线作战态势。
+                - generic [ref=e740]:
+                  - paragraph [ref=e741]: Faction 1 完成 ATTACK
+                  - text: 利用科罗拉多州的兵力优势，对堪萨斯发起闪击战，迅速吞并领土。
+            - separator [ref=e325]
+            - generic [ref=e326]:
+              - heading "历史回溯" [level=6] [ref=e327]
+              - generic [ref=e606]:
+                - paragraph [ref=e607]: 实时 (T7)
+                - slider "回合回溯滑块" [ref=e617]: "6"
+                - button "返回实时" [disabled]
+        - tabpanel "图表"
+        - tabpanel "势力"
+    - generic [ref=e329]:
+      - group "地图模式" [ref=e330]:
+        - button "political" [pressed] [ref=e331] [cursor=pointer]:
+          - img [ref=e332]
+        - button "supply" [ref=e334] [cursor=pointer]:
+          - img [ref=e335]
+        - button "economic" [ref=e337] [cursor=pointer]:
+          - img [ref=e338]
+        - button "military" [ref=e340] [cursor=pointer]:
+          - img [ref=e341]
+        - button "cyber" [ref=e343] [cursor=pointer]:
+          - img [ref=e344]
+      - generic "图标" [ref=e347]:
+        - generic [ref=e348]: 图标
+        - generic "军力集结" [ref=e349]:
+          - img [ref=e351]
+          - text: 军力
+        - generic "工业/补给设施" [ref=e353]:
+          - img [ref=e355]
+          - text: 工业
+        - generic "防御工事" [ref=e357]:
+          - img [ref=e359]
+          - text: 防御
+        - generic "补给告警" [ref=e361]:
+          - img [ref=e363]
+          - text: 补给
+        - generic "赛博节点" [ref=e366]:
+          - img [ref=e368]
+          - text: 赛博
+  - button "Open Next.js Dev Tools" [ref=e8] [cursor=pointer]:
+    - img [ref=e9]
+  - alert [ref=e12]

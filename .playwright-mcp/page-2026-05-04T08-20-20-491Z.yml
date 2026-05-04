@@ -1,0 +1,46 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e35]:
+    - generic [ref=e37]:
+      - generic [ref=e38]: 语言
+      - group "语言" [ref=e39]:
+        - button "简体中文" [pressed] [ref=e40] [cursor=pointer]: 中文
+        - button "English" [ref=e41] [cursor=pointer]: EN
+    - heading "游戏设定" [level=1] [ref=e42]
+    - generic [ref=e43]:
+      - generic [ref=e45]:
+        - img [ref=e121]
+        - generic [ref=e51]: 全局设定
+      - generic [ref=e94]:
+        - img [ref=e175]
+        - generic [ref=e100]: 势力配置
+      - generic [ref=e104]:
+        - img [ref=e208]
+        - generic [ref=e110]: AI 服务配置
+      - generic [ref=e113]:
+        - generic [ref=e114]:
+          - img [ref=e116]:
+            - generic [ref=e118]: "4"
+          - generic [ref=e120]: 审阅与开始
+        - generic [ref=e213]:
+          - generic [ref=e215]:
+            - heading "配置总览" [level=6] [ref=e216]
+            - generic [ref=e218]:
+              - text: 玩家初始控制
+              - generic [ref=e220]: 随机国家 · 显示：全球地图
+            - generic [ref=e222]:
+              - text: Faction 1
+              - generic [ref=e224]: 玩家
+            - generic [ref=e225]:
+              - generic [ref=e226]:
+                - text: Faction 2
+                - generic [ref=e228]: AI
+              - paragraph [ref=e229]: "指挥官: Economic Industrialist | 服务: OpenAI-Compatible (gemma-4-26b-a4b-it)"
+            - paragraph [ref=e230]: 请审阅您的配置。一切就绪后，即可开始模拟。
+          - generic [ref=e232]:
+            - button "保存配置并开始" [ref=e233] [cursor=pointer]:
+              - img [ref=e235]
+              - text: 保存配置并开始
+            - button "上一步" [ref=e237] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=e29] [cursor=pointer]:
+    - img [ref=e30]
+  - alert [ref=e33]

@@ -1,0 +1,32 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e34]:
+    - generic [ref=e36]:
+      - generic [ref=e37]: 语言
+      - group "语言" [ref=e38]:
+        - button "简体中文" [pressed] [ref=e39] [cursor=pointer]: 中文
+        - button "English" [ref=e40] [cursor=pointer]: EN
+    - heading "游戏设定" [level=1] [ref=e41]
+    - generic [ref=e42]:
+      - generic [ref=e44]:
+        - img [ref=e125]
+        - generic [ref=e50]: 全局设定
+      - generic [ref=e98]:
+        - img [ref=e171]
+        - generic [ref=e104]: 势力配置
+      - generic [ref=e107]:
+        - generic [ref=e108]:
+          - img [ref=e110]:
+            - generic [ref=e112]: "3"
+          - generic [ref=e114]: AI 服务配置
+        - generic [ref=e176]:
+          - paragraph [ref=e178]: 没有需要配置 AI 服务的势力。
+          - generic [ref=e180]:
+            - button "下一步" [ref=e181] [cursor=pointer]
+            - button "上一步" [ref=e182] [cursor=pointer]
+      - generic [ref=e118]:
+        - img [ref=e120]:
+          - generic [ref=e122]: "4"
+        - generic [ref=e124]: 审阅与开始
+  - button "Open Next.js Dev Tools" [ref=e28] [cursor=pointer]:
+    - img [ref=e29]
+  - alert [ref=e32]

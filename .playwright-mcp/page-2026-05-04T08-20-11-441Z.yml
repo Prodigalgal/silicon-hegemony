@@ -1,0 +1,60 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e35]:
+    - generic [ref=e37]:
+      - generic [ref=e38]: 语言
+      - group "语言" [ref=e39]:
+        - button "简体中文" [pressed] [ref=e40] [cursor=pointer]: 中文
+        - button "English" [ref=e41] [cursor=pointer]: EN
+    - heading "游戏设定" [level=1] [ref=e42]
+    - generic [ref=e43]:
+      - generic [ref=e45]:
+        - img [ref=e121]
+        - generic [ref=e51]: 全局设定
+      - generic [ref=e94]:
+        - img [ref=e175]
+        - generic [ref=e100]: 势力配置
+      - generic [ref=e103]:
+        - generic [ref=e104]:
+          - img [ref=e106]:
+            - generic [ref=e108]: "3"
+          - generic [ref=e110]: AI 服务配置
+        - generic [ref=e180]:
+          - generic [ref=e183]:
+            - heading "Faction 2 - OpenAI-Compatible 配置" [level=6] [ref=e184]
+            - generic [ref=e185]:
+              - generic [ref=e186]:
+                - generic [ref=e187]: 模型名称
+                - generic [ref=e188]:
+                  - textbox "模型名称" [ref=e189]: gemma-4-26b-a4b-it
+                  - group:
+                    - generic: 模型名称
+                - paragraph [ref=e190]: 默认使用 gemma-4-26b-a4b-it，也可填写兼容 OpenAI Chat Completions 的模型名称。
+              - generic [ref=e191]:
+                - generic [ref=e192]: 服务端点 (Base URL)
+                - generic [ref=e193]:
+                  - textbox "服务端点 (Base URL)" [ref=e194]:
+                    - /placeholder: https://ai.mnnu.eu.org/v1
+                    - text: https://ai.mnnu.eu.org/v1
+                  - group:
+                    - generic: 服务端点 (Base URL)
+                - paragraph [ref=e195]: 默认使用本地配置的 OpenAI-compatible 网关，也支持替换为其他兼容服务。
+              - generic [ref=e196]:
+                - generic [ref=e197]:
+                  - text: API Key / Gateway Client Token
+                  - generic [ref=e198]: "*"
+                - generic [ref=e199]:
+                  - textbox "API Key / Gateway Client Token" [ref=e200]: __LEGACY_SERVER_DEFAULT__
+                  - group:
+                    - generic: API Key / Gateway Client Token *
+                - paragraph [ref=e201]: 如果接的是 ai-gateway，这里直接填写 gateway client token。
+              - button "测试连接" [ref=e203] [cursor=pointer]: 测试连接
+          - generic [ref=e205]:
+            - button "下一步" [ref=e206] [cursor=pointer]
+            - button "上一步" [ref=e207] [cursor=pointer]
+      - generic [ref=e114]:
+        - img [ref=e116]:
+          - generic [ref=e118]: "4"
+        - generic [ref=e120]: 审阅与开始
+  - button "Open Next.js Dev Tools" [ref=e29] [cursor=pointer]:
+    - img [ref=e30]
+  - alert [ref=e33]

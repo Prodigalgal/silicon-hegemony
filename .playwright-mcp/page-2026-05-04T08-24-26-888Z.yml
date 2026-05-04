@@ -1,0 +1,87 @@
+- generic [ref=e1]:
+  - generic [ref=e852]:
+    - generic [ref=e854]:
+      - generic [ref=e855]: 语言
+      - group [ref=e873]:
+        - button [pressed] [ref=e874] [cursor=pointer]: 中文
+        - button [ref=e875] [cursor=pointer]: EN
+    - heading [level=1] [ref=e876]: 欢迎来到 Silicon Hegemony
+    - heading [level=5] [ref=e877]: "选择你的体验:"
+    - generic [ref=e861]:
+      - button [ref=e878] [cursor=pointer]:
+        - generic [ref=e864]:
+          - img [ref=e865]
+          - heading [level=4] [ref=e879]: 本地游玩
+          - paragraph [ref=e868]: 与可完全自定义的 AI 进行快速、离线的个人推演。
+      - generic [ref=e869]:
+        - button [disabled]:
+          - generic:
+            - img
+            - heading [level=4]: 联机游玩
+            - paragraph: 实时制重构第一阶段暂时禁用联机模式。
+    - button [ref=e880] [cursor=pointer]: 读取存档
+  - button [ref=e881] [cursor=pointer]:
+    - img [ref=e30]
+  - alert [ref=e33]
+  - dialog "读取存档" [ref=e884]:
+    - heading "读取存档" [level=2] [ref=e885]
+    - list [ref=e888]:
+      - listitem [ref=e889]:
+        - generic [ref=e890]:
+          - generic [ref=e892]:
+            - heading "Codex 验证存档" [level=6] [ref=e893]
+            - generic [ref=e895]: D4
+          - generic [ref=e897]:
+            - generic [ref=e898]: 2026/5/4 16:23
+            - generic [ref=e899]: Faction 1 · 110 地块 · Ops 0
+        - generic [ref=e901]:
+          - button "读取" [ref=e902] [cursor=pointer]:
+            - img [ref=e904]
+            - text: 读取
+          - button "删除存档槽位" [ref=e906] [cursor=pointer]:
+            - img [ref=e907]
+      - listitem [ref=e909]:
+        - generic [ref=e910]:
+          - heading "空槽位 2" [level=6] [ref=e913]
+          - text: 暂无存档数据
+        - generic [ref=e915]:
+          - button "读取" [disabled]:
+            - generic:
+              - img
+            - text: 读取
+          - button "删除存档槽位" [disabled]:
+            - img
+      - listitem [ref=e916]:
+        - generic [ref=e917]:
+          - heading "空槽位 3" [level=6] [ref=e920]
+          - text: 暂无存档数据
+        - generic [ref=e922]:
+          - button "读取" [disabled]:
+            - generic:
+              - img
+            - text: 读取
+          - button "删除存档槽位" [disabled]:
+            - img
+      - listitem [ref=e923]:
+        - generic [ref=e924]:
+          - heading "空槽位 4" [level=6] [ref=e927]
+          - text: 暂无存档数据
+        - generic [ref=e929]:
+          - button "读取" [disabled]:
+            - generic:
+              - img
+            - text: 读取
+          - button "删除存档槽位" [disabled]:
+            - img
+      - listitem [ref=e930]:
+        - generic [ref=e931]:
+          - heading "空槽位 5" [level=6] [ref=e934]
+          - text: 暂无存档数据
+        - generic [ref=e936]:
+          - button "读取" [disabled]:
+            - generic:
+              - img
+            - text: 读取
+          - button "删除存档槽位" [disabled]:
+            - img
+    - button "取消" [ref=e938] [cursor=pointer]

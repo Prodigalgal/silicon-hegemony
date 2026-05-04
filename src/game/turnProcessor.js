@@ -126,6 +126,17 @@ function findSupplyNetworks(factionId, territories) {
     return networks;
 }
 
+function calculateTerritorySupplyConsumption(territory) {
+    const regulars = Math.max(0, territory?.army?.regulars || 0);
+    const militia = Math.max(0, territory?.army?.militia || 0);
+    const scale = SUPPLY_CONSTANTS.TROOP_SUPPLY_SCALE || 1000;
+
+    return (
+        (regulars / scale) * SUPPLY_CONSTANTS.REGULAR_UPKEEP
+        + (militia / scale) * SUPPLY_CONSTANTS.MILITIA_UPKEEP
+    );
+}
+
 function processSupplyAndAttrition(state, remainingFactionIds) {
     processCapitalReassignment(state);
     const season = state.turn.season || 0;
@@ -154,9 +165,9 @@ function processSupplyAndAttrition(state, remainingFactionIds) {
                 if (t.sabotaged_turns === 0) {
                     networkSupplyPool += Math.floor((t.civilian_factories || 0) * SUPPLY_CONSTANTS.SUPPLY_PER_FACTORY * weatherSupplyMod);
                 }
-                networkSupplyConsumption += (t.army.regulars * SUPPLY_CONSTANTS.REGULAR_UPKEEP) + (t.army.militia * SUPPLY_CONSTANTS.MILITIA_UPKEEP);
+                networkSupplyConsumption += calculateTerritorySupplyConsumption(t);
             });
-            const finalSupply = networkSupplyPool - networkSupplyConsumption;
+            const finalSupply = Math.floor(networkSupplyPool - networkSupplyConsumption);
             if (finalSupply < 0) {
                 state.log.unshift({ turn: state.turn.number, factionId, message: `警告！${faction.name} 在 ${networkTerritoryIds.join(', ')} 区域的补给网络已耗尽！` });
                 networkTerritoryIds.forEach(id => {

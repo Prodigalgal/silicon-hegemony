@@ -9,9 +9,12 @@
     "start": "next start --hostname 0.0.0.0 --port 5174",
     "lint": "eslint .",
     "test": "node --experimental-specifier-resolution=node --test",
+    "map:cache": "node scripts/cache-admin-regions.mjs",
+    "map:geometry": "node scripts/build-map-geometry-cache.mjs",
     "preview": "next start --hostname 0.0.0.0 --port 5174",
     "playwright:smoke": "node scripts/playwright-smoke.mjs",
-    "playwright:map": "node scripts/playwright-map-visual-smoke.mjs"
+    "playwright:map": "node scripts/playwright-map-visual-smoke.mjs",
+    "playwright:action": "node scripts/playwright-action-animation-smoke.mjs"
   },
   "dependencies": {
     "@babel/plugin-transform-react-jsx": "^7.27.1",

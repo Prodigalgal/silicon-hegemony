@@ -1,0 +1,218 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - alert [ref=e627]:
+      - img [ref=e629]
+      - generic [ref=e631]: 游戏已保存。
+      - button "Close" [ref=e633] [cursor=pointer]:
+        - img [ref=e634]
+    - generic [ref=e238]:
+      - application "GPU 球体地图" [ref=e636]:
+        - generic [ref=e245]:
+          - button "缩小地图" [ref=e637] [cursor=pointer]:
+            - img [ref=e247]
+          - paragraph [ref=e249]: 53%
+          - button "放大地图" [ref=e638] [cursor=pointer]:
+            - img [ref=e251]
+          - button "重置地图缩放" [ref=e639] [cursor=pointer]:
+            - img [ref=e254]
+      - generic:
+        - generic: 战情同步
+        - generic:
+          - generic: T2
+        - generic:
+          - generic: "AI 思考中: 1"
+        - generic:
+          - generic: 实时模拟
+        - generic:
+          - generic: Ops 0
+      - generic [ref=e256]:
+        - heading "COMMS LOG // T2" [level=6] [ref=e640]
+        - generic [ref=e260]:
+          - 'heading "回合: 2 - 事件日志" [level=2] [ref=e641]'
+          - generic [ref=e262]:
+            - generic [ref=e567]:
+              - generic [ref=e568]:
+                - generic [ref=e569]: D2
+                - generic [ref=e571]: OPERATION
+                - generic [ref=e573]: WARNING
+              - paragraph [ref=e574]: Faction 2 的 SCOUT 失败
+              - paragraph [ref=e575]: 不需要对自身领土执行该情报行动。
+            - generic [ref=e576]:
+              - generic [ref=e577]:
+                - generic [ref=e578]: D2
+                - generic [ref=e580]: OPERATION
+                - generic [ref=e582]: INFO
+              - paragraph [ref=e583]: Faction 2 完成 ATTACK
+              - paragraph [ref=e584]: 同步向另一方向扩张，确保边境领土的快速整合。
+            - generic [ref=e585]:
+              - generic [ref=e586]:
+                - generic [ref=e587]: D2
+                - generic [ref=e589]: OPERATION
+                - generic [ref=e591]: INFO
+              - paragraph [ref=e592]: Faction 2 完成 ATTACK
+              - paragraph [ref=e593]: 通过吞并邻近的无主领土来扩大人口基数和税收来源。
+            - generic [ref=e594]:
+              - generic [ref=e595]:
+                - generic [ref=e596]: D2
+                - generic [ref=e598]: OPERATION
+                - generic [ref=e600]: INFO
+              - paragraph [ref=e601]: Faction 2 完成 BUILD_CIVILIAN_FACTORY
+              - paragraph [ref=e602]: 优先建设民用工厂以奠定长期的经济增长基础。
+            - generic [ref=e425]:
+              - generic [ref=e426]:
+                - generic [ref=e427]: D1
+                - generic [ref=e429]: AI
+                - generic [ref=e431]: INFO
+              - paragraph [ref=e432]: Faction 2 提交 4 个 operation
+              - paragraph [ref=e433]: 作为经济工业家，我决定采取“以战养战”的初期策略：一方面通过建设民用工厂强化首都的生产能力；另一方面，利用现有的兵力优势，低成本吞并周边无主领土以扩大税收规模和人口基数。
+            - generic [ref=e263]:
+              - generic [ref=e264]:
+                - generic [ref=e265]: D1
+                - generic [ref=e267]: SYSTEM
+                - generic [ref=e269]: INFO
+              - paragraph [ref=e270]: 实时制模拟启动
+              - paragraph [ref=e271]: 本局已进入 AI 看海实时沙盘，回合制入口已停用。
+            - generic [ref=e272]:
+              - generic [ref=e273]:
+                - generic [ref=e274]: D1
+                - generic [ref=e276]: SYSTEM
+                - generic [ref=e278]: INFO
+              - paragraph [ref=e279]: 模拟开始
+              - paragraph [ref=e280]: AI 看海实时沙盘已初始化。
+      - generic [ref=e281]:
+        - generic [ref=e283]:
+          - heading "COMMAND CENTER" [level=6] [ref=e642]
+          - group "语言" [ref=e643]:
+            - button "简体中文" [pressed] [ref=e644] [cursor=pointer]:
+              - img [ref=e288]
+            - button "English" [ref=e645] [cursor=pointer]: EN
+        - generic [ref=e292]:
+          - tablist "info panel tabs" [ref=e646]:
+            - tab "全局" [selected] [ref=e647] [cursor=pointer]
+            - tab "指挥" [ref=e648] [cursor=pointer]
+            - tab "图表" [ref=e649] [cursor=pointer]
+            - tab "势力" [ref=e650] [cursor=pointer]
+          - tabpanel "全局" [ref=e651]:
+            - generic [ref=e304]:
+              - generic [ref=e305]:
+                - heading "游戏控制" [level=6] [ref=e652]
+                - paragraph [ref=e307]: 第 2 日 · realtime_running
+                - generic [ref=e308]:
+                  - button "暂停" [ref=e653] [cursor=pointer]:
+                    - img [ref=e311]
+                    - text: 暂停
+                  - button "重置" [ref=e654] [cursor=pointer]:
+                    - img [ref=e315]
+                    - text: 重置
+                - generic [ref=e317]:
+                  - button "保存游戏" [ref=e655] [cursor=pointer]:
+                    - img [ref=e320]
+                    - text: 保存游戏
+                  - button "读取游戏" [ref=e656] [cursor=pointer]:
+                    - img [ref=e324]
+                    - text: 读取游戏
+                  - button "保存并退出" [ref=e657] [cursor=pointer]:
+                    - img [ref=e328]
+                    - text: 保存并退出
+              - separator [ref=e330]
+              - generic [ref=e331]:
+                - heading "AI 状态" [level=6] [ref=e658]
+                - generic [ref=e334]:
+                  - paragraph [ref=e335]: Faction 2
+                  - generic [ref=e337]: thinking
+              - separator [ref=e338]
+              - generic [ref=e339]:
+                - heading "AI 决策解释" [level=6] [ref=e659]
+                - generic [ref=e444]:
+                  - generic [ref=e445]:
+                    - paragraph [ref=e446]: Faction 2
+                    - generic [ref=e448]: has_failure
+                  - generic [ref=e449]: 作为经济工业家，我决定采取“以战养战”的初期策略：一方面通过建设民用工厂强化首都的生产能力；另一方面，利用现有的兵力优势，低成本吞并周边无主领土以扩大税收规模和人口基数。
+                  - generic [ref=e450]: "准入: 4 接受 / 0 推迟 / 0 拒绝"
+              - separator [ref=e343]
+              - generic [ref=e344]:
+                - heading "观战热点" [level=6] [ref=e660]
+                - generic [ref=e346]:
+                  - generic [ref=e603]:
+                    - generic [ref=e604]:
+                      - paragraph [ref=e605]: Faction 2 的 SCOUT 失败
+                      - generic [ref=e607]: "60"
+                    - text: 不需要对自身领土执行该情报行动。
+                  - generic [ref=e456]:
+                    - generic [ref=e457]:
+                      - paragraph [ref=e458]: Faction 2 完成 ATTACK
+                      - generic [ref=e460]: "60"
+                    - text: 同步向另一方向扩张，确保边境领土的快速整合。
+                  - generic [ref=e451]:
+                    - generic [ref=e452]:
+                      - paragraph [ref=e453]: Faction 2 提交 4 个 operation
+                      - generic [ref=e455]: "36"
+                    - text: 作为经济工业家，我决定采取“以战养战”的初期策略：一方面通过建设民用工厂强化首都的生产能力；另一方面，利用现有的兵力优势，低成本吞并周边无主领土以扩大税收规模和人口基数。
+              - separator [ref=e348]
+              - generic [ref=e349]:
+                - heading "Operation 队列" [level=6] [ref=e661]
+                - paragraph [ref=e608]: 暂无运行或排队的 operation。
+              - separator [ref=e353]
+              - generic [ref=e354]:
+                - heading "世界事件" [level=6] [ref=e662]
+                - generic [ref=e356]:
+                  - generic [ref=e609]:
+                    - paragraph [ref=e610]: Faction 2 的 SCOUT 失败
+                    - text: 不需要对自身领土执行该情报行动。
+                  - generic [ref=e611]:
+                    - paragraph [ref=e612]: Faction 2 完成 ATTACK
+                    - text: 同步向另一方向扩张，确保边境领土的快速整合。
+                  - generic [ref=e613]:
+                    - paragraph [ref=e614]: Faction 2 完成 ATTACK
+                    - text: 通过吞并邻近的无主领土来扩大人口基数和税收来源。
+                  - generic [ref=e615]:
+                    - paragraph [ref=e616]: Faction 2 完成 BUILD_CIVILIAN_FACTORY
+                    - text: 优先建设民用工厂以奠定长期的经济增长基础。
+                  - generic [ref=e485]:
+                    - paragraph [ref=e486]: Faction 2 提交 4 个 operation
+                    - text: 作为经济工业家，我决定采取“以战养战”的初期策略：一方面通过建设民用工厂强化首都的生产能力；另一方面，利用现有的兵力优势，低成本吞并周边无主领土以扩大税收规模和人口基数。
+                  - generic [ref=e357]:
+                    - paragraph [ref=e358]: 实时制模拟启动
+                    - text: 本局已进入 AI 看海实时沙盘，回合制入口已停用。
+              - separator [ref=e361]
+              - generic [ref=e362]:
+                - heading "历史回溯" [level=6] [ref=e663]
+                - generic [ref=e617]:
+                  - paragraph [ref=e618]: 实时 (T2)
+                  - slider "回合回溯滑块" [ref=e664]: "1"
+                  - button "返回实时" [disabled]
+          - tabpanel "指挥"
+          - tabpanel "图表"
+          - tabpanel "势力"
+      - generic [ref=e365]:
+        - group "地图模式" [ref=e665]:
+          - button "political" [pressed] [ref=e666] [cursor=pointer]:
+            - img [ref=e368]
+          - button "supply" [ref=e667] [cursor=pointer]:
+            - img [ref=e371]
+          - button "economic" [ref=e668] [cursor=pointer]:
+            - img [ref=e374]
+          - button "military" [ref=e669] [cursor=pointer]:
+            - img [ref=e377]
+          - button "cyber" [ref=e670] [cursor=pointer]:
+            - img [ref=e380]
+        - generic "图标" [ref=e671]:
+          - generic [ref=e384]: 图标
+          - generic "军力集结" [ref=e672]:
+            - img [ref=e387]
+            - text: 军力
+          - generic "工业/补给设施" [ref=e673]:
+            - img [ref=e391]
+            - text: 工业
+          - generic "防御工事" [ref=e674]:
+            - img [ref=e395]
+            - text: 防御
+          - generic "补给告警" [ref=e675]:
+            - img [ref=e399]
+            - text: 补给
+          - generic "赛博节点" [ref=e676]:
+            - img [ref=e404]
+            - text: 赛博
+  - button "Open Next.js Dev Tools" [ref=e677] [cursor=pointer]:
+    - img [ref=e30]
+  - alert [ref=e33]

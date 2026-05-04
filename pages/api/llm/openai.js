@@ -8,6 +8,20 @@ export const config = {
 };
 
 const DEFAULT_UPSTREAM_TIMEOUT_MS = 20 * 60 * 1000;
+export const SERVER_DEFAULT_CREDENTIAL_SENTINEL = '__LEGACY_SERVER_DEFAULT__';
+
+function getServerDefaultApiKey() {
+    return `${globalThis.process?.env?.SILICON_HEGEMONY_DEFAULT_AI_API_KEY || ''}`.trim();
+}
+
+export function resolveServerApiKey(apiKey) {
+    const normalizedApiKey = `${apiKey || ''}`.trim();
+    if (normalizedApiKey && normalizedApiKey !== SERVER_DEFAULT_CREDENTIAL_SENTINEL) {
+        return normalizedApiKey;
+    }
+
+    return getServerDefaultApiKey();
+}
 
 function joinUrl(baseUrl, path) {
     const normalizedBaseUrl = (baseUrl || '').replace(/\/+$/, '');
@@ -25,7 +39,7 @@ export function resolveProxyAuthToken(apiKey, gatewayClientKey) {
         return normalizedGatewayClientKey;
     }
 
-    return `${apiKey || ''}`.trim();
+    return resolveServerApiKey(apiKey);
 }
 
 export function buildHeaders(apiKey, gatewayClientKey, extraHeaders = {}) {
@@ -157,13 +171,16 @@ export default async function handler(req, res) {
         timeoutMs = DEFAULT_UPSTREAM_TIMEOUT_MS,
     } = req.body || {};
 
-    if (!baseUrl || !payload || (!apiKey && !gatewayClientKey)) {
-        res.status(400).json({ error: { message: '缺少 baseUrl、payload 或认证凭据。' } });
+    const resolvedApiKey = resolveServerApiKey(apiKey);
+    const resolvedGatewayClientKey = `${gatewayClientKey || ''}`.trim();
+
+    if (!baseUrl || !payload || (!resolvedApiKey && !resolvedGatewayClientKey)) {
+        res.status(400).json({ error: { message: '缺少 baseUrl、payload 或认证凭据；如果使用默认凭据，请先配置 SILICON_HEGEMONY_DEFAULT_AI_API_KEY。' } });
         return;
     }
 
     try {
-        const upstreamResponse = await requestUpstream(baseUrl, apiKey, gatewayClientKey, payload, stream, timeoutMs);
+        const upstreamResponse = await requestUpstream(baseUrl, resolvedApiKey, resolvedGatewayClientKey, payload, stream, timeoutMs);
 
         const contentType = upstreamResponse.headers.get('content-type') || '';
 

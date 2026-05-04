@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { useFactionDetailsViewModel } from '../hooks/useFactionDetailsViewModel';
+import { useI18n } from '../i18n/I18nContext.jsx';
 import { Box, Chip, Grid, List, ListItem, Stack, Typography, Paper, Tooltip, CircularProgress } from '@mui/material';
 import StarIcon from '@mui/icons-material/Star';
 
@@ -18,17 +19,18 @@ const StatItem = ({ label, value, sx = {} }) => (
 
 function FactionDetails({ selectedFactionId }) {
     const viewModel = useFactionDetailsViewModel(selectedFactionId);
+    const { t } = useI18n();
 
     if (!selectedFactionId) {
         return (
             <Paper sx={{ p: 3, textAlign: 'center', color: 'text.secondary', bgcolor: 'background.default' }}>
-                请从上方选择一个势力以查看详情。
+                {t('faction.pickPrompt')}
             </Paper>
         );
     }
 
     if (!viewModel) {
-        return <Box sx={{display: 'flex', justifyContent: 'center', p: 4}}><CircularProgress /><Typography sx={{ml: 2}}>加载势力数据...</Typography></Box>;
+        return <Box sx={{display: 'flex', justifyContent: 'center', p: 4}}><CircularProgress /><Typography sx={{ml: 2}}>{t('faction.loading')}</Typography></Box>;
     }
 
     const { name, color, commanderName, stats, armyBreakdown, controlledTerritories, generals } = viewModel;
@@ -40,7 +42,7 @@ function FactionDetails({ selectedFactionId }) {
                     {name}
                 </Typography>
                 <Typography variant="caption" sx={{ fontStyle: 'italic', color: 'text.secondary' }}>
-                    指挥官: {commanderName}
+                    {t('faction.commander', { name: commanderName })}
                 </Typography>
             </Box>
 
@@ -55,7 +57,7 @@ function FactionDetails({ selectedFactionId }) {
             </Grid>
 
             <Box>
-                <Typography variant="h6" gutterBottom>高级指挥部</Typography>
+                <Typography variant="h6" gutterBottom>{t('faction.highCommand')}</Typography>
                 {generals.length > 0 ? (
                     <List dense sx={{ bgcolor: 'background.default', borderRadius: 1, p:1 }}>
                         {generals.map(gen => (
@@ -64,7 +66,7 @@ function FactionDetails({ selectedFactionId }) {
                                     <StarIcon color="warning" fontSize="small"/>
                                     <Box flexGrow={1}>
                                         <Typography variant="body2" fontWeight="bold">{gen.name}</Typography>
-                                        <Typography variant="caption" color="text.secondary">驻扎: {gen.location}</Typography>
+                                        <Typography variant="caption" color="text.secondary">{t('faction.stationed', { location: gen.location })}</Typography>
                                     </Box>
                                     <Tooltip title={gen.traitDesc}>
                                         <Chip label={gen.traitName} size="small" color="secondary" variant="outlined" />
@@ -74,21 +76,21 @@ function FactionDetails({ selectedFactionId }) {
                         ))}
                     </List>
                 ) : (
-                    <Typography variant="body2" color="text.secondary" sx={{fontStyle: 'italic'}}>暂无将领</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{fontStyle: 'italic'}}>{t('faction.noGenerals')}</Typography>
                 )}
             </Box>
 
             {/* [修复] 为包含 StatItem 和进度条的容器添加 Flex 布局，确保高度正确计算 */}
             <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                 {/* 这里不传 height，让其自适应内容高度 */}
-                <StatItem label="⚔️ 总兵力" value={armyBreakdown.total.toLocaleString()} />
+                <StatItem label={t('faction.totalArmy')} value={armyBreakdown.total.toLocaleString()} />
 
                 {armyBreakdown.total > 0 && (
-                    <Tooltip title={`正规军: ${armyBreakdown.regulars.toLocaleString()} (${armyBreakdown.regularPercent.toFixed(1)}%) | 民兵: ${armyBreakdown.militia.toLocaleString()} (${armyBreakdown.militiaPercent.toFixed(1)}%)`}>
+                    <Tooltip title={`${t('faction.regulars')}: ${armyBreakdown.regulars.toLocaleString()} (${armyBreakdown.regularPercent.toFixed(1)}%) | ${t('faction.militia')}: ${armyBreakdown.militia.toLocaleString()} (${armyBreakdown.militiaPercent.toFixed(1)}%)`}>
                         <Box sx={{ mt: 1.5 }}>
                             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5, px: 0.5 }}>
-                                <Typography variant="caption" sx={{ color: 'error.main', fontWeight: 'bold' }}>正规军</Typography>
-                                <Typography variant="caption" sx={{ color: 'info.main', fontWeight: 'bold' }}>民兵</Typography>
+                                <Typography variant="caption" sx={{ color: 'error.main', fontWeight: 'bold' }}>{t('faction.regulars')}</Typography>
+                                <Typography variant="caption" sx={{ color: 'info.main', fontWeight: 'bold' }}>{t('faction.militia')}</Typography>
                             </Box>
                             <Box sx={{ height: 12, width: '100%', bgcolor: 'rgba(255, 255, 255, 0.1)', borderRadius: 6, display: 'flex', overflow: 'hidden' }}>
                                 <Box sx={{ width: `${armyBreakdown.regularPercent}%`, bgcolor: 'error.main', height: '100%', transition: 'width 0.5s ease', borderRight: armyBreakdown.militiaPercent > 0 ? '1px solid rgba(0,0,0,0.5)' : 'none' }} />
@@ -100,7 +102,7 @@ function FactionDetails({ selectedFactionId }) {
             </Box>
 
             <Box>
-                <Typography variant="h6">控制的领土 ({controlledTerritories.length})</Typography>
+                <Typography variant="h6">{t('faction.controlledTerritories', { count: controlledTerritories.length })}</Typography>
                 <List sx={{ maxHeight: 300, overflowY: 'auto', bgcolor: 'background.default', p: 1, borderRadius: 1 }}>
                     {controlledTerritories.length > 0 ? (
                         controlledTerritories.map(t => (
@@ -116,7 +118,7 @@ function FactionDetails({ selectedFactionId }) {
                             </ListItem>
                         ))
                     ) : (
-                        <ListItem><Typography color="text.secondary">无</Typography></ListItem>
+                        <ListItem><Typography color="text.secondary">{t('common.none')}</Typography></ListItem>
                     )}
                 </List>
             </Box>

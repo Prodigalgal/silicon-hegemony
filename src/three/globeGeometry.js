@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import { resolveMapViewColor } from '../game/mapViewMetrics.js';
 import { ensureClosedRing, isCoordinate, lonLatToVector3 } from './globeMath.js';
 
 const DEFAULT_MAX_BOUNDARY_VERTICES = 900000;
@@ -122,33 +123,6 @@ function extractOuterRings(feature) {
 }
 
 export function resolveTerritoryColor(territory, owner, mapMode, isSelected) {
-    if (isSelected) {
-        return 0xffd700;
-    }
-
-    if (!territory) {
-        return 0x5d6978;
-    }
-
-    if (mapMode === 'CYBER') {
-        return territory.server_node_level > 0 ? 0x00e5ff : 0x163047;
-    }
-
-    if (mapMode === 'MILITARY') {
-        const totalArmy = (territory.army?.regulars || 0) + (territory.army?.militia || 0);
-        return totalArmy > 0 ? 0xff385f : 0x58616d;
-    }
-
-    if (mapMode === 'SUPPLY') {
-        if (territory.has_supply_shortage) return 0xff3d00;
-        if (territory.is_supplied) return 0x00e676;
-        return 0x58616d;
-    }
-
-    if (mapMode === 'ECONOMIC') {
-        const intensity = Math.min(1, (territory.money_yield || 0) / 260);
-        return intensity > 0.68 ? 0xfff176 : intensity > 0.35 ? 0xffb300 : 0x795548;
-    }
-
-    return owner?.color ? Number.parseInt(owner.color.replace('#', ''), 16) : 0x6d7887;
+    const factions = owner ? { [owner.id || territory?.owner || 'owner']: owner } : {};
+    return resolveMapViewColor(territory, factions, mapMode, isSelected);
 }
