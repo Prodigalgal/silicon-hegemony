@@ -88,10 +88,17 @@ function spawnBlast(volume, blast, at, scale, energy, terrain, air) {
     });
 }
 
+const ARMOR_BLOCK_FALLBACK = Object.freeze({ count: 4, size: 0.008, speed: 1.05, lift: 0.26, spread: 0.90, sparks: 7, color: 0xffdf9a });
+const ARMOR_RICOCHET_FALLBACK = Object.freeze({ count: 6, size: 0.011, speed: 1.75, lift: 0.34, spread: 0.56, sparks: 15, color: 0xfff0b3 });
+
 export function spawnProjectileImpactEffects({ impactKind, projectileKind, surface = S.UNSPECIFIED, material = M.UNSPECIFIED,
     isEnergy, visualProfile, weaponStyle, wx, wz, groundY, contactY, yaw = 0, pitch = 0, normalYaw, worldRad,
     models, volumetricVfx: volume, gpuParticles, playSound, random }) {
-    const profile = ENVIRONMENT_IMPACT_PROFILES[impactKind] ?? PROJECTILE_IMPACT_PROFILES[projectileKind];
+    const armorBlock = impactKind === I.ARMOR_BLOCK;
+    const armorRicochet = impactKind === I.ARMOR_RICOCHET;
+    const profile = ENVIRONMENT_IMPACT_PROFILES[impactKind]
+        ?? PROJECTILE_IMPACT_PROFILES[projectileKind]
+        ?? (armorRicochet ? ARMOR_RICOCHET_FALLBACK : (armorBlock ? ARMOR_BLOCK_FALLBACK : null));
     if (!profile) return false;
     const impStyle = visualProfile?.impact;
     const terrain = surface === S.TERRAIN || surface === S.UNSPECIFIED;
@@ -101,18 +108,31 @@ export function spawnProjectileImpactEffects({ impactKind, projectileKind, surfa
     const collapse = impactKind === I.STRUCTURE_COLLAPSE;
     const shield = impactKind === I.SHIELD_BLOCK;
     const energy = Boolean(isEnergy || visualProfile?.isEnergy || projectileKind === P.ENERGY_BEAM || projectileKind === P.AA_LASER);
-    const blast = weaponStyle === W.AT_GRENADE_INDUSTRIAL ? 'grenade' : profile.blast;
+    const blast = (armorBlock || armorRicochet)
+        ? undefined
+        : (weaponStyle === W.AT_GRENADE_INDUSTRIAL ? 'grenade' : profile.blast);
     const baseScale = Math.max(0.55, Math.min(1.6, worldRad / 0.48));
     const scale = profile.shaft ? 1 : baseScale;
     const variation = random ? 0.88 + random() * 0.24 : 1;
     const blastScale = scale * variation * (weaponStyle === W.SILO_BALLISTIC_MISSILE ? 1.45 : impStyle?.volumeScale ?? 1);
-    const color = impStyle?.colorHex ?? (energy ? 0x67e8f9 : profile.color);
+    const color = armorRicochet
+        ? (energy ? 0x95f5ff : 0xfff0b3)
+        : (impStyle?.colorHex ?? (energy ? 0x67e8f9 : profile.color));
     const at = { x: wx, y: terrain || water || collapse ? groundY : contactY, z: wz, yaw, floor: groundY, random };
-    const materialKind = surfaceMaterial(surface, material);
+    const materialKind = (armorBlock || armorRicochet) ? M.METAL : surfaceMaterial(surface, material);
     const mat = MATERIAL_PROFILES[materialKind];
 
-    playSound?.({ kind: water ? 'water' : blast || (collapse ? 'collapse' : isBoulder ? 'stone' : impactKind === I.CARGO_LANDING ? 'cargo' : mat.mesh),
-        power: blast ? blastScale : (collapse || isBoulder ? scale : profile.size / 0.014), x: wx, y: at.y, z: wz });
+    playSound?.({
+        kind: water
+            ? 'water'
+            : (armorRicochet
+                ? 'ricochet'
+                : (armorBlock
+                    ? 'armorBlock'
+                    : (blast || (collapse ? 'collapse' : isBoulder ? 'stone' : impactKind === I.CARGO_LANDING ? 'cargo' : mat.mesh)))),
+        power: blast ? blastScale : (armorRicochet ? Math.max(0.95, scale) : (collapse || isBoulder ? scale : profile.size / 0.014)),
+        x: wx, y: at.y, z: wz,
+    });
     if (water) {
         spawnWaterImpact({ models, volume, at: { ...at, y: at.y + 0.003 }, profile, scale: blast ? blastScale : scale, blast, energy, isBoulder });
         return true;
@@ -162,11 +182,17 @@ export function spawnProjectileImpactEffects({ impactKind, projectileKind, surfa
             drift: cloudSize * 0.65, life: collapse ? 1.15 : (blast ? 0.78 : 0.32), random });
     }
 
-    const sparks = energy || mat.hard ? Math.max(profile.sparks, impStyle?.sparks ?? 0) : (blast ? profile.sparks : 0);
+    const sparks = armorRicochet
+        ? Math.max(14, profile.sparks, impStyle?.sparks ?? 0)
+        : (armorBlock
+            ? Math.max(5, Math.round(Math.max(profile.sparks, impStyle?.sparks ?? 0) * 1.15))
+            : (energy || mat.hard ? Math.max(profile.sparks, impStyle?.sparks ?? 0) : (blast ? profile.sparks : 0)));
     if (sparks > 0) {
-        models.spawn('sliver', { ...scatter, count: profile.shaft ? Math.min(sparks, 2) : sparks,
-            size: size * 0.75, speed: profile.speed * 1.35 * scale, lift: lift * 0.72,
-            life: blast ? 0.32 : 0.16, spread: profile.spread, color });
+        const sparkSpeed = armorRicochet ? profile.speed * 1.68 * scale : profile.speed * 1.35 * scale;
+        const sparkSpread = armorRicochet ? Math.min(profile.spread, 0.54) : (armorBlock ? Math.min(profile.spread, 0.85) : profile.spread);
+        models.spawn('sliver', { ...scatter, count: profile.shaft && !armorBlock ? Math.min(sparks, 2) : sparks,
+            size: size * (armorRicochet ? 0.88 : 0.75), speed: sparkSpeed, lift: lift * (armorRicochet ? 0.82 : 0.72),
+            life: blast ? 0.32 : (armorRicochet ? 0.24 : 0.16), spread: sparkSpread, color });
     }
 
     if (blast) spawnBlast(volume, blast, at, blastScale, energy, terrain, air);
@@ -177,8 +203,8 @@ export function spawnProjectileImpactEffects({ impactKind, projectileKind, surfa
     if (energy && !blast) volume?.spawnLightningBurst?.(wx, at.y, wz, {
         count: Math.max(2, impStyle?.lightningCount ?? 0), radius: 0.18 * scale,
     });
-    if (blast || (energy && !profile.shaft) || (mat.hard && projectileKind === P.TANK_AP)) {
-        gpuParticles?.pushFlashLight?.(wx, at.y + 0.05, wz, color, blast ? 4.5 * scale : 1.45, 4.5 * scale, blast ? 0.12 : 0.06);
+    if (blast || armorRicochet || (energy && !profile.shaft) || (mat.hard && projectileKind === P.TANK_AP)) {
+        gpuParticles?.pushFlashLight?.(wx, at.y + 0.05, wz, color, blast ? 4.5 * scale : (armorRicochet ? 2.1 * scale : 1.45), blast ? 4.5 * scale : 3.2, blast ? 0.12 : 0.08);
     }
     return true;
 }

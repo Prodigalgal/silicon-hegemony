@@ -85,7 +85,17 @@ const PROJECTILE_STATE = [
     'activeCount', 'impactActiveCount', 'activeSlotCount', 'activeMissileCount',
     '_spawnCursor', '_impactCursor', '_nextProjId', '_nextImpactId',
 ];
-const OPTIONAL_IMPACT_BUFFERS = { impPitch: 0, impMaterial: 0, impNormalYaw: NaN };
+const OPTIONAL_IMPACT_BUFFERS = { impPitch: 0, impMaterial: 0, impNormalYaw: NaN, impProjId: 0 };
+const OPTIONAL_PROJECTILE_BUFFERS = {
+    ricochetCount: 0,
+    maxRicochets: 0,
+    ricochetIgnoreSlot: -1,
+    ricochetIgnoreUid: 0,
+    lastBounceX: NaN,
+    lastBounceY: NaN,
+    lastBounceZ: NaN,
+    lastArmorOutcome: 0,
+};
 
 function packBuffer(buffer) {
     const bytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
@@ -192,9 +202,14 @@ function restoreProjectilePool(pool, saved) {
     const projectileLength = checkedLength(saved.projectileLength, pool.maxProjectiles);
     const impactLength = checkedLength(saved.impactLength, pool.maxImpacts);
     for (const key of getPoolBuffers(pool)) {
-        const length = key.startsWith('imp') ? impactLength : projectileLength;
-        if (Object.hasOwn(OPTIONAL_IMPACT_BUFFERS, key) && saved.buffers[key] === undefined) {
+        const isImpactBuffer = key.startsWith('imp');
+        const length = isImpactBuffer ? impactLength : projectileLength;
+        if (isImpactBuffer && Object.hasOwn(OPTIONAL_IMPACT_BUFFERS, key) && saved.buffers[key] === undefined) {
             pool[key].fill(OPTIONAL_IMPACT_BUFFERS[key]);
+            continue;
+        }
+        if (!isImpactBuffer && Object.hasOwn(OPTIONAL_PROJECTILE_BUFFERS, key) && saved.buffers[key] === undefined) {
+            pool[key].fill(OPTIONAL_PROJECTILE_BUFFERS[key]);
             continue;
         }
         unpackBuffer(saved.buffers[key], pool[key], length);

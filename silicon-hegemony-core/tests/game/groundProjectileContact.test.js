@@ -41,19 +41,28 @@ function spawnTracer(sim, attacker, fromX, fromY, toX, toY) {
     return projectile;
 }
 
-test('快速直射弹段扫过地面单位的实体尺度，擦过圆形占地外缘时继续飞行', () => {
+test('快速直射弹段扫过地面单位的实体尺度，步兵按圆柱、装甲车体按航向对齐轮廓区分擦过与命中', () => {
     const units = [
-        { role: BATTLEFIELD_ROLES.RIFLEMAN, eraIndex: 0, alongX: true },
-        { role: BATTLEFIELD_ROLES.TANK, eraIndex: 3, alongX: false },
-        { role: BATTLEFIELD_ROLES.ARTILLERY, eraIndex: 4, alongX: true },
+        { role: BATTLEFIELD_ROLES.RIFLEMAN, eraIndex: 0, alongX: true, yaw: 0 },
+        { role: BATTLEFIELD_ROLES.TANK, eraIndex: 3, alongX: false, yaw: 0 },
+        { role: BATTLEFIELD_ROLES.TANK, eraIndex: 3, alongX: false, yaw: Math.PI / 2 },
+        { role: BATTLEFIELD_ROLES.ARTILLERY, eraIndex: 4, alongX: true, yaw: 0 },
     ];
-    for (const { role, eraIndex, alongX } of units) {
+    for (const { role, eraIndex, alongX, yaw } of units) {
         const { sim, attacker, state } = createBattle();
         const unit = sim.spawnUnit({ factionId: 'defender', role, x: 0.5, y: 0.5, eraIndex });
         assert.ok(unit >= 0);
+        sim.yaw[unit] = yaw;
         sim._rebuildSpatialHash();
         const originalHp = sim.hp[unit];
-        const radius = getGroundUnitDimensions(role, eraIndex).radius;
+        const dims = getGroundUnitDimensions(role, eraIndex);
+        const isOrientedBox = dims.width > 0 && dims.length > 0 && role !== BATTLEFIELD_ROLES.RIFLEMAN;
+        // alongX=true 表示射线平行 X 轴、沿 Y(局部+Z) 偏移；alongX=false 表示射线平行 Y 轴、沿 X(局部+X) 偏移
+        const halfExtent = !isOrientedBox
+            ? dims.radius
+            : (Math.abs(Math.sin(yaw)) > 0.5
+                ? (alongX ? dims.width * 0.5 : dims.length * 0.5)
+                : (alongX ? dims.length * 0.5 : dims.width * 0.5));
         const rayAt = (distance) => {
             if (alongX) {
                 const y = 0.5 + distance / SANDTABLE_WORLD_H;
@@ -63,17 +72,17 @@ test('快速直射弹段扫过地面单位的实体尺度，擦过圆形占地�
             return spawnTracer(sim, attacker, x, 0.49, x, 0.51);
         };
 
-        const outside = rayAt(radius * 1.06);
+        const outside = rayAt(halfExtent * 1.08);
         sim.projectiles.step(STEP_SEC, sim, state);
-        assert.equal(sim.hp[unit], originalHp, `role=${role} 外侧擦过不应扣血`);
+        assert.equal(sim.hp[unit], originalHp, `role=${role} yaw=${yaw} 外侧擦过不应扣血`);
         assert.equal(sim.projectiles.alive[outside], 1);
 
-        const inside = rayAt(radius * 0.94);
+        const inside = rayAt(halfExtent * 0.85);
         sim.projectiles.step(STEP_SEC, sim, state);
-        assert.ok(sim.hp[unit] < originalHp, `role=${role} 单拍穿过轮廓仍命中`);
+        assert.ok(sim.hp[unit] < originalHp, `role=${role} yaw=${yaw} 单拍穿过对齐轮廓应命中`);
         assert.equal(sim.projectiles.alive[inside], 0);
         assert.equal(sim.projectiles.impMaterial[0], role === BATTLEFIELD_ROLES.RIFLEMAN ? IMPACT_MATERIALS.FLESH : IMPACT_MATERIALS.METAL);
-        assert.ok(sim.projectiles.impZ[0] * ALTITUDE_WORLD_SCALE <= getGroundUnitDimensions(role, eraIndex).height);
+        assert.ok(sim.projectiles.impZ[0] * ALTITUDE_WORLD_SCALE <= dims.height);
     }
 });
 

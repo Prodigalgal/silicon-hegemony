@@ -10,61 +10,575 @@ import { SANDTABLE_WORLD_H, SANDTABLE_WORLD_W } from '../../sovereignty/worldSit
 import { getBaseMapRaster } from '../../sovereignty/sovereigntyRaster.js';
 import { getAirConvoyAltitude, intersectAircraftBody, intersectSurfaceConvoy } from '../battlefieldVehicleBounds.js';
 import { applyAntiAirDamage } from '../airSortieSim.js';
-import { getFactionEraIndex } from '../../eraCatalog.js';
+import { getEraRoleSpec, getFactionEraIndex } from '../../eraCatalog.js';
 import { segmentSiteFootprintHit, siteFootprintDistance } from '../../sovereignty/worldSiteGeometry.js';
 import { damageWorldSite } from '../../sovereignty/worldSites.js';
 import { applyConvoyCombatDamage } from '../sandboxLogistics.js';
 import { BATTLEFIELD_ROLES, isVehicleTargetRole } from '../battlefieldCatalog.js';
-import { advanceProjectileBodies, createProjectileSweep, disposeProjectileFlight, readProjectileBody } from './projectilePhysics.js';
+import {
+    advanceProjectileBodies,
+    advanceSingleProjectileBody,
+    createGroundUnitSweep,
+    disposeProjectileFlight,
+    readProjectileBody,
+} from './projectilePhysics.js';
 import { emitGroundProjectileImpact, emitSiteCollapse, getSiteImpactMaterial } from './projectileContact.js';
 import { ALTITUDE_WORLD_SCALE } from './shaftMotion.js';
+import {
+    ALTITUDE_METRES,
+    ARMOR_BALLISTICS_CONFIG,
+    ARMOR_OUTCOMES,
+    evaluateArmorContact,
+    getUnitArmorHullProfile,
+    PLANE_X_METRES,
+    PLANE_Y_METRES,
+    resolveArmorFaceNormalWorld,
+} from './armorBallistics.js';
+
+const SWEEP_HIT_SCRATCH = {
+    toi: Infinity,
+    normalX: 0,
+    normalY: 0,
+    normalZ: 1,
+    localNormalX: 0,
+    localNormalY: 0,
+    localNormalZ: 1,
+    isArmorBox: false,
+};
 
 function groundContactFraction(fromZ, toZ, level) {
     const drop = fromZ - toZ;
     return drop > 1e-6 ? Math.max(0, Math.min(1, (fromZ - level) / drop)) : 1;
 }
 
-function placeGroundContact(pool, i, x, y, z, level) {
-    const t = groundContactFraction(pool.prevZ[i], z, level);
-    pool.x[i] = pool.prevX[i] + (x - pool.prevX[i]) * t;
-    pool.y[i] = pool.prevY[i] + (y - pool.prevY[i]) * t;
+function placeGroundContact(pool, i, fromX, fromY, fromZ, toX, toY, toZ, level) {
+    const t = groundContactFraction(fromZ, toZ, level);
+    pool.x[i] = fromX + (toX - fromX) * t;
+    pool.y[i] = fromY + (toY - fromY) * t;
     pool.z[i] = level;
 }
 
+function sampleMountainSegment(mountainMask, RW, RH, fromX, fromY, fromZ, toX, toY, toZ, multiSample) {
+    if (!mountainMask) return Infinity;
+    if (!multiSample) {
+        if (toZ >= 0.012) return Infinity;
+        let gx = (toX * RW) | 0;
+        let gy = (toY * RH) | 0;
+        if (gx < 0) gx = 0; else if (gx >= RW) gx = RW - 1;
+        if (gy < 0) gy = 0; else if (gy >= RH) gy = RH - 1;
+        return mountainMask[gy * RW + gx] ? 1 : Infinity;
+    }
+    if (Math.min(fromZ, toZ) >= 0.012) return Infinity;
+    const samples = 4;
+    for (let s = 1; s <= samples; s += 1) {
+        const t = s / samples;
+        const z = fromZ + (toZ - fromZ) * t;
+        if (z >= 0.012) continue;
+        const x = fromX + (toX - fromX) * t;
+        const y = fromY + (toY - fromY) * t;
+        let gx = (x * RW) | 0;
+        let gy = (y * RH) | 0;
+        if (gx < 0) gx = 0; else if (gx >= RW) gx = RW - 1;
+        if (gy < 0) gy = 0; else if (gy >= RH) gy = RH - 1;
+        if (mountainMask[gy * RW + gx]) return t;
+    }
+    return Infinity;
+}
+
 /**
- * 推进 20 Hz 物理弹道飞行、构造山脉拦截、直瞄碰撞与火炮抛物线范围溅射（紧凑活跃槽位 + O(1) 导弹/载具索引）。
+ * 推进 20 Hz 物理弹道飞行、构造山脉拦截、直瞄碰撞、装甲跳弹续飞与火炮抛物线范围溅射。
  */
 export function findGroundUnitHit(projectiles, sim, warMask, fromX, fromY, toX, toY, opts = null) {
-    const { hashW, hashH, cellHead, nextUnit, alive, factionIdx, role, x, y } = sim;
+    const { hashW, hashH, cellHead, nextUnit, alive, factionIdx, role, x, y, yaw, unitEra, unitUid } = sim;
     const checkAltitude = Boolean(opts?.checkAltitude);
     const fromZ = checkAltitude ? (opts.fromZ ?? 0) : 0;
     const toZ = checkAltitude ? (opts.toZ ?? 0) : 0;
     const extraWorldRadius = opts?.extraWorldRadius > 0 ? opts.extraWorldRadius : 0;
+    const hitAllFactions = Boolean(opts?.hitAllFactions);
+    const ignoreUnitIdx = Number.isInteger(opts?.ignoreUnitIdx) ? opts.ignoreUnitIdx : -1;
+    const ignoreUnitUid = opts?.ignoreUnitUid ?? 0;
+
     const padX = (MAX_GROUND_UNIT_RADIUS + extraWorldRadius) / SANDTABLE_WORLD_W;
     const padY = (MAX_GROUND_UNIT_RADIUS + extraWorldRadius) / SANDTABLE_WORLD_H;
     const minX = Math.max(0, Math.floor((Math.min(fromX, toX) - padX) * hashW));
     const maxX = Math.min(hashW - 1, Math.floor((Math.max(fromX, toX) + padX) * hashW));
     const minY = Math.max(0, Math.floor((Math.min(fromY, toY) - padY) * hashH));
     const maxY = Math.min(hashH - 1, Math.floor((Math.max(fromY, toY) + padY) * hashH));
-    const sweep = createProjectileSweep(fromX, fromY, toX, toY, fromZ, toZ, checkAltitude);
+    const sweep = createGroundUnitSweep(fromX, fromY, toX, toY, fromZ, toZ, checkAltitude);
     let closest = Infinity;
     let target = -1;
+    const best = projectiles._groundUnitHitInfo;
+    if (best) {
+        best.toi = Infinity;
+        best.isArmorBox = false;
+    }
 
-    // 在碰撞使用的同一世界坐标中求弹段进入单位圆柱体（抛物弹道开启真实 3D 高度包络，高飞掠过前排不误爆！）的第一个交点。
+    // 在碰撞使用的同一世界坐标中求弹段进入单位刚体（装甲车体用朝向简化盒，步兵用圆柱体）的第一个交点。
     for (let cy = minY; cy <= maxY; cy += 1) {
         for (let cx = minX; cx <= maxX; cx += 1) {
             for (let u = cellHead[cy * hashW + cx]; u >= 0; u = nextUnit[u]) {
-                if (!alive[u] || (warMask & (1 << factionIdx[u])) === 0) continue;
-                const dimensions = getGroundUnitDimensions(role[u], sim.unitEra?.[u]);
-                const entry = sweep(x[u], y[u], dimensions, extraWorldRadius);
+                if (!alive[u]) continue;
+                if (!hitAllFactions && (warMask & (1 << factionIdx[u])) === 0) continue;
+                if (u === ignoreUnitIdx && (ignoreUnitUid === 0 || !unitUid || unitUid[u] === ignoreUnitUid)) continue;
+                const uRole = role[u];
+                const uEra = unitEra?.[u] ?? 3;
+                const dimensions = getGroundUnitDimensions(uRole, uEra);
+                const entry = sweep(x[u], y[u], yaw?.[u] || 0, uRole, uEra, dimensions, extraWorldRadius, SWEEP_HIT_SCRATCH);
                 if (entry > 1 || entry >= closest) continue;
                 closest = entry;
                 target = u;
+                if (best) {
+                    best.toi = entry;
+                    best.normalX = SWEEP_HIT_SCRATCH.normalX;
+                    best.normalY = SWEEP_HIT_SCRATCH.normalY;
+                    best.normalZ = SWEEP_HIT_SCRATCH.normalZ;
+                    best.localNormalX = SWEEP_HIT_SCRATCH.localNormalX;
+                    best.localNormalY = SWEEP_HIT_SCRATCH.localNormalY;
+                    best.localNormalZ = SWEEP_HIT_SCRATCH.localNormalZ;
+                    best.isArmorBox = SWEEP_HIT_SCRATCH.isArmorBox;
+                }
             }
         }
     }
     projectiles._groundUnitHitFraction = closest;
     return target;
+}
+
+function recordArmorHitTremor(sim, unitIdx, projectiles, projIdx, severity) {
+    if (!sim.lastHitDirX) return;
+    let hdx = sim.x[unitIdx] - projectiles.x[projIdx];
+    let hdy = sim.y[unitIdx] - projectiles.y[projIdx];
+    let hLen = Math.hypot(hdx, hdy);
+    if (hLen < 1e-4) {
+        hdx = projectiles.vx[projIdx];
+        hdy = projectiles.vy[projIdx];
+        hLen = Math.max(1e-4, Math.hypot(hdx, hdy));
+    }
+    sim.lastHitDirX[unitIdx] = hdx / hLen;
+    sim.lastHitDirY[unitIdx] = hdy / hLen;
+    sim.lastHitSeverity[unitIdx] = Math.max(sim.lastHitSeverity[unitIdx] || 0, severity);
+    sim.lastHitIsEnergy[unitIdx] = projectiles.isEnergyFlag[projIdx] === 1 ? 1 : 0;
+}
+
+function resolveGroundSegment(
+    projectiles,
+    i,
+    dt,
+    sim,
+    state,
+    raster,
+    mountainMask,
+    RW,
+    RH,
+    groundConvoys,
+    groundConvoyMask,
+    deferStateWrites,
+    fromX,
+    fromY,
+    fromZ,
+    nx,
+    ny,
+    nz,
+    ageBeforeStep,
+    subPass,
+) {
+    const pKind = projectiles.kind[i];
+    const fIdx = projectiles.factionIdx[i];
+    const isRicocheted = projectiles.ricochetCount[i] > 0;
+    const isParabolicShaft = pKind === PROJECTILE_KINDS.ARROW || pKind === PROJECTILE_KINDS.JAVELIN;
+    const groundZ = 0;
+    const reachedGround = nz <= groundZ;
+    const groundTime = reachedGround ? groundContactFraction(fromZ, nz, groundZ) : Infinity;
+
+    const mountainTime = sampleMountainSegment(mountainMask, RW, RH, fromX, fromY, fromZ, nx, ny, nz, isRicocheted);
+    if (!isRicocheted && Number.isFinite(mountainTime)) {
+        if (pKind === PROJECTILE_KINDS.AA_MISSILE && projectiles.targetAirType[i] === 0) {
+            projectiles._detonateSplash(i, sim, state, -1, deferStateWrites, IMPACT_SURFACES.TERRAIN);
+        } else {
+            projectiles._emitProjectileImpact(i, IMPACT_SURFACES.TERRAIN, { z: 0, duration: 0.25, radius: 0.0028, material: IMPACT_MATERIALS.STONE });
+        }
+        projectiles._killProjectile(i);
+        return;
+    }
+
+    const shooterFid = sim.factionIds[fIdx];
+    const myWarMask = sim.warMask ? sim.warMask[fIdx] : 0;
+    const hitAllFactions = isRicocheted;
+    if (!hitAllFactions && myWarMask === 0 && !isParabolicShaft) {
+        if (reachedGround) {
+            placeGroundContact(projectiles, i, fromX, fromY, fromZ, nx, ny, nz, groundZ);
+            emitGroundProjectileImpact(projectiles, i, raster);
+            projectiles._killProjectile(i);
+        }
+        return;
+    }
+
+    const checkAltitude = isParabolicShaft || isRicocheted;
+    const canHitMobileTarget = (hitAllFactions || myWarMask !== 0) && projectiles.isMissShot[i] === 0;
+    const hitUnit = canHitMobileTarget
+        ? projectiles._findGroundUnitHit(sim, myWarMask, fromX, fromY, nx, ny, {
+            checkAltitude,
+            fromZ,
+            toZ: nz,
+            extraWorldRadius: isParabolicShaft ? (pKind === PROJECTILE_KINDS.JAVELIN ? 0.045 : 0.025) : 0,
+            hitAllFactions,
+            ignoreUnitIdx: isRicocheted ? projectiles.ricochetIgnoreSlot[i] : -1,
+            ignoreUnitUid: isRicocheted ? projectiles.ricochetIgnoreUid[i] : 0,
+        })
+        : -1;
+    let hitTime = hitUnit >= 0 ? projectiles._groundUnitHitFraction : Infinity;
+    let hitConvoy = null;
+    let hitConvoyEra = 3;
+    let hitSiteId = null;
+    let hitSiteOwnerFIdx = -1;
+    let hitFootprint = null;
+
+    // 单位、车队和建筑/掩体使用同一个弹段参数，较早接触的实体先受击（跳弹与抛物弹同步判定 3D 高度包络）。
+    if (hitTime > 0 && canHitMobileTarget && (hitAllFactions || (myWarMask & groundConvoyMask) !== 0)) {
+        for (let ci = 0; ci < groundConvoys.length; ci += 1) {
+            const cv = groundConvoys[ci];
+            if (cv.hp <= 0 || cv.status === 'crashing') continue;
+            if (!hitAllFactions && (myWarMask & (1 << cv.factionIdx)) === 0) continue;
+            const eraIndex = Number.isFinite(cv.eraIndex) ? cv.eraIndex : getFactionEraIndex(state?.factions?.[cv.factionId], 3);
+            const hitAt = intersectSurfaceConvoy(cv, eraIndex, fromX, fromY, nx, ny);
+            if (hitAt < hitTime) {
+                if (checkAltitude) {
+                    const zAt = fromZ + (nz - fromZ) * hitAt;
+                    if (isParabolicShaft ? Math.min(zAt, nz) > 0.0056 : zAt > 0.0028) continue;
+                }
+                hitConvoy = cv;
+                hitConvoyEra = eraIndex;
+                hitTime = hitAt;
+            }
+        }
+    }
+
+    if (hitTime > 0 && (hitAllFactions || (myWarMask !== 0 && shooterFid)) && sim._siteCount > 0) {
+        const siteCellHead = sim._siteCellHead;
+        const siteNext = sim._siteNext;
+        const siteFootprints = sim._siteFootprints;
+        const siteOwnerFIdx = sim._siteOwnerFIdx;
+        const siteTargetable = sim._siteTargetable;
+        const siteIds = sim._siteIds;
+        const left = Math.max(0, Math.floor(Math.min(nx, fromX) * sim.hashW) - 1);
+        const right = Math.min(sim.hashW - 1, Math.floor(Math.max(nx, fromX) * sim.hashW) + 1);
+        const top = Math.max(0, Math.floor(Math.min(ny, fromY) * sim.hashH) - 1);
+        const bottom = Math.min(sim.hashH - 1, Math.floor(Math.max(ny, fromY) * sim.hashH) + 1);
+        for (let cy = top; cy <= bottom; cy += 1) {
+            const row = cy * sim.hashW;
+            for (let cx = left; cx <= right; cx += 1) {
+                let sIdx = siteCellHead[row + cx];
+                while (sIdx >= 0) {
+                    const footprint = siteFootprints[sIdx];
+                    const owner = siteOwnerFIdx[sIdx];
+                    const eligible = hitAllFactions
+                        ? Boolean(footprint)
+                        : (siteTargetable[sIdx] && footprint && owner >= 0 && (myWarMask & (1 << owner)) !== 0);
+                    if (eligible) {
+                        const t = segmentSiteFootprintHit(footprint, fromX, fromY, nx, ny);
+                        const siteObj = state?.worldSites?.byId?.[siteIds[sIdx]];
+                        if (t < hitTime && siteObj?.status !== 'ruined') {
+                            if (checkAltitude) {
+                                const zAt = fromZ + (nz - fromZ) * t;
+                                if (isParabolicShaft) {
+                                    if (Math.min(zAt, nz) > 0.0092) {
+                                        sIdx = siteNext[sIdx];
+                                        continue;
+                                    }
+                                } else {
+                                    const siteHeightZ = Number.isFinite(footprint.height)
+                                        ? footprint.height / ALTITUDE_WORLD_SCALE
+                                        : Infinity;
+                                    if (zAt > siteHeightZ) {
+                                        sIdx = siteNext[sIdx];
+                                        continue;
+                                    }
+                                }
+                            }
+                            hitTime = t;
+                            hitSiteId = siteIds[sIdx];
+                            hitSiteOwnerFIdx = owner;
+                            hitFootprint = footprint;
+                        }
+                    }
+                    sIdx = siteNext[sIdx];
+                }
+            }
+        }
+    }
+
+    // 跳弹若先撞山脊或先触地，必须在落地/撞山点停止，不得穿地打中后方单位或掩体。
+    if (isRicocheted && Number.isFinite(mountainTime) && mountainTime < hitTime && mountainTime <= groundTime) {
+        projectiles.x[i] = fromX + (nx - fromX) * mountainTime;
+        projectiles.y[i] = fromY + (ny - fromY) * mountainTime;
+        projectiles.z[i] = Math.max(0, fromZ + (nz - fromZ) * mountainTime);
+        projectiles._emitProjectileImpact(i, IMPACT_SURFACES.TERRAIN, { z: 0, duration: 0.25, radius: 0.0028, material: IMPACT_MATERIALS.STONE });
+        projectiles._killProjectile(i);
+        return;
+    }
+    if (isRicocheted && reachedGround && groundTime < hitTime) {
+        placeGroundContact(projectiles, i, fromX, fromY, fromZ, nx, ny, nz, groundZ);
+        emitGroundProjectileImpact(projectiles, i, raster);
+        projectiles._killProjectile(i);
+        return;
+    }
+
+    const isSurfaceSam = pKind === PROJECTILE_KINDS.AA_MISSILE && projectiles.targetAirType[i] === 0;
+    const surfaceSamTouchdown = isSurfaceSam && projectiles.ageSec[i] >= 0.14 && nz <= 0.0032;
+    if (!Number.isFinite(hitTime)) {
+        if (surfaceSamTouchdown) {
+            projectiles._detonateSplash(i, sim, state, -1, deferStateWrites);
+            projectiles._killProjectile(i);
+        } else if (reachedGround) {
+            placeGroundContact(projectiles, i, fromX, fromY, fromZ, nx, ny, nz, groundZ);
+            emitGroundProjectileImpact(projectiles, i, raster);
+            projectiles._killProjectile(i);
+        }
+        return;
+    }
+
+    const hitX = fromX + (nx - fromX) * hitTime;
+    const hitY = fromY + (ny - fromY) * hitTime;
+    const hitZRaw = fromZ + (nz - fromZ) * hitTime;
+    projectiles.x[i] = hitX;
+    projectiles.y[i] = hitY;
+    projectiles.z[i] = hitZRaw;
+    const isHeavyImpact = pKind === PROJECTILE_KINDS.TANK_AP
+        || pKind === PROJECTILE_KINDS.AT_ROCKET
+        || pKind === PROJECTILE_KINDS.AA_MISSILE;
+
+    if (hitSiteId !== null) {
+        const siteObj = state?.worldSites?.byId?.[hitSiteId];
+        const material = getSiteImpactMaterial(siteObj, state);
+        const normal = { x: 0, y: 0 };
+        siteFootprintDistance(hitFootprint, hitX, hitY, normal);
+        const isHostileSite = !isRicocheted || (hitSiteOwnerFIdx >= 0 && (myWarMask & (1 << hitSiteOwnerFIdx)) !== 0);
+        // 强化步兵小队、重火力和反坦武器对敌对建筑的破坏力；跳弹被友方/中立掩体截住时计受控冲击磨损。
+        const siteMult = isHostileSite
+            ? (isHeavyImpact
+                ? 1.50
+                : ((pKind === PROJECTILE_KINDS.RIFLE_TRACER || pKind === PROJECTILE_KINDS.MG_BURST || pKind === PROJECTILE_KINDS.ENERGY_BEAM)
+                    ? 1.48
+                    : 1.15))
+            : 0.50;
+        const dmg = Math.max(isHostileSite ? 12 : 4, Math.round(projectiles.damage[i] * siteMult));
+        if (deferStateWrites && Array.isArray(sim.pendingSocietyMutations)) {
+            sim.pendingSocietyMutations.push({
+                type: 'damage_site',
+                siteId: hitSiteId,
+                damage: dmg,
+                attackerFactionId: shooterFid,
+            });
+        } else if (state?.worldSites?.byId?.[hitSiteId]) {
+            const dRes = damageWorldSite(state, hitSiteId, dmg, { attackerFactionId: shooterFid });
+            if (dRes?.destroyed && dRes.site) {
+                emitSiteCollapse(projectiles, dRes.site, material, fIdx);
+                sim.summaryRevision += 1;
+            }
+        }
+        projectiles._emitProjectileImpact(i, IMPACT_SURFACES.STRUCTURE, {
+            material,
+            normalYaw: Math.atan2(normal.x, normal.y),
+            z: Math.max(0, Math.min(projectiles.z[i], (hitFootprint.height ?? Infinity) / ALTITUDE_WORLD_SCALE)),
+            kind: isSurfaceSam ? IMPACT_KINDS.MISSILE_HIT : (isHeavyImpact && !isRicocheted ? IMPACT_KINDS.TANK_HIT : IMPACT_KINDS.SPARK),
+            duration: isSurfaceSam ? 0.80 : (isHeavyImpact ? 0.36 : 0.22),
+            radius: isSurfaceSam ? 0.0095 : (isHeavyImpact ? 0.0052 : 0.0030),
+        });
+    } else if (hitConvoy) {
+        const antiVehBoost = Math.max(1, projectiles.antiVehicleMult[i]);
+        const material = hitConvoyEra < 2 && hitConvoy.mode !== 'rail' ? IMPACT_MATERIALS.WOOD : IMPACT_MATERIALS.METAL;
+        applyConvoyCombatDamage(sim, hitConvoy, projectiles.damage[i] * 1.15 * antiVehBoost, {
+            impactKind: isHeavyImpact ? IMPACT_KINDS.TANK_HIT : IMPACT_KINDS.SPARK,
+            explosive: projectiles.splashRadius[i] > 0,
+            attackerIdx: projectiles.attackerIdx[i],
+            emitImpact: false,
+        });
+        if (projectiles.splashRadius[i] > 0) {
+            projectiles._detonateSplash(i, sim, state, -1, deferStateWrites, IMPACT_SURFACES.VEHICLE, hitConvoy, material);
+        } else {
+            projectiles._emitProjectileImpact(i, IMPACT_SURFACES.VEHICLE, {
+                material,
+                normalYaw: Math.atan2((hitX - hitConvoy.x) * SANDTABLE_WORLD_W, (hitY - hitConvoy.y) * SANDTABLE_WORLD_H),
+                kind: isHeavyImpact ? IMPACT_KINDS.TANK_HIT : IMPACT_KINDS.SPARK,
+                duration: 0.34,
+                radius: isHeavyImpact ? 0.0052 : 0.0028,
+            });
+        }
+    } else {
+        const role = sim.role[hitUnit];
+        const era = sim.unitEra?.[hitUnit] ?? 3;
+        const vehicle = isVehicleTargetRole(role) && !(role === BATTLEFIELD_ROLES.TANK && era < 2);
+        const surface = vehicle ? IMPACT_SURFACES.VEHICLE : IMPACT_SURFACES.UNIT;
+        const dimensions = getGroundUnitDimensions(role, era);
+        const height = dimensions.height;
+        const material = vehicle ? (era < 2 ? IMPACT_MATERIALS.WOOD : IMPACT_MATERIALS.METAL) : IMPACT_MATERIALS.FLESH;
+        const hitInfo = projectiles._groundUnitHitInfo;
+        const hullProfile = hitInfo?.isArmorBox ? getUnitArmorHullProfile(role, era) : null;
+
+        if (hullProfile) {
+            const maxHullZ = hullProfile.heightZ;
+            const hitZ = (hitZRaw >= 0 && hitZRaw <= maxHullZ)
+                ? Math.max(0.00015, hitZRaw)
+                : maxHullZ * ARMOR_BALLISTICS_CONFIG.defaultHullImpactHeightFraction;
+            const face = resolveArmorFaceNormalWorld(
+                hitInfo.localNormalX,
+                hitInfo.localNormalY,
+                hitInfo.localNormalZ,
+                sim.yaw?.[hitUnit] || 0,
+                role,
+                era,
+            );
+            const targetSpec = getEraRoleSpec(role, era);
+            const armorResult = evaluateArmorContact({
+                projectileKind: pKind,
+                weaponStyle: projectiles.weaponStyle[i],
+                armorPiercing: projectiles.armorPiercing[i],
+                penetrationTier: projectiles.penetrationTier[i],
+                damage: projectiles.damage[i],
+                gravity: projectiles.gravity[i],
+                ricochetCount: projectiles.ricochetCount[i],
+                maxRicochets: projectiles.maxRicochets[i],
+                vx: projectiles.vx[i],
+                vy: projectiles.vy[i],
+                vz: projectiles.vz[i],
+                faceNormalWorld: face,
+                zone: face.zone,
+                targetArmorTier: targetSpec.armorTier,
+                isArmoredTarget: true,
+            });
+            projectiles.lastArmorOutcome[i] = armorResult.outcome;
+
+            if (armorResult.outcome === ARMOR_OUTCOMES.BLOCKED) {
+                projectiles.z[i] = hitZ;
+                recordArmorHitTremor(sim, hitUnit, projectiles, i, 0.14);
+                projectiles._emitProjectileImpact(i, IMPACT_SURFACES.VEHICLE, {
+                    kind: IMPACT_KINDS.ARMOR_BLOCK,
+                    material: IMPACT_MATERIALS.METAL,
+                    normalYaw: armorResult.normalYaw,
+                    z: hitZ,
+                    duration: 0.24,
+                    radius: 0.0032,
+                });
+                projectiles._killProjectile(i);
+                return;
+            }
+
+            if (armorResult.outcome === ARMOR_OUTCOMES.RICOCHET) {
+                projectiles.z[i] = hitZ;
+                if (armorResult.armorChipDamage > 0 && sim.hp[hitUnit] > 1) {
+                    sim.hp[hitUnit] = Math.max(1, sim.hp[hitUnit] - armorResult.armorChipDamage);
+                }
+                recordArmorHitTremor(sim, hitUnit, projectiles, i, 0.22);
+                projectiles._emitProjectileImpact(i, IMPACT_SURFACES.VEHICLE, {
+                    kind: IMPACT_KINDS.ARMOR_RICOCHET,
+                    material: IMPACT_MATERIALS.METAL,
+                    normalYaw: armorResult.normalYaw,
+                    z: hitZ,
+                    duration: 0.34,
+                    radius: 0.0046,
+                });
+
+                const offsetM = ARMOR_BALLISTICS_CONFIG.ricochetExitOffsetMetres;
+                const exitX = hitX + (armorResult.normalWorld.x * offsetM) / PLANE_X_METRES;
+                const exitY = hitY + (armorResult.normalWorld.z * offsetM) / PLANE_Y_METRES;
+                const exitZ = Math.max(0.00015, hitZ + (armorResult.normalWorld.y * offsetM) / ALTITUDE_METRES);
+
+                projectiles.ricochetCount[i] += 1;
+                projectiles.ricochetIgnoreSlot[i] = hitUnit;
+                projectiles.ricochetIgnoreUid[i] = sim.unitUid?.[hitUnit] ?? 0;
+                projectiles.lastBounceX[i] = hitX;
+                projectiles.lastBounceY[i] = hitY;
+                projectiles.lastBounceZ[i] = hitZ;
+                projectiles.prevX[i] = hitX;
+                projectiles.prevY[i] = hitY;
+                projectiles.prevZ[i] = hitZ;
+                projectiles.x[i] = exitX;
+                projectiles.y[i] = exitY;
+                projectiles.z[i] = exitZ;
+                projectiles.vx[i] = armorResult.nextVx;
+                projectiles.vy[i] = armorResult.nextVy;
+                projectiles.vz[i] = armorResult.nextVz;
+                projectiles.damage[i] = armorResult.nextDamage;
+                projectiles.gravity[i] = armorResult.nextGravity;
+                if (armorResult.clearSplash) {
+                    projectiles.splashRadius[i] = 0;
+                }
+                const ageAtContact = ageBeforeStep + dt * hitTime;
+                projectiles.maxLifeSec[i] = ageAtContact + armorResult.remainingLifeSec;
+
+                const remDt = dt * (1 - hitTime);
+                if (subPass === 0 && remDt > 1e-4) {
+                    const availDt = Math.max(0, projectiles.maxLifeSec[i] - ageAtContact);
+                    const stepDt = Math.min(remDt, availDt);
+                    if (stepDt > 1e-5) {
+                        advanceSingleProjectileBody(projectiles, i, stepDt);
+                        const nx2 = projectiles.x[i];
+                        const ny2 = projectiles.y[i];
+                        const nz2 = projectiles.z[i];
+                        if (nx2 < 0.002 || nx2 > 0.998 || ny2 < 0.002 || ny2 > 0.998) {
+                            projectiles._killProjectile(i);
+                            return;
+                        }
+                        resolveGroundSegment(
+                            projectiles, i, stepDt, sim, state, raster, mountainMask, RW, RH,
+                            groundConvoys, groundConvoyMask, deferStateWrites,
+                            exitX, exitY, exitZ, nx2, ny2, nz2, ageAtContact, 1,
+                        );
+                        if (projectiles.alive[i]) {
+                            projectiles.prevX[i] = hitX;
+                            projectiles.prevY[i] = hitY;
+                            projectiles.prevZ[i] = hitZ;
+                        }
+                    }
+                    if (projectiles.alive[i] && remDt >= availDt) {
+                        if (projectiles.z[i] < 0.012) {
+                            emitGroundProjectileImpact(projectiles, i, raster, { duration: 0.25, radius: 0.0020 });
+                        }
+                        projectiles._killProjectile(i);
+                    }
+                }
+                return;
+            }
+
+            // PENETRATE 或 DETONATE：按真实接触面与部位倍率结算贯穿/爆轰伤害
+            const blast = armorResult.outcome === ARMOR_OUTCOMES.DETONATE || projectiles.splashRadius[i] > 0;
+            projectiles._applyHitDamage(i, hitUnit, sim, 1.0, !blast, { armorZoneDamageScale: armorResult.damageMultiplier });
+            projectiles.z[i] = hitZ;
+            if (blast) {
+                projectiles._detonateSplash(i, sim, state, hitUnit, deferStateWrites, surface, null, material);
+            } else {
+                projectiles._emitProjectileImpact(i, surface, {
+                    kind: isHeavyImpact ? IMPACT_KINDS.TANK_HIT : IMPACT_KINDS.SPARK,
+                    material,
+                    normalYaw: armorResult.normalYaw,
+                    z: hitZ,
+                    duration: isHeavyImpact ? 0.30 : 0.22,
+                    radius: isHeavyImpact ? 0.0052 : 0.0028,
+                });
+            }
+            projectiles._killProjectile(i);
+            return;
+        }
+
+        const hitZ = Math.max(0, Math.min(projectiles.z[i], height * 0.83 / ALTITUDE_WORLD_SCALE));
+        const blast = projectiles.splashRadius[i] > 0;
+        const outwardYaw = Math.atan2((hitX - sim.x[hitUnit]) * SANDTABLE_WORLD_W, (hitY - sim.y[hitUnit]) * SANDTABLE_WORLD_H);
+        const shieldBlocked = projectiles._applyHitDamage(i, hitUnit, sim, 1.0, !blast);
+        if (blast) {
+            projectiles.z[i] = hitZ;
+            projectiles._detonateSplash(i, sim, state, hitUnit, deferStateWrites, surface, null, material);
+        } else {
+            projectiles._emitProjectileImpact(i, surface, {
+                kind: shieldBlocked ? IMPACT_KINDS.SHIELD_BLOCK : (isHeavyImpact ? IMPACT_KINDS.TANK_HIT : IMPACT_KINDS.SPARK),
+                material: shieldBlocked ? (era === 0 ? IMPACT_MATERIALS.WOOD : IMPACT_MATERIALS.METAL) : material,
+                normalYaw: outwardYaw,
+                z: hitZ,
+                duration: isHeavyImpact ? 0.30 : 0.22,
+                radius: isHeavyImpact ? 0.0052 : 0.0028,
+            });
+        }
+    }
+    projectiles._killProjectile(i);
 }
 
 export function step(projectiles, dt, sim, state, { deferStateWrites = false } = {}) {
@@ -134,16 +648,47 @@ export function step(projectiles, dt, sim, state, { deferStateWrites = false } =
     for (let sk = 0; sk < stepLen; sk += 1) {
         const i = stepSlots[sk];
         if (!projectiles.alive[i]) continue;
-        projectiles.prevX[i] = projectiles.x[i];
-        projectiles.prevY[i] = projectiles.y[i];
-        projectiles.prevZ[i] = projectiles.z[i];
-        projectiles.ageSec[i] += dt;
+        const fromX = projectiles.x[i];
+        const fromY = projectiles.y[i];
+        const fromZ = projectiles.z[i];
+        projectiles.prevX[i] = fromX;
+        projectiles.prevY[i] = fromY;
+        projectiles.prevZ[i] = fromZ;
+        const ageBeforeStep = projectiles.ageSec[i];
+        projectiles.ageSec[i] = ageBeforeStep + dt;
         readProjectileBody(projectiles, i, flightBodies.get(i));
-        const nx = projectiles.x[i];
-        const ny = projectiles.y[i];
-        const nz = projectiles.z[i];
+        let nx = projectiles.x[i];
+        let ny = projectiles.y[i];
+        let nz = projectiles.z[i];
+        const isRicocheted = projectiles.ricochetCount[i] > 0;
+        const expiredThisStep = projectiles.ageSec[i] >= projectiles.maxLifeSec[i];
 
-        if (nx < 0.002 || nx > 0.998 || ny < 0.002 || ny > 0.998 || projectiles.ageSec[i] >= projectiles.maxLifeSec[i]) {
+        // 大步长下跳弹在寿命到期前仍须先检测有效飞段上的真实接触，避免穿透沿途步兵或掩体后空消。
+        if (isRicocheted && expiredThisStep && ageBeforeStep < projectiles.maxLifeSec[i]) {
+            const validFrac = Math.max(0, Math.min(1, (projectiles.maxLifeSec[i] - ageBeforeStep) / Math.max(1e-6, dt)));
+            nx = fromX + (nx - fromX) * validFrac;
+            ny = fromY + (ny - fromY) * validFrac;
+            nz = fromZ + (nz - fromZ) * validFrac;
+            projectiles.x[i] = nx;
+            projectiles.y[i] = ny;
+            projectiles.z[i] = nz;
+            if (nx >= 0.002 && nx <= 0.998 && ny >= 0.002 && ny <= 0.998) {
+                resolveGroundSegment(
+                    projectiles, i, dt * validFrac, sim, state, raster, mountainMask, RW, RH,
+                    groundConvoys, groundConvoyMask, deferStateWrites,
+                    fromX, fromY, fromZ, nx, ny, nz, ageBeforeStep, 0,
+                );
+            }
+            if (projectiles.alive[i]) {
+                if (nx >= 0.002 && nx <= 0.998 && ny >= 0.002 && ny <= 0.998 && nz < 0.012) {
+                    emitGroundProjectileImpact(projectiles, i, raster, { duration: 0.25, radius: 0.0020 });
+                }
+                projectiles._killProjectile(i);
+            }
+            continue;
+        }
+
+        if (nx < 0.002 || nx > 0.998 || ny < 0.002 || ny > 0.998 || expiredThisStep) {
             const expKind = projectiles.kind[i];
             if (
                 expKind === PROJECTILE_KINDS.ARTILLERY_SHELL
@@ -239,7 +784,7 @@ export function step(projectiles, dt, sim, state, { deferStateWrites = false } =
                     : (pKind === PROJECTILE_KINDS.AA_MG ? 0.0135 : 0.0145);
                 const directHit = targetAircraft && (pKind === PROJECTILE_KINDS.AA_MG || pKind === PROJECTILE_KINDS.AA_LASER);
                 const impactT = directHit
-                    ? intersectAircraftBody(targetAircraft, tgtZ, projectiles.prevX[i], projectiles.prevY[i], projectiles.prevZ[i], nx, ny, nz)
+                    ? intersectAircraftBody(targetAircraft, tgtZ, fromX, fromY, fromZ, nx, ny, nz)
                     : (hdx * hdx + hdy * hdy + hdz * hdz <= proxR * proxR ? 1 : Infinity);
                 if (Number.isFinite(impactT)) {
                     const impK = pKind === PROJECTILE_KINDS.AA_LASER
@@ -255,9 +800,9 @@ export function step(projectiles, dt, sim, state, { deferStateWrites = false } =
                         attackerFactionIdx: fIdx,
                         attackerIdx: projectiles.attackerIdx[i],
                         bodyContact: Boolean(directHit),
-                        x: projectiles.prevX[i] + (nx - projectiles.prevX[i]) * impactT,
-                        y: projectiles.prevY[i] + (ny - projectiles.prevY[i]) * impactT,
-                        z: projectiles.prevZ[i] + (nz - projectiles.prevZ[i]) * impactT,
+                        x: fromX + (nx - fromX) * impactT,
+                        y: fromY + (ny - fromY) * impactT,
+                        z: fromZ + (nz - fromZ) * impactT,
                     });
                     detonated = true;
                 }
@@ -389,7 +934,6 @@ export function step(projectiles, dt, sim, state, { deferStateWrites = false } =
                 const totalH = Math.max(0.015, Math.hypot(projectiles.targetX[i] - projectiles.originX[i], projectiles.targetY[i] - projectiles.originY[i]));
                 const remH = Math.hypot(tdx, tdy);
                 const prog = Math.max(0, Math.min(1, 1 - remH / totalH));
-                // 发射后前 85% 沿正弦弹道拱形飞越防空高空，末段 15% 急剧俯冲命中目标！
                 desiredZ = prog < 0.88
                     ? (0.002 + peakAlt * Math.sin(Math.min(1, prog / 0.94) * Math.PI))
                     : (projectiles.targetZ[i] || 0.0018);
@@ -429,213 +973,11 @@ export function step(projectiles, dt, sim, state, { deferStateWrites = false } =
             }
             continue;
         }
-        const isParabolicShaft = pKind === PROJECTILE_KINDS.ARROW || pKind === PROJECTILE_KINDS.JAVELIN;
-        const groundZ = isParabolicShaft ? 0 : 0.0005;
-        const reachedGround = nz <= groundZ;
 
-        if (mountainMask && nz < 0.012) {
-            let gx = (nx * RW) | 0;
-            let gy = (ny * RH) | 0;
-            if (gx < 0) gx = 0; else if (gx >= RW) gx = RW - 1;
-            if (gy < 0) gy = 0; else if (gy >= RH) gy = RH - 1;
-            if (mountainMask[gy * RW + gx]) {
-                if (pKind === PROJECTILE_KINDS.AA_MISSILE && projectiles.targetAirType[i] === 0) {
-                    projectiles._detonateSplash(i, sim, state, -1, deferStateWrites, IMPACT_SURFACES.TERRAIN);
-                } else {
-                    projectiles._emitProjectileImpact(i, IMPACT_SURFACES.TERRAIN, { z: 0, duration: 0.25, radius: 0.0028, material: IMPACT_MATERIALS.STONE });
-                }
-                projectiles._killProjectile(i);
-                continue;
-            }
-        }
-
-        const shooterFid = sim.factionIds[fIdx];
-        const myWarMask = sim.warMask ? sim.warMask[fIdx] : 0;
-        if (myWarMask === 0 && !isParabolicShaft) {
-            if (reachedGround) {
-                placeGroundContact(projectiles, i, nx, ny, nz, groundZ);
-                emitGroundProjectileImpact(projectiles, i, raster);
-                projectiles._killProjectile(i);
-            }
-            continue;
-        }
-
-        const fromX = projectiles.prevX[i];
-        const fromY = projectiles.prevY[i];
-        const fromZ = projectiles.prevZ[i];
-        const canHitMobileTarget = myWarMask !== 0 && projectiles.isMissShot[i] === 0;
-        const hitUnit = canHitMobileTarget
-            ? projectiles._findGroundUnitHit(sim, myWarMask, fromX, fromY, nx, ny, isParabolicShaft ? {
-                checkAltitude: true,
-                fromZ,
-                toZ: nz,
-                extraWorldRadius: pKind === PROJECTILE_KINDS.JAVELIN ? 0.045 : 0.025,
-            } : null)
-            : -1;
-        let hitTime = hitUnit >= 0 ? projectiles._groundUnitHitFraction : Infinity;
-        let hitConvoy = null;
-        let hitConvoyEra = 3;
-        let hitSiteId = null;
-        let hitFootprint = null;
-
-        // 单位、车队和建筑使用同一个弹段参数，较早接触的实体先受击（抛物标枪/箭矢同步判定 3D 高度包络）。
-        if (hitTime > 0 && canHitMobileTarget && (myWarMask & groundConvoyMask) !== 0) {
-            for (let ci = 0; ci < groundConvoys.length; ci += 1) {
-                const cv = groundConvoys[ci];
-                if (cv.hp <= 0 || cv.status === 'crashing' || (myWarMask & (1 << cv.factionIdx)) === 0) continue;
-                const eraIndex = Number.isFinite(cv.eraIndex) ? cv.eraIndex : getFactionEraIndex(state?.factions?.[cv.factionId], 3);
-                const hitAt = intersectSurfaceConvoy(cv, eraIndex, fromX, fromY, nx, ny);
-                if (hitAt < hitTime) {
-                    if (isParabolicShaft) {
-                        const zAt = fromZ + (nz - fromZ) * hitAt;
-                        if (Math.min(zAt, nz) > 0.0056) continue;
-                    }
-                    hitConvoy = cv;
-                    hitConvoyEra = eraIndex;
-                    hitTime = hitAt;
-                }
-            }
-        }
-
-        if (hitTime > 0 && myWarMask !== 0 && shooterFid && sim._siteCount > 0) {
-            const siteCellHead = sim._siteCellHead;
-            const siteNext = sim._siteNext;
-            const siteFootprints = sim._siteFootprints;
-            const siteOwnerFIdx = sim._siteOwnerFIdx;
-            const siteTargetable = sim._siteTargetable;
-            const siteIds = sim._siteIds;
-            const left = Math.max(0, Math.floor(Math.min(nx, fromX) * sim.hashW) - 1);
-            const right = Math.min(sim.hashW - 1, Math.floor(Math.max(nx, fromX) * sim.hashW) + 1);
-            const top = Math.max(0, Math.floor(Math.min(ny, fromY) * sim.hashH) - 1);
-            const bottom = Math.min(sim.hashH - 1, Math.floor(Math.max(ny, fromY) * sim.hashH) + 1);
-            for (let cy = top; cy <= bottom; cy += 1) {
-                const row = cy * sim.hashW;
-                for (let cx = left; cx <= right; cx += 1) {
-                    let sIdx = siteCellHead[row + cx];
-                    while (sIdx >= 0) {
-                        const footprint = siteFootprints[sIdx];
-                        const owner = siteOwnerFIdx[sIdx];
-                        if (siteTargetable[sIdx] && footprint && owner >= 0 && (myWarMask & (1 << owner)) !== 0) {
-                            const t = segmentSiteFootprintHit(footprint, fromX, fromY, nx, ny);
-                            if (t < hitTime && state.worldSites?.byId?.[siteIds[sIdx]]?.status !== 'ruined') {
-                                if (isParabolicShaft) {
-                                    const zAt = fromZ + (nz - fromZ) * t;
-                                    if (Math.min(zAt, nz) > 0.0092) {
-                                        sIdx = siteNext[sIdx];
-                                        continue;
-                                    }
-                                }
-                                hitTime = t;
-                                hitSiteId = siteIds[sIdx];
-                                hitFootprint = footprint;
-                            }
-                        }
-                        sIdx = siteNext[sIdx];
-                    }
-                }
-            }
-        }
-
-        const isSurfaceSam = pKind === PROJECTILE_KINDS.AA_MISSILE && projectiles.targetAirType[i] === 0;
-        const surfaceSamTouchdown = isSurfaceSam && projectiles.ageSec[i] >= 0.14 && nz <= 0.0032;
-        if (!Number.isFinite(hitTime)) {
-            if (surfaceSamTouchdown) {
-                projectiles._detonateSplash(i, sim, state, -1, deferStateWrites);
-                projectiles._killProjectile(i);
-            } else if (reachedGround) {
-                placeGroundContact(projectiles, i, nx, ny, nz, groundZ);
-                emitGroundProjectileImpact(projectiles, i, raster);
-                projectiles._killProjectile(i);
-            }
-            continue;
-        }
-        const hitX = fromX + (nx - fromX) * hitTime;
-        const hitY = fromY + (ny - fromY) * hitTime;
-        projectiles.x[i] = hitX;
-        projectiles.y[i] = hitY;
-        projectiles.z[i] = projectiles.prevZ[i] + (nz - projectiles.prevZ[i]) * hitTime;
-        const isHeavyImpact = pKind === PROJECTILE_KINDS.TANK_AP
-            || pKind === PROJECTILE_KINDS.AT_ROCKET
-            || pKind === PROJECTILE_KINDS.AA_MISSILE;
-
-        if (hitSiteId !== null) {
-            const material = getSiteImpactMaterial(state.worldSites?.byId?.[hitSiteId], state);
-            const normal = { x: 0, y: 0 };
-            siteFootprintDistance(hitFootprint, hitX, hitY, normal);
-            // 强化步兵小队、重火力和反坦武器对敌对建筑的破坏力。
-            const siteMult = isHeavyImpact
-                ? 1.50
-                : ((pKind === PROJECTILE_KINDS.RIFLE_TRACER || pKind === PROJECTILE_KINDS.MG_BURST || pKind === PROJECTILE_KINDS.ENERGY_BEAM)
-                    ? 1.48
-                    : 1.15);
-            const dmg = Math.max(12, Math.round(projectiles.damage[i] * siteMult));
-            if (deferStateWrites && Array.isArray(sim.pendingSocietyMutations)) {
-                sim.pendingSocietyMutations.push({
-                    type: 'damage_site',
-                    siteId: hitSiteId,
-                    damage: dmg,
-                    attackerFactionId: shooterFid,
-                });
-            } else {
-                const dRes = damageWorldSite(state, hitSiteId, dmg, { attackerFactionId: shooterFid });
-                if (dRes?.destroyed && dRes.site) {
-                    emitSiteCollapse(projectiles, dRes.site, material, fIdx);
-                    sim.summaryRevision += 1;
-                }
-            }
-            projectiles._emitProjectileImpact(i, IMPACT_SURFACES.STRUCTURE, {
-                material,
-                normalYaw: Math.atan2(normal.x, normal.y),
-                z: Math.max(0, Math.min(projectiles.z[i], (hitFootprint.height ?? Infinity) / ALTITUDE_WORLD_SCALE)),
-                kind: isSurfaceSam ? IMPACT_KINDS.MISSILE_HIT : (isHeavyImpact ? IMPACT_KINDS.TANK_HIT : IMPACT_KINDS.SPARK),
-                duration: isSurfaceSam ? 0.80 : (isHeavyImpact ? 0.36 : 0.22),
-                radius: isSurfaceSam ? 0.0095 : (isHeavyImpact ? 0.0052 : 0.0030),
-            });
-        } else if (hitConvoy) {
-            const antiVehBoost = Math.max(1, projectiles.antiVehicleMult[i]);
-            const material = hitConvoyEra < 2 && hitConvoy.mode !== 'rail' ? IMPACT_MATERIALS.WOOD : IMPACT_MATERIALS.METAL;
-            applyConvoyCombatDamage(sim, hitConvoy, projectiles.damage[i] * 1.15 * antiVehBoost, {
-                impactKind: isHeavyImpact ? IMPACT_KINDS.TANK_HIT : IMPACT_KINDS.SPARK,
-                explosive: projectiles.splashRadius[i] > 0,
-                attackerIdx: projectiles.attackerIdx[i],
-                emitImpact: false,
-            });
-            if (projectiles.splashRadius[i] > 0) {
-                projectiles._detonateSplash(i, sim, state, -1, deferStateWrites, IMPACT_SURFACES.VEHICLE, hitConvoy, material);
-            } else {
-                projectiles._emitProjectileImpact(i, IMPACT_SURFACES.VEHICLE, {
-                    material,
-                    normalYaw: Math.atan2((hitX - hitConvoy.x) * SANDTABLE_WORLD_W, (hitY - hitConvoy.y) * SANDTABLE_WORLD_H),
-                    kind: isHeavyImpact ? IMPACT_KINDS.TANK_HIT : IMPACT_KINDS.SPARK,
-                    duration: 0.34,
-                    radius: isHeavyImpact ? 0.0052 : 0.0028,
-                });
-            }
-        } else {
-            const role = sim.role[hitUnit];
-            const era = sim.unitEra?.[hitUnit] ?? 3;
-            const vehicle = isVehicleTargetRole(role) && !(role === BATTLEFIELD_ROLES.TANK && era < 2);
-            const surface = vehicle ? IMPACT_SURFACES.VEHICLE : IMPACT_SURFACES.UNIT;
-            const height = getGroundUnitDimensions(role, era).height;
-            const hitZ = Math.max(0, Math.min(projectiles.z[i], height * 0.83 / ALTITUDE_WORLD_SCALE));
-            const blast = projectiles.splashRadius[i] > 0;
-            const material = vehicle ? (era < 2 ? IMPACT_MATERIALS.WOOD : IMPACT_MATERIALS.METAL) : IMPACT_MATERIALS.FLESH;
-            const outwardYaw = Math.atan2((hitX - sim.x[hitUnit]) * SANDTABLE_WORLD_W, (hitY - sim.y[hitUnit]) * SANDTABLE_WORLD_H);
-            const shieldBlocked = projectiles._applyHitDamage(i, hitUnit, sim, 1.0, !blast);
-            if (blast) {
-                projectiles.z[i] = hitZ;
-                projectiles._detonateSplash(i, sim, state, hitUnit, deferStateWrites, surface, null, material);
-            } else {
-                projectiles._emitProjectileImpact(i, surface, {
-                    kind: shieldBlocked ? IMPACT_KINDS.SHIELD_BLOCK : (isHeavyImpact ? IMPACT_KINDS.TANK_HIT : IMPACT_KINDS.SPARK),
-                    material: shieldBlocked ? (era === 0 ? IMPACT_MATERIALS.WOOD : IMPACT_MATERIALS.METAL) : material,
-                    normalYaw: outwardYaw,
-                    z: hitZ,
-                    duration: isHeavyImpact ? 0.30 : 0.22,
-                    radius: isHeavyImpact ? 0.0052 : 0.0028,
-                });
-            }
-        }
-        projectiles._killProjectile(i);
+        resolveGroundSegment(
+            projectiles, i, dt, sim, state, raster, mountainMask, RW, RH,
+            groundConvoys, groundConvoyMask, deferStateWrites,
+            fromX, fromY, fromZ, nx, ny, nz, ageBeforeStep, 0,
+        );
     }
 }

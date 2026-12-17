@@ -310,15 +310,19 @@ export function killUnit(battlefield, idx, killerIdx = -1, cause = {}) {
     propagateComradeFallShock(battlefield, idx, deadFIdx, deadX, deadY,
         wasCaptain ? BATTLEFIELD_ROLES.CAPTAIN : deadRole, deadVetRank);
 
-    let killerFid = null;
-    let killerEra = deadEra;
+    let killerFid = cause.killerFactionId ?? null;
+    let killerEra = Number.isFinite(cause.killerEra) ? cause.killerEra : deadEra;
     if (killerIdx >= 0 && killerIdx !== idx && killerIdx < battlefield.capacity && battlefield.alive[killerIdx]) {
-        killerFid = battlefield.factionIds[battlefield.factionIdx[killerIdx]] || null;
-        killerEra = battlefield.unitEra[killerIdx] || 0;
-        battlefield.awardUnitKill(killerIdx, idx);
+        const killerFIdx = battlefield.factionIdx[killerIdx];
+        killerFid = battlefield.factionIds[killerFIdx] || killerFid;
+        killerEra = battlefield.unitEra[killerIdx] || killerEra;
+        // 友军跳弹误伤保留归因记录，但不为误伤者记战功与晋升。
+        if (killerFIdx !== deadFIdx) {
+            battlefield.awardUnitKill(killerIdx, idx);
+        }
     }
     if (deadFid) {
-        battlefield.recentBattleCasualties.push({
+        const casualty = {
             victimUid: battlefield.unitUid[idx],
             vehicleFailure: cause.vehicleFailure ?? null,
             x: deadX,
@@ -329,7 +333,12 @@ export function killUnit(battlefield, idx, killerIdx = -1, cause = {}) {
             killerEra,
             victimRole: deadRole,
             timeSec: battlefield.simTimeSec,
-        });
+        };
+        if (cause.ricochet) {
+            casualty.ricochet = true;
+            if (cause.projId != null) casualty.projId = cause.projId;
+        }
+        battlefield.recentBattleCasualties.push(casualty);
         if (battlefield.recentBattleCasualties.length > 64) {
             battlefield.recentBattleCasualties.shift();
         }

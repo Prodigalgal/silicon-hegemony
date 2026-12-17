@@ -8,6 +8,7 @@
  */
 
 import { IMPACT_KINDS, IMPACT_SURFACES, MAX_IMPACTS, MAX_PROJECTILES } from './projectiles/projectileCatalog.js';
+import { ARMOR_OUTCOMES, getDefaultMaxRicochets } from './projectiles/armorBallistics.js';
 import { shaftPitch } from './projectiles/shaftMotion.js';
 import { applyHitDamage, detonateSplash } from './projectiles/projectileDamage.js';
 import { findGroundUnitHit, step } from './projectiles/projectileFlight.js';
@@ -15,6 +16,7 @@ import { disposeProjectileFlight, releaseProjectileBody } from './projectiles/pr
 import { fireAntiAir, fireDroneOrdnance, fireForUnit, fireSiloBallisticMissile } from './projectiles/projectileLaunch.js';
 
 export { MAX_PROJECTILES, MAX_IMPACTS, PROJECTILE_KINDS, WEAPON_STYLE_CODES, resolveWeaponStyleCode, WEAPON_PROJECTILE_BINDINGS, FACILITY_WEAPON_BINDINGS, getWeaponProjectileBinding, resolveUnitProjectileBinding, IMPACT_KINDS, IMPACT_MATERIALS, IMPACT_SURFACES, isMeleeImpactKind } from './projectiles/projectileCatalog.js';
+export { ARMOR_BALLISTICS_CONFIG, ARMOR_OUTCOMES, ARMOR_ZONES, evaluateArmorContact, getBallisticArmorProfile, getDefaultMaxRicochets, getUnitArmorHullProfile, isArmoredHullUnit } from './projectiles/armorBallistics.js';
 
 export class ProjectilePool {
     constructor({ maxProjectiles = MAX_PROJECTILES, maxImpacts = MAX_IMPACTS } = {}) {
@@ -73,6 +75,19 @@ export class ProjectilePool {
         this.targetAirId = new Int32Array(P);
         this.targetAirId.fill(-1);
         this.burstAlt = new Float32Array(P);
+        // 跳弹与装甲接触状态（与 projId 同生命周期，支持存读档与联机快照完整复现）
+        this.ricochetCount = new Uint8Array(P);
+        this.maxRicochets = new Uint8Array(P);
+        this.ricochetIgnoreSlot = new Int16Array(P);
+        this.ricochetIgnoreSlot.fill(-1);
+        this.ricochetIgnoreUid = new Uint32Array(P);
+        this.lastBounceX = new Float32Array(P);
+        this.lastBounceX.fill(NaN);
+        this.lastBounceY = new Float32Array(P);
+        this.lastBounceY.fill(NaN);
+        this.lastBounceZ = new Float32Array(P);
+        this.lastBounceZ.fill(NaN);
+        this.lastArmorOutcome = new Uint8Array(P);
 
         // 紧凑活跃弹道/活跃导弹槽位索引表（O(1) 增删，消除 520×520 全扫与空池迭代）
         this.activeSlots = new Int16Array(P);
@@ -88,11 +103,22 @@ export class ProjectilePool {
         this._airSortieByIdScratch = new Map();
         this._airConvoyByIdScratch = new Map();
         this._groundUnitHitFraction = Infinity;
+        this._groundUnitHitInfo = {
+            toi: Infinity,
+            normalX: 0,
+            normalY: 0,
+            normalZ: 1,
+            localNormalX: 0,
+            localNormalY: 0,
+            localNormalZ: 1,
+            isArmorBox: false,
+        };
 
         const M = maxImpacts;
         this.impAlive = new Uint8Array(M);
         this.impKind = new Uint8Array(M);
         this.impId = new Uint32Array(M);
+        this.impProjId = new Int32Array(M);
         this.impProjectileKind = new Int8Array(M);
         this.impProjectileKind.fill(-1);
         this.impWeaponStyle = new Uint8Array(M);
@@ -151,6 +177,7 @@ export class ProjectilePool {
         material = 0,
         normalYaw = NaN,
         isEnergy = false,
+        projId = 0,
     }) {
         const M = this.maxImpacts;
         const idx = this._impactCursor;
@@ -161,6 +188,7 @@ export class ProjectilePool {
         this.impAlive[idx] = 1;
         this.impKind[idx] = kind;
         this.impId[idx] = this._nextImpactId++;
+        this.impProjId[idx] = projId | 0;
         this.impactLaunches[idx] = null;
         this.impProjectileKind[idx] = projectileKind;
         this.impWeaponStyle[idx] = weaponStyle & 255;
@@ -195,6 +223,7 @@ export class ProjectilePool {
             sourceRole: this.sourceRole[projIdx],
             sourceEra: this.sourceEra[projIdx],
             isEnergy: this.isEnergyFlag[projIdx] === 1,
+            projId: this.projId[projIdx],
             surface,
             ...options,
         });
@@ -273,6 +302,7 @@ export class ProjectilePool {
         weaponStyle = 0,
         sourceRole = 0,
         sourceEra = 3,
+        maxRicochets = -1,
     }) {
         const idx = this._allocProjectile();
         this.launches[idx] = null;
@@ -317,6 +347,16 @@ export class ProjectilePool {
         this.targetAirType[idx] = targetAirType;
         this.targetAirId[idx] = targetAirId;
         this.burstAlt[idx] = burstAlt;
+        this.ricochetCount[idx] = 0;
+        this.maxRicochets[idx] = maxRicochets >= 0
+            ? (maxRicochets & 255)
+            : getDefaultMaxRicochets(kind, weaponStyle & 255);
+        this.ricochetIgnoreSlot[idx] = -1;
+        this.ricochetIgnoreUid[idx] = 0;
+        this.lastBounceX[idx] = NaN;
+        this.lastBounceY[idx] = NaN;
+        this.lastBounceZ[idx] = NaN;
+        this.lastArmorOutcome[idx] = ARMOR_OUTCOMES.NONE;
         this.activeCount += 1;
         if (this._slotToActivePos[idx] < 0) {
             const pos = this.activeSlotCount;
@@ -374,8 +414,8 @@ export class ProjectilePool {
         return step(this, dt, sim, state, options);
     }
 
-    _applyHitDamage(projIdx, unitIdx, sim, mult, contact) {
-        return applyHitDamage(this, projIdx, unitIdx, sim, mult, contact);
+    _applyHitDamage(projIdx, unitIdx, sim, mult, contact, options) {
+        return applyHitDamage(this, projIdx, unitIdx, sim, mult, contact, options);
     }
 
     _detonateSplash(projIdx, sim, state, skipUnit, deferStateWrites, surface, skipConvoy, material) {

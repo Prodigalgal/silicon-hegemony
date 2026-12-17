@@ -113,6 +113,7 @@ export class WebglRibbonTrailsLayer {
         this._histCount = new Uint8Array(MAX_PROJECTILES);
         this._histHead = new Uint8Array(MAX_PROJECTILES);
         this._histProjId = new Int32Array(MAX_PROJECTILES);
+        this._histBounceCount = new Uint8Array(MAX_PROJECTILES);
         this._histX = new Float32Array(MAX_PROJECTILES * TRAIL_NODES);
         this._histY = new Float32Array(MAX_PROJECTILES * TRAIL_NODES);
         this._histZ = new Float32Array(MAX_PROJECTILES * TRAIL_NODES);
@@ -359,12 +360,14 @@ export class WebglRibbonTrailsLayer {
                 if (!pool.alive[i]) {
                     this._histCount[i] = 0;
                     this._histProjId[i] = 0;
+                    this._histBounceCount[i] = 0;
                     continue;
                 }
                 const curAge = pool.ageSec[i] || 0;
                 const curPid = pool.projId ? pool.projId[i] : 0;
                 if (curAge + 0.01 < this._histLastAge[i] || (curPid !== 0 && curPid !== this._histProjId[i])) {
                     this._histCount[i] = 0;
+                    this._histBounceCount[i] = 0;
                 }
                 this._histLastAge[i] = curAge;
                 this._histProjId[i] = curPid;
@@ -386,6 +389,34 @@ export class WebglRibbonTrailsLayer {
                 }
 
                 const baseOff = i * TRAIL_NODES;
+                const ricochetCount = pool.ricochetCount ? pool.ricochetCount[i] : 0;
+                const hasNewBounce = ricochetCount > this._histBounceCount[i]
+                    && Number.isFinite(pool.lastBounceX?.[i])
+                    && Number.isFinite(pool.lastBounceY?.[i]);
+                if (hasNewBounce) {
+                    const bx = pool.lastBounceX[i];
+                    const by = pool.lastBounceY[i];
+                    const bz = Math.max(0, pool.lastBounceZ?.[i] || 0);
+                    const bwx = planeXToWorldX(bx);
+                    const bwz = planeYToWorldZ(by);
+                    const bSurf = typeof sampleSurfaceElev === 'function' ? sampleSurfaceElev(bx, by) : LAND_SEAM_BASE_Y;
+                    const bwy = Math.max(bSurf + 0.015, bSurf + bz * ALTITUDE_WORLD_SCALE);
+                    if (this._histCount[i] === 0) {
+                        this._histHead[i] = 0;
+                        this._histCount[i] = 1;
+                        this._histX[baseOff] = bwx;
+                        this._histY[baseOff] = bwy;
+                        this._histZ[baseOff] = bwz;
+                    } else {
+                        const nextH = (this._histHead[i] + 1) % TRAIL_NODES;
+                        this._histHead[i] = nextH;
+                        this._histX[baseOff + nextH] = bwx;
+                        this._histY[baseOff + nextH] = bwy;
+                        this._histZ[baseOff + nextH] = bwz;
+                        if (this._histCount[i] < TRAIL_NODES) this._histCount[i] += 1;
+                    }
+                    this._histBounceCount[i] = ricochetCount;
+                }
                 if (this._histCount[i] === 0) {
                     const vx = pool.vx?.[i] || 0;
                     const vy = pool.vy?.[i] || 0;
@@ -462,12 +493,14 @@ export class WebglRibbonTrailsLayer {
                 const tailG = this.tmpTailColor.g;
                 const tailB = this.tmpTailColor.b;
                 const baseW = rib?.width ?? 0.012;
-                const peakA = rib?.opacity ?? 0.56;
+                const peakA = ricochetCount > 0 ? Math.min(0.95, (rib?.opacity ?? 0.56) * 1.25) : (rib?.opacity ?? 0.56);
                 const maxNodesUse = isMissile
                     ? TRAIL_NODES
-                    : (pk === PROJECTILE_KINDS.AT_ROCKET
-                        ? 9
-                        : (isDoubleLayer ? 7 : (pk === PROJECTILE_KINDS.SNIPER_ROUND || pk === PROJECTILE_KINDS.AA_LASER || pk === PROJECTILE_KINDS.BOULDER ? 6 : 5)));
+                    : (ricochetCount > 0
+                        ? 8
+                        : (pk === PROJECTILE_KINDS.AT_ROCKET
+                            ? 9
+                            : (isDoubleLayer ? 7 : (pk === PROJECTILE_KINDS.SNIPER_ROUND || pk === PROJECTILE_KINDS.AA_LASER || pk === PROJECTILE_KINDS.BOULDER ? 6 : 5))));
 
                 const useCnt = Math.min(cnt, maxNodesUse);
                 const headIdx = this._histHead[i];
@@ -607,6 +640,7 @@ export class WebglRibbonTrailsLayer {
 
     clear() {
         this._histCount.fill(0);
+        this._histBounceCount.fill(0);
         this.debrisDynamics.clear();
         this._spAlive.fill(0);
         this._spActiveCount = 0;

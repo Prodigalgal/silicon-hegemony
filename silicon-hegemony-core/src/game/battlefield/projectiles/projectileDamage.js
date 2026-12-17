@@ -13,16 +13,24 @@ import { recordMedicalTrauma } from '../simulation/medicalWounds.js';
 import { knockDownUnit } from '../simulation/ragdollEvents.js';
 import { stanceDamageMitigation } from '../simulation/infantryStance.js';
 
-export function applyHitDamage(projectiles, projIdx, unitIdx, sim, mult = 1.0, contact = false) {
+export function applyHitDamage(projectiles, projIdx, unitIdx, sim, mult = 1.0, contact = false, options = null) {
     const targetRole = sim.role[unitIdx];
     const targetEra = sim.unitEra ? sim.unitEra[unitIdx] : 3;
     const targetSpec = getEraRoleSpec(targetRole, targetEra);
     const isArmored = Boolean(targetSpec.isVehicle && !targetSpec.isTowed);
     const isVehicleTarget = isArmored || isVehicleTargetRole(targetRole, targetEra);
+    const isRicocheted = (projectiles.ricochetCount?.[projIdx] || 0) > 0;
+    const threatOriginX = isRicocheted && Number.isFinite(projectiles.lastBounceX?.[projIdx])
+        ? projectiles.lastBounceX[projIdx]
+        : projectiles.originX[projIdx];
+    const threatOriginY = isRicocheted && Number.isFinite(projectiles.lastBounceY?.[projIdx])
+        ? projectiles.lastBounceY[projIdx]
+        : projectiles.originY[projIdx];
     const ap = projectiles.armorPiercing[projIdx];
     const baseArmorFactor = isArmored ? Math.max(0.28, ap) : 1.0;
     const eraArmorFactor = computeEraArmorDamageMultiplier(projectiles.penetrationTier[projIdx], targetSpec.armorTier);
-    const armorFactor = Math.min(1.25, baseArmorFactor * eraArmorFactor);
+    const armorZoneDamageScale = Number.isFinite(options?.armorZoneDamageScale) ? options.armorZoneDamageScale : 1.0;
+    const armorFactor = Math.min(1.35, baseArmorFactor * eraArmorFactor * armorZoneDamageScale);
     // 特攻克制倍率：
     // 1) 火箭兵/投矛猎手（AT_ROCKET/JAVELIN）对载具类单位强力特攻（1.85~2.25x！）
     // 2) 无人机等空中武器（DRONE_MISSILE）对地面单位强力特攻（1.85~2.05x！）
@@ -39,8 +47,8 @@ export function applyHitDamage(projectiles, projIdx, unitIdx, sim, mult = 1.0, c
         sim.entrenchCover?.[unitIdx] || 0,
         getUnitFieldCoverProtection(
             sim, unitIdx,
-            isSplashHit ? projectiles.x[projIdx] : projectiles.originX[projIdx],
-            isSplashHit ? projectiles.y[projIdx] : projectiles.originY[projIdx],
+            isSplashHit ? projectiles.x[projIdx] : threatOriginX,
+            isSplashHit ? projectiles.y[projIdx] : threatOriginY,
         ),
     );
     let coverMitigation = 0;
@@ -62,8 +70,8 @@ export function applyHitDamage(projectiles, projIdx, unitIdx, sim, mult = 1.0, c
         let incY = isSplashHit ? (projectiles.y[projIdx] - sim.y[unitIdx]) : -projectiles.vy[projIdx];
         let incLen = Math.hypot(incX, incY);
         if (incLen < 1e-5) {
-            incX = projectiles.originX[projIdx] - sim.x[unitIdx];
-            incY = projectiles.originY[projIdx] - sim.y[unitIdx];
+            incX = threatOriginX - sim.x[unitIdx];
+            incY = threatOriginY - sim.y[unitIdx];
             incLen = Math.hypot(incX, incY);
         }
         if (incLen >= 1e-5) {
@@ -167,7 +175,14 @@ export function applyHitDamage(projectiles, projIdx, unitIdx, sim, mult = 1.0, c
     if (sim.hp[unitIdx] <= 0) {
         const vehicleFailure = targetSpec.isVehicle ? classifyVehicleFailure({ damage: finalDmg, hpBefore,
             maxHp: sim.maxHp[unitIdx], explosive }) : null;
-        sim.killUnit(unitIdx, projectiles.attackerIdx[projIdx], { vehicleFailure });
+        const shooterFid = sim.factionIds?.[projectiles.factionIdx[projIdx]] ?? null;
+        sim.killUnit(unitIdx, projectiles.attackerIdx[projIdx], {
+            vehicleFailure,
+            killerFactionId: shooterFid,
+            killerEra: projectiles.sourceEra?.[projIdx],
+            ricochet: isRicocheted,
+            projId: projectiles.projId?.[projIdx],
+        });
     } else if (wound && explosive && finalDmg >= sim.maxHp[unitIdx] * 0.37) {
         knockDownUnit(sim, unitIdx, 1.2 + finalDmg / sim.maxHp[unitIdx] * 3.0);
     }

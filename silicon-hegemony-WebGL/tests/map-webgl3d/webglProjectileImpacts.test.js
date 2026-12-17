@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { BATTLEFIELD_ROLES } from '@silicon-hegemony/core/game/battlefield/battlefieldCatalog.js';
+import { BattlefieldSimulation } from '@silicon-hegemony/core/game/battlefield/battlefieldSim.js';
 import { IMPACT_KINDS, IMPACT_MATERIALS, IMPACT_SURFACES, ProjectilePool, PROJECTILE_KINDS } from '@silicon-hegemony/core/game/battlefield/projectilePool.js';
+import { ALTITUDE_METRES, PLANE_X_METRES, PLANE_Y_METRES } from '@silicon-hegemony/core/game/battlefield/projectiles/armorBallistics.js';
 import { WebglProjectilesLayer } from '../../src/map-webgl3d/webglProjectilesLayer.js';
-import { PROJECTILE_IMPACT_PROFILES } from '../../src/map-webgl3d/webglProjectileImpactEffects.js';
+import { WebglRibbonTrailsLayer } from '../../src/map-webgl3d/webglRibbonTrailsLayer.js';
+import { PROJECTILE_IMPACT_PROFILES, spawnProjectileImpactEffects } from '../../src/map-webgl3d/webglProjectileImpactEffects.js';
 import { WebglVolumetricVfxLayer } from '../../src/map-webgl3d/webglVolumetricVfxLayer.js';
 
 test('16 种投射物经真实渲染入口分别派发接触特效，区分插地、甲面、空爆和入水', () => {
@@ -194,4 +198,101 @@ test('同种炮弹在同一点连续爆炸时烟火有变化，读取同一事�
     blast(IMPACT_SURFACES.AIR);
     const air = render();
     assert.equal(air.drops + air.dust.length + air.scorches.length, 0);
+});
+
+test('装甲阻挡与跳弹冲击派发定向金属火花与对应音效且不触发爆炸火球，跳弹轨迹在接触点自然折角', () => {
+    const layer = new WebglProjectilesLayer();
+    const volume = new WebglVolumetricVfxLayer();
+    const ribbons = new WebglRibbonTrailsLayer();
+    const sounds = [];
+    const scorches = [];
+    try {
+        // 1. 装甲阻挡与装甲跳弹各自派发定向火花与音效，均不生成火球或弹坑
+        const okBlock = spawnProjectileImpactEffects({
+            impactKind: IMPACT_KINDS.ARMOR_BLOCK,
+            projectileKind: PROJECTILE_KINDS.RIFLE_TRACER,
+            surface: IMPACT_SURFACES.VEHICLE,
+            material: IMPACT_MATERIALS.METAL,
+            wx: 1.0, wz: 2.0, groundY: 0.5, contactY: 0.6,
+            yaw: 0, normalYaw: Math.PI, worldRad: 0.35,
+            models: layer.impactModels, volumetricVfx: volume,
+            gpuParticles: { spawnScorchDecal: (...a) => scorches.push(a) },
+            playSound: (evt) => sounds.push(evt.kind),
+        });
+        assert.equal(okBlock, true);
+        assert.equal(sounds.at(-1), 'armorBlock');
+        assert.equal(volume.fireballs.length, 0);
+        assert.equal(scorches.length, 0);
+        assert.ok(layer.impactModels.buckets.sliver.items.length >= 5);
+
+        layer.impactModels.clear();
+        const okRicochet = spawnProjectileImpactEffects({
+            impactKind: IMPACT_KINDS.ARMOR_RICOCHET,
+            projectileKind: PROJECTILE_KINDS.TANK_AP,
+            surface: IMPACT_SURFACES.VEHICLE,
+            material: IMPACT_MATERIALS.METAL,
+            wx: 1.0, wz: 2.0, groundY: 0.5, contactY: 0.6,
+            yaw: -0.4, normalYaw: Math.PI * 0.5, worldRad: 0.45,
+            models: layer.impactModels, volumetricVfx: volume,
+            gpuParticles: { spawnScorchDecal: (...a) => scorches.push(a), pushFlashLight: () => {} },
+            playSound: (evt) => sounds.push(evt.kind),
+        });
+        assert.equal(okRicochet, true);
+        assert.equal(sounds.at(-1), 'ricochet');
+        assert.equal(volume.fireballs.length, 0, '跳弹不得渲染成贯穿爆炸火球');
+        assert.equal(scorches.length, 0);
+        assert.ok(layer.impactModels.buckets.sliver.items.length >= 12);
+
+        // 2. 用真实 Core 仿真驱动一次斜角跳弹，验证 WebGL 弹体坐标与丝带拖尾在跳弹接触点衔接
+        const sim = new BattlefieldSimulation({ capacity: 16, seed: 5051 });
+        const attacker = sim.registerFaction('attacker');
+        const defender = sim.registerFaction('defender');
+        sim.warMask[attacker] = 1 << defender;
+        const tank = sim.spawnUnit({ factionId: 'defender', role: BATTLEFIELD_ROLES.TANK, eraIndex: 3, x: 0.5, y: 0.5 });
+        sim.yaw[tank] = 0;
+        sim._rebuildSpatialHash();
+
+        const incidenceRad = (66 * Math.PI) / 180;
+        const speedM = 160;
+        const dirXM = -Math.cos(incidenceRad);
+        const dirZM = Math.sin(incidenceRad);
+        const slot = sim.projectiles._spawnRaw({
+            kind: PROJECTILE_KINDS.TANK_AP,
+            factionIdx: attacker,
+            x: 0.5 + (1.775 - dirXM * 10) / PLANE_X_METRES,
+            y: 0.5 + (0 - dirZM * 10) / PLANE_Y_METRES,
+            z: 1.0 / ALTITUDE_METRES,
+            vx: (dirXM * speedM) / PLANE_X_METRES,
+            vy: (dirZM * speedM) / PLANE_Y_METRES,
+            vz: 0,
+            gravity: 0.0009,
+            damage: 60,
+            armorPiercing: 1.0,
+            penetrationTier: 3,
+            splashRadius: 0.0028,
+            maxLifeSec: 2.0,
+        });
+
+        const sampleElev = () => 0.68;
+        layer.sync({ battlefieldSim: sim, volumetricVfx: volume, sampleSurfaceElev: sampleElev, renderDt: 0.05 });
+        ribbons.syncAndStep({ battlefieldSim: sim, sampleSurfaceElev: sampleElev, projectilesLayer: layer, dt: 0.05 });
+
+        sim.projectiles.step(0.05, sim, { worldSites: { byId: {}, revision: 1 } });
+        sim.projectiles.step(0.05, sim, { worldSites: { byId: {}, revision: 1 } });
+        assert.equal(sim.projectiles.ricochetCount[slot], 1);
+        assert.equal(sim.projectiles.alive[slot], 1);
+
+        layer.sync({ battlefieldSim: sim, volumetricVfx: volume, sampleSurfaceElev: sampleElev, renderDt: 0.05 });
+        ribbons.syncAndStep({ battlefieldSim: sim, sampleSurfaceElev: sampleElev, projectilesLayer: layer, dt: 0.05 });
+
+        assert.equal(ribbons._histBounceCount[slot], 1, '丝带拖尾应记录真实跳弹折角点');
+        assert.ok(ribbons.renderedRibbons >= 1, '跳弹飞行中应继续渲染连续轨迹丝带');
+        const renderedY = layer._projWorldY[slot];
+        const expectedY = 0.68 + sim.projectiles.z[slot] * 88;
+        assert.ok(Math.abs(renderedY - expectedY) < 0.03, `跳弹 3D 渲染高度(${renderedY})应与真实接触高度(${expectedY})一致`);
+    } finally {
+        layer.dispose();
+        volume.dispose();
+        ribbons.dispose();
+    }
 });

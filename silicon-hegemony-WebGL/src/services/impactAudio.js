@@ -4,6 +4,8 @@ const CONTACT_SOUNDS = Object.freeze({
     rock: { duration: 0.12, filter: 1750, volume: 0.21 },
     stone: { duration: 0.25, filter: 960, volume: 0.34, body: 104 },
     metal: { duration: 0.14, filter: 3900, volume: 0.18, body: 570 },
+    armorBlock: { duration: 0.11, filter: 4400, volume: 0.16, body: 760 },
+    ricochet: { duration: 0.24, filter: 5200, volume: 0.24, body: 1240, pitchSweepTo: 420 },
     splinter: { duration: 0.12, filter: 1760, volume: 0.20, body: 157 },
     droplet: { duration: 0.07, filter: 690, volume: 0.13 },
     water: { duration: 0.27, filter: 2460, volume: 0.20 },
@@ -105,7 +107,8 @@ export function playContactSound(context, volume, { kind, power, x, y, z, seed }
         const bodyGain = context.createGain();
         body.type = 'sine';
         body.frequency.setValueAtTime(style.body * pitch, start);
-        body.frequency.exponentialRampToValueAtTime(style.body * pitch * 0.68, end);
+        const endFreq = (style.pitchSweepTo ?? (style.body * 0.68)) * pitch;
+        body.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), end);
         bodyGain.gain.value = strong ? 0.45 : 0.25;
         body.connect(bodyGain);
         bodyGain.connect(envelope);

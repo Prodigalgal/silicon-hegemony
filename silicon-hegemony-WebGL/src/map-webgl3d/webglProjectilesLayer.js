@@ -60,15 +60,18 @@ function shaftElevation(pool, i, x, y, z, origin, surface, sample) {
 }
 
 export function computeProjectileWorldY(pool, i, px, py, pz, sampleSurfaceElev) {
-    const hasOrigin = Boolean(pool?.originX && pool?.originY && (pool.originX[i] !== 0 || pool.originY[i] !== 0));
-    const ox = hasOrigin ? pool.originX[i] : px;
-    const oy = hasOrigin ? pool.originY[i] : py;
+    const isRicocheted = (pool?.ricochetCount?.[i] || 0) > 0;
+    const hasBounce = isRicocheted && Number.isFinite(pool?.lastBounceX?.[i]) && Number.isFinite(pool?.lastBounceY?.[i]);
+    const hasOrigin = hasBounce || Boolean(pool?.originX && pool?.originY && (pool.originX[i] !== 0 || pool.originY[i] !== 0));
+    const ox = hasBounce ? pool.lastBounceX[i] : (hasOrigin ? pool.originX[i] : px);
+    const oy = hasBounce ? pool.lastBounceY[i] : (hasOrigin ? pool.originY[i] : py);
     const rawOriginElev = typeof sampleSurfaceElev === 'function' ? sampleSurfaceElev(ox, oy) : LAND_SEAM_BASE_Y;
     const baseElev = Math.max(LAND_SEAM_BASE_Y * 0.96, rawOriginElev);
     const curSurfElev = typeof sampleSurfaceElev === 'function' ? sampleSurfaceElev(px, py) : baseElev;
     const kind = pool?.kind?.[i];
     const isShaft = kind === PROJECTILE_KINDS.ARROW || kind === PROJECTILE_KINDS.JAVELIN;
     if (isShaft) return shaftElevation(pool, i, px, py, pz, rawOriginElev, curSurfElev, sampleSurfaceElev);
+    if (isRicocheted) return Math.max(curSurfElev + 0.015, rawOriginElev + Math.max(0, pz) * ALTITUDE_WORLD_SCALE);
     return Math.max(curSurfElev + 0.06, baseElev + 0.09 + pz * ALTITUDE_WORLD_SCALE);
 }
 
@@ -120,6 +123,7 @@ export class WebglProjectilesLayer {
         // 缓存每枚弹药发射点地表高程与本帧 3D 世界坐标（供 webglRibbonTrailsLayer 直接复用，省 50% sampleSurfaceElev！）
         this._projOriginElev = new Float32Array(MAX_PROJECTILES);
         this._projOriginId = new Int32Array(MAX_PROJECTILES);
+        this._projOriginBounce = new Uint8Array(MAX_PROJECTILES);
         this._projWorldX = new Float32Array(MAX_PROJECTILES);
         this._projWorldY = new Float32Array(MAX_PROJECTILES);
         this._projWorldZ = new Float32Array(MAX_PROJECTILES);
@@ -313,6 +317,7 @@ export class WebglProjectilesLayer {
             if (this._impactPool !== pool) {
                 this.launchPoses = new ProjectileLaunchPoses();
                 this._projOriginId.fill(-1);
+                this._projOriginBounce.fill(0);
             }
             this._impactPool = pool;
             this._seenImpactId.fill(0);
@@ -359,6 +364,7 @@ export class WebglProjectilesLayer {
         const pLoopLen = useActiveSlots ? pool.activeCount : pool.maxProjectiles;
         const originElevArr = this._projOriginElev;
         const originIdArr = this._projOriginId;
+        const originBounceArr = this._projOriginBounce;
         const worldXArr = this._projWorldX;
         const worldYArr = this._projWorldY;
         const worldZArr = this._projWorldZ;
@@ -372,37 +378,45 @@ export class WebglProjectilesLayer {
             if (hasBounds && (px < gbMinPx || px > gbMaxPx || py < gbMinPy || py > gbMaxPy)) continue;
 
             const kind = pool.kind[i];
+            const ricochetCount = pool.ricochetCount ? pool.ricochetCount[i] : 0;
+            const isRicocheted = ricochetCount > 0;
             const isParabolicShaft = kind === PROJECTILE_KINDS.ARROW || kind === PROJECTILE_KINDS.JAVELIN;
-            const pz = Math.max(isParabolicShaft ? 0 : 0.001, hasPrev ? pool.prevZ[i] + (pool.z[i] - pool.prevZ[i]) * alpha : pool.z[i]);
+            const pz = Math.max((isParabolicShaft || isRicocheted) ? 0 : 0.001, hasPrev ? pool.prevZ[i] + (pool.z[i] - pool.prevZ[i]) * alpha : pool.z[i]);
             let wx = planeXToWorldX(px);
             let wz = planeYToWorldZ(py);
-            // 缓存单枚飞行物发射点高程（整条弹道生命周期内仅采样 1 次 originElev！）
+            // 缓存单枚飞行物参考地表高程（跳弹发生后自动切换到真实接触点高程，与装甲火花高度精确贴合！）
             const pid = pool.projId ? pool.projId[i] : 0;
             let baseElev;
-            if (pid !== 0 && originIdArr[i] === pid) {
+            if (pid !== 0 && originIdArr[i] === pid && originBounceArr[i] === ricochetCount) {
                 baseElev = originElevArr[i];
             } else {
-                const hasOrigin = Boolean(pool.originX && pool.originY && (pool.originX[i] !== 0 || pool.originY[i] !== 0));
-                const ox = hasOrigin ? pool.originX[i] : px;
-                const oy = hasOrigin ? pool.originY[i] : py;
+                const hasBounce = isRicocheted && Number.isFinite(pool.lastBounceX?.[i]) && Number.isFinite(pool.lastBounceY?.[i]);
+                const hasOrigin = hasBounce || Boolean(pool.originX && pool.originY && (pool.originX[i] !== 0 || pool.originY[i] !== 0));
+                const ox = hasBounce ? pool.lastBounceX[i] : (hasOrigin ? pool.originX[i] : px);
+                const oy = hasBounce ? pool.lastBounceY[i] : (hasOrigin ? pool.originY[i] : py);
                 const rawOriginElev = hasSampler ? sampleSurfaceElev(ox, oy) : LAND_SEAM_BASE_Y;
-                baseElev = isParabolicShaft ? rawOriginElev : Math.max(LAND_SEAM_BASE_Y * 0.96, rawOriginElev);
+                baseElev = (isParabolicShaft || isRicocheted) ? rawOriginElev : Math.max(LAND_SEAM_BASE_Y * 0.96, rawOriginElev);
                 originElevArr[i] = baseElev;
                 originIdArr[i] = pid;
+                originBounceArr[i] = ricochetCount;
             }
             const curSurfElev = hasSampler ? sampleSurfaceElev(px, py) : baseElev;
             let wy = isParabolicShaft
                 ? shaftElevation(pool, i, px, py, pz, baseElev, curSurfElev, sampleSurfaceElev)
-                : Math.max(curSurfElev + 0.06, baseElev + 0.09 + pz * ALTITUDE_WORLD_SCALE);
-            const launch = pool.launches?.[i];
-            const socket = this.launchPoses.resolve(launch, runtime, battlefieldSim, pool.ageSec[i]);
-            if (socket) {
-                socket.originY ??= computeProjectileWorldY(pool, i, launch.x, launch.y,
-                    Math.max(isParabolicShaft ? 0 : 0.001, launch.z), sampleSurfaceElev);
-                placeLaunchedProjectile(socket, launch, socket.originY, wx, wy, wz);
-                wx = socket.wx;
-                wy = socket.wy;
-                wz = socket.wz;
+                : (isRicocheted
+                    ? Math.max(curSurfElev + 0.015, baseElev + pz * ALTITUDE_WORLD_SCALE)
+                    : Math.max(curSurfElev + 0.06, baseElev + 0.09 + pz * ALTITUDE_WORLD_SCALE));
+            if (!isRicocheted) {
+                const launch = pool.launches?.[i];
+                const socket = this.launchPoses.resolve(launch, runtime, battlefieldSim, pool.ageSec[i]);
+                if (socket) {
+                    socket.originY ??= computeProjectileWorldY(pool, i, launch.x, launch.y,
+                        Math.max(isParabolicShaft ? 0 : 0.001, launch.z), sampleSurfaceElev);
+                    placeLaunchedProjectile(socket, launch, socket.originY, wx, wy, wz);
+                    wx = socket.wx;
+                    wy = socket.wy;
+                    wz = socket.wz;
+                }
             }
             worldXArr[i] = wx;
             worldYArr[i] = wy;
@@ -564,10 +578,15 @@ export class WebglProjectilesLayer {
                 if (shellCursor >= MAX_SHELLS) continue;
                 const isArty = kind === PROJECTILE_KINDS.ARTILLERY_SHELL;
                 const sc = isArty ? 0.82 : 0.64;
+                if (isRicocheted) {
+                    const tumble = (pool.ageSec[i] || 0) * 18.0 + i * 1.7;
+                    this.tmpRollQuat.setFromAxisAngle(this.tmpForward, tumble);
+                    dummy.quaternion.multiply(this.tmpRollQuat);
+                }
                 dummy.scale.set(sc * visScale[0], sc * visScale[1], sc * (isArty ? 1.15 : 1.38) * visScale[2]);
                 dummy.updateMatrix();
                 this.shellMesh.setMatrixAt(shellCursor, dummy.matrix);
-                col.setHex(vis?.coreColorHex ?? (isArty ? 0xff9f2e : 0xfff08a));
+                col.setHex(isRicocheted ? 0xfff3b0 : (vis?.coreColorHex ?? (isArty ? 0xff9f2e : 0xfff08a)));
                 this.shellMesh.setColorAt(shellCursor, col);
                 shellCursor += 1;
 
@@ -675,7 +694,9 @@ export class WebglProjectilesLayer {
                 typedEnergy || (projectileKind < 0 && isSiliconFaction),
             );
             const typed = !isMuzzle && !isMissileLaunch && (Object.hasOwn(PROJECTILE_IMPACT_PROFILES, projectileKind)
-                || Object.hasOwn(ENVIRONMENT_IMPACT_PROFILES, iKind));
+                || Object.hasOwn(ENVIRONMENT_IMPACT_PROFILES, iKind)
+                || iKind === IMPACT_KINDS.ARMOR_BLOCK
+                || iKind === IMPACT_KINDS.ARMOR_RICOCHET);
             dispatchedImpacts += 1;
 
             if (isNewlySpawned) {

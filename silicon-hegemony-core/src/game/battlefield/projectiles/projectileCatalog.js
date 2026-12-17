@@ -499,6 +499,8 @@ export const IMPACT_KINDS = Object.freeze({
     LANDMINE_BLAST: 20,
     STRUCTURE_COLLAPSE: 21,
     CARGO_LANDING: 22,
+    ARMOR_BLOCK: 23,          // 装甲阻挡轻武器/低穿弹药的金属迸溅火花（零穿甲伤害）
+    ARMOR_RICOCHET: 24,       // 穿甲弹撞击倾斜装甲发生真实跳弹的定向拉丝火花
 });
 
 export const IMPACT_SURFACES = Object.freeze({
