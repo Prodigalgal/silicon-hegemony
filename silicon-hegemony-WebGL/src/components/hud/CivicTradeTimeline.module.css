@@ -1,0 +1,14 @@
+.timeline { width: 100%; min-width: 0; padding: .35rem .45rem; border: 1px solid #3f617b; border-radius: .3rem; font-size: .8rem; }
+.timeline summary { color: #bae6fd; cursor: pointer; min-block-size: 28px; align-content: center; }
+.timeline p { margin-block: .35rem; overflow-wrap: break-word; }
+.caption { color: #b7cada; }
+.rows { display: grid; gap: .35rem; padding-inline-start: 1.25rem; margin-block: .45rem; }
+.rows li { padding-inline-start: .2rem; overflow-wrap: break-word; }
+.rows li + li { border-block-start: 1px solid #3a536a; padding-block-start: .35rem; }
+.rows strong { color: #b9e5f7; }
+.rows dl { display: grid; gap: .1rem; margin-block: .25rem; }
+.rows dl > div { display: grid; grid-template-columns: minmax(0,5.3rem) minmax(0,1fr); gap: .3rem; }
+.rows dt { color: #b7cada; }
+.rows dd { margin: 0; }
+.rows time { font-variant-numeric: tabular-nums; }
+@media(pointer:coarse) { .timeline summary { min-block-size: 44px; } }

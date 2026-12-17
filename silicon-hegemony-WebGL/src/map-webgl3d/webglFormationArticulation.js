@@ -1,0 +1,73 @@
+import { TACTICAL_UNIT_ASSET_IDS as ASSET } from '../assets/artAssetContracts.js';
+import { METRES_PER_WORLD_UNIT } from '@silicon-hegemony/core/game/physicalScale.js';
+import { VEHICLE_PART_SLOTS } from '../assets/rig/vehiclePartSlots.js';
+import { angleDiff } from './units/voxelUnitMatrices.js';
+import { writeVehiclePartMotion } from './units/vehiclePartMotion.js';
+import { SHIP_MOTION_PROFILES } from '@silicon-hegemony/core/game/formations/physicalFormationProfiles.js';
+
+import { formationMotion } from '../assets/animation/formationMotion.js';
+export { getFormationNavalPoseProfile, getFormationAircraftPoseProfile } from '../assets/animation/formationMotion.js';
+
+const clamp01 = (value) => Math.min(1, Math.max(0, value));
+
+export function writeFormationArticulation(bucket, item, root, pose, index, { access, targetYaw, dt }) {
+    if (!bucket.hasParts) return;
+    const progress = clamp01(Number(item.mission?.progress) || 0);
+    const operating = item.mission?.status === 'running';
+    const preparing = item.mission?.status === 'preparing';
+    const active = operating || preparing;
+    const motion = bucket.motion ?? formationMotion(bucket.assetId);
+    const air = motion?.gearHeight != null ? motion : null;
+    const naval = motion?.swellSpeed != null ? motion : null;
+    const ship = SHIP_MOTION_PROFILES[item.formation?.type];
+    const abovePad = (pose.heightAbovePad ?? 0) * METRES_PER_WORLD_UNIT;
+    const flight = clamp01(abovePad / Math.max(1, air?.gearHeight ?? 12));
+    const rotorTarget = active && access < 0.02 ? ((operating ? air?.rotorCruise : air?.rotorIdle) ?? 0) : 0;
+    pose.rotorRate = pose.flightRotorSpeed ?? ((pose.rotorRate ?? 0) + (rotorTarget - (pose.rotorRate ?? 0)) * (1 - Math.exp(-dt * 2.6)));
+    pose.rotorAngle = ((pose.rotorAngle ?? 0) + dt * pose.rotorRate) % (Math.PI * 2);
+    const turretTarget = active && targetYaw != null ? angleDiff(pose.yaw, targetYaw) : 0;
+    pose.turretAngle = (pose.turretAngle ?? 0) + angleDiff(pose.turretAngle ?? 0, turretTarget) * (1 - Math.exp(-dt * (naval?.traverse ?? 4.2)));
+    const strike = active && item.mission.type === 'STRATEGIC_STRIKE';
+    const desiredRack = strike ? (preparing ? 0.22 + progress * 0.78 : 1) : 0;
+    pose.rack = (pose.rack ?? 0) + (desiredRack - (pose.rack ?? 0)) * (1 - Math.exp(-dt * 3.4));
+    const radius = naval?.rudder ?? 0.49;
+    const rudderTarget = ship ? Math.atan2((pose.turnRate ?? 0) * ship.dimensions[2] * 0.26, Math.max(0.1, pose.navalSpeed ?? 0))
+        : (pose.turnRate ?? 0) * 0.38;
+    const limitedRudder = Math.max(-radius, Math.min(radius, rudderTarget));
+    pose.rudder = (pose.rudder ?? 0) + (limitedRudder - (pose.rudder ?? 0)) * (1 - Math.exp(-dt * 4.6));
+    const shaftPitch = 0.75 + (ship?.draft ?? 0) * 0.72;
+    const yawTravel = (pose.propellerTurn ?? 0) * (ship?.dimensions[0] ?? 0) * 0.22;
+    const sailed = pose.propellerTravel ?? 0;
+
+    const channels = {
+        access: access * (1 - flight),
+        elevator: (pose.airPitch ?? 0) * -(air?.elevator ?? 0.68),
+        aileron: (pose.bankRoll ?? 0) * (air?.aileron ?? 0.80),
+        gear: pose.flightGear ?? (air?.gearHeight ? flight : 0),
+        foldWing: pose.wingFold ?? 0,
+        arrestHook: pose.hook ?? 0,
+        rotor: pose.rotorAngle,
+        turret: pose.turretAngle,
+        gunPitch: active ? -0.035 - Math.sin(progress * Math.PI) * 0.16 : 0,
+        radar: pose.animPhase * (naval?.radar ?? 0.95),
+        rack: pose.rack,
+        deckLift: preparing && bucket.assetId === ASSET.CARRIER ? Math.sin(progress * Math.PI / 2) : access,
+        dive: (pose.depth ?? 0) / Math.max(1, ship?.diveDepth ?? 0),
+        divePlane: (pose.divePitch ?? 0) * 0.85,
+        rudder: pose.rudder,
+        portScrew: 2 * Math.PI * (sailed + yawTravel) / shaftPitch,
+        starboardScrew: -2 * Math.PI * (sailed - yawTravel) / shaftPitch,
+    };
+    if (bucket.assetId === ASSET.BOMBER && item.mission?.type === 'AIR_SORTIE' && operating) {
+        const sinceTarget = pose.secondsFromStation;
+        channels.bombBay = item.mission.metadata?.airRecall ? 0 : Number.isFinite(sinceTarget)
+            ? clamp01(1 - Math.abs(sinceTarget) / 2.7) : clamp01(1 - Math.abs(progress - 0.5) * 12);
+    }
+    for (const slot of VEHICLE_PART_SLOTS) {
+        const mesh = bucket[slot];
+        writeVehiclePartMotion(mesh, index, root, channels);
+        if (!mesh?.userData.wheels) continue;
+        const radius = mesh.geometry.userData.wheelRadius * (bucket.metric?.scale.y ?? 1);
+        mesh.userData.wheels.setXY(index, (pose.wheelTravel ?? 0) / radius, pose.steer ?? 0);
+    }
+}

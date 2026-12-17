@@ -1,0 +1,28 @@
+.status {
+    z-index: 21;
+    position: absolute;
+    inset-inline: 12px;
+    inset-block-end: clamp(5.6rem, 16%, 9rem);
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.message {
+    max-inline-size: min(100%, 26rem);
+    padding: 6px 12px;
+    border: 1px solid #62cbbf;
+    border-radius: 6px;
+    background: #10262d;
+    color: #e8fff9;
+    font-size: .875rem;
+    line-height: 1.35;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.status[data-civic-kind='civicShortage'] .message {
+    border-color: #ecaa56;
+    background: #2d2019;
+    color: #fff1cf;
+}

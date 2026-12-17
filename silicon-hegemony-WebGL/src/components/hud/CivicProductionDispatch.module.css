@@ -1,0 +1,13 @@
+.section { margin-block-start: 10px; }
+.heading { color: #7dd3fc; font-size: .8rem; margin-block: .35rem; }
+.copy { margin-block: .4rem; overflow-wrap: break-word; }
+.copy:empty { margin-block: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.actions button { min-block-size: 32px; }
+.actions button[aria-pressed='true'] { border-color: #7dd3fc; color: #f0f9ff; background: #1e4965; }
+.limits, .lines { padding-inline-start: 1.2rem; margin-block: .35rem; }
+.limits { color: #fddfa0; }
+.lines > li + li { margin-block-start: .35rem; }
+@media (pointer: coarse) {
+    .actions button { min-block-size: 44px; min-inline-size: 44px; }
+}

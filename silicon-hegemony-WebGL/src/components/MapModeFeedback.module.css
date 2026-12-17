@@ -1,0 +1,46 @@
+.status {
+    font-size: .72rem;
+    line-height: 1.35;
+    min-width: 0;
+}
+
+.activeMode {
+    display: inline-block;
+    position: relative;
+    isolation: isolate;
+    border-inline-start: 2px solid currentColor;
+    padding: .125rem .375rem;
+    font-weight: 750;
+    color: var(--sh-tactical-gold-light, #f0d38a);
+}
+.legendPrefix { color: var(--sh-text-secondary, #a9b7c8); font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+    :global(html:not([data-reduced-motion="true"]):not([data-civic-fx-quality="off"])) .activeMode[data-mode-feedback="changed"]::before {
+        content: "";
+        pointer-events: none;
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: currentColor;
+        border-radius: .2rem;
+        animation: civicLensCue 180ms ease-out both;
+    }
+}
+
+@keyframes civicLensCue {
+    from { opacity: .2; }
+    to { opacity: 0; }
+}
+
+@media (pointer: coarse) {
+    .controls [data-civic-map-mode] {
+        min-inline-size: 44px;
+        min-block-size: 44px;
+    }
+}
+
+.controls [data-civic-map-mode]:focus-visible {
+    outline: 2px solid var(--sh-tactical-gold-light, #f0d38a);
+    outline-offset: 2px;
+}

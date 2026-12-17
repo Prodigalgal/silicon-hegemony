@@ -1,0 +1,45 @@
+{
+  "name": "@silicon-hegemony/core",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "node --experimental-specifier-resolution=node --test"
+  },
+  "exports": {
+    "./ai/context": "./src/ai/context/index.js",
+    "./ai/endpoint": "./src/ai/endpoint/index.js",
+    "./ai/runtime": "./src/ai/runtime/index.js",
+    "./ai/strategy": "./src/ai/strategy/index.js",
+    "./ai/tactics": "./src/ai/tactics/index.js",
+    "./physics/rapier": "./src/physics/rapier.js",
+    "./physics/terrain": "./src/physics/rapierTerrain.js",
+    "./game/*.js": "./src/game/*.js",
+    "./game/*": "./src/game/*.js",
+    "./engine/*.js": "./src/engine/*.js",
+    "./engine/*": "./src/engine/*.js",
+    "./store/*.js": "./src/store/*.js",
+    "./store/*": "./src/store/*.js",
+    "./services/*.js": "./src/services/*.js",
+    "./services/*": "./src/services/*.js",
+    "./i18n/*.js": "./src/i18n/*.js",
+    "./i18n/*": "./src/i18n/*.js",
+    "./strategic/*.js": "./src/strategic/*.js",
+    "./strategic/*": "./src/strategic/*.js"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
+    "@reduxjs/toolkit": "^2.10.1",
+    "@stomp/stompjs": "^7.2.1",
+    "d3-geo": "^3.1.1",
+    "openai": "^6.9.1",
+    "reselect": "^5.1.1",
+    "sockjs-client": "^1.6.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "eslint": "^9.25.0",
+    "globals": "^16.0.0"
+  }
+}
