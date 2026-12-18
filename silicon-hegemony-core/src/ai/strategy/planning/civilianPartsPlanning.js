@@ -2,6 +2,8 @@ import { availableCivicPlanningCash } from './civilianPriorityCoordination.js';
 import { civicFacilityAvailability } from '../../../game/civicFacilityAvailability.js';
 import { getCivicConstructionStatus } from '../../../game/civicPrerequisites.js';
 import { getFactionEraIndex } from '../../../game/eras/eraIndex.js';
+import { collectRoadCargoWarehouses } from '../../../game/battlefield/logistics/roadCargoWarehouses.js';
+import { RESOURCE_TYPES } from '../../../game/economyResourceCatalog.js';
 import { findContinuousLandPath } from '../../../game/battlefield/continuousPathfinding.js';
 import { BUILDABLE_SITE_COST_MAP, WORLD_SITE_KINDS as SITE } from '../../../game/sovereignty/worldSiteCatalog.js';
 import { AUTONOMY_GOAL_KINDS as GOAL } from '../../../game/battlefield/autonomy/autonomyGoalPolicy.js';
@@ -18,16 +20,27 @@ export function recommendCivicSparePartsWorkshop(state,factionId,active=[]) {
     const owned=(w.settlements.byFactionId?.[factionId]??[]).map(id=>w.settlements.byId[id])
         .filter(town=>town&&town.factionId===factionId&&state.territories?.[town.territoryId]?.owner===factionId);
     const sites=Object.values(state.worldSites?.byId??{}).filter(s=>s.ownerFactionId===factionId);
-    const serviceCities=new Map(sites.filter(s=>s.kind===SITE.CITY&&civicFacilityAvailability(s)==='operational')
-        .map(s=>[s.regionId,s]));
+    // A district can still ship or receive parts through a material warehouse
+    // or general supply depot after its city counter closes. Check all legal
+    // counter pairs: the nearest or first warehouse may be on a separate island.
+    let roadCounters;
     const paths=new Map();
     const reaches=(from,to)=>{
         if(from===to)return true;
+        if(!state.campaignMap)return false;
         const key=[from,to].sort().join(':');
         if(paths.has(key))return paths.get(key);
-        const a=serviceCities.get(from),b=serviceCities.get(to);
-        const value=Boolean(state.campaignMap&&a&&b&&findContinuousLandPath(
-            state.campaignMap,a.planeX,a.planeY,b.planeX,b.planeY,{maxExpansions:2500}).ok);
+        if(!roadCounters){
+            roadCounters=new Map();
+            for(const {site,territory} of collectRoadCargoWarehouses(state,factionId,{resource:RESOURCE_TYPES.MACHINE_PARTS})){
+                if(civicFacilityAvailability(site)!=='operational')continue;
+                if(!roadCounters.has(territory.id))roadCounters.set(territory.id,[]);
+                roadCounters.get(territory.id).push(site);
+            }
+        }
+        const origins=roadCounters.get(from)??[], destinations=roadCounters.get(to)??[];
+        const value=origins.some(a=>destinations.some(b=>findContinuousLandPath(
+            state.campaignMap,a.planeX,a.planeY,b.planeX,b.planeY,{maxExpansions:2500}).ok));
         paths.set(key,value);
         return value;
     };
