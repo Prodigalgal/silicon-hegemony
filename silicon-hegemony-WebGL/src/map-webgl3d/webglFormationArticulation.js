@@ -1,3 +1,4 @@
+import { Euler, Matrix4 } from 'three';
 import { TACTICAL_UNIT_ASSET_IDS as ASSET } from '../assets/artAssetContracts.js';
 import { METRES_PER_WORLD_UNIT } from '@silicon-hegemony/core/game/physicalScale.js';
 import { VEHICLE_PART_SLOTS } from '../assets/rig/vehiclePartSlots.js';
@@ -9,6 +10,19 @@ import { formationMotion } from '../assets/animation/formationMotion.js';
 export { getFormationNavalPoseProfile, getFormationAircraftPoseProfile } from '../assets/animation/formationMotion.js';
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
+const rotorRoot = new Matrix4(), tilt = new Matrix4(), pivotOffset = new Matrix4(), diskEuler = new Euler();
+
+function mainDiskRoot(root, mesh, detail) {
+    const part = mesh?.userData.vehiclePart ?? mesh?.geometry.userData.vehiclePart;
+    if (!detail || (!detail.diskPitch && !detail.diskRoll) || part?.channel !== 'rotor'
+        || part.axis !== 'y' || part.slide || part.parent || part.amount === 0 || !part.pivot) return root;
+    const [x,y,z] = part.pivot;
+    // Use the live rig pivot, then let the existing leaf perform *exactly* its old spin.
+    // This local parent transform is not a speed, phase or spin multiplier.
+    diskEuler.set(detail.diskPitch,0,detail.diskRoll);
+    return rotorRoot.copy(root).multiply(pivotOffset.makeTranslation(x,y,z))
+        .multiply(tilt.makeRotationFromEuler(diskEuler)).multiply(pivotOffset.makeTranslation(-x,-y,-z));
+}
 
 export function writeFormationArticulation(bucket, item, root, pose, index, { access, targetYaw, dt }) {
     if (!bucket.hasParts) return;
@@ -85,7 +99,9 @@ export function writeFormationArticulation(bucket, item, root, pose, index, { ac
     }
     for (const slot of VEHICLE_PART_SLOTS) {
         const mesh = bucket[slot];
-        writeVehiclePartMotion(mesh, index, root, channels);
+        const partRoot = bucket.assetId === ASSET.HELICOPTER && slot === 'articulated'
+            ? mainDiskRoot(root, mesh, pose.rotorDetail) : root;
+        writeVehiclePartMotion(mesh, index, partRoot, channels);
         if (!mesh?.userData.wheels) continue;
         const radius = mesh.geometry.userData.wheelRadius * (bucket.metric?.scale.y ?? 1);
         mesh.userData.wheels.setXY(index, (pose.wheelTravel ?? 0) / radius, pose.steer ?? 0);

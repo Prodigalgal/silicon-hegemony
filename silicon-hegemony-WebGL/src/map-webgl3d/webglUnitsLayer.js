@@ -1,6 +1,7 @@
 import { AIRCRAFT_MOTION_PROFILES, SHIP_MOTION_PROFILES } from '@silicon-hegemony/core/game/formations/physicalFormationProfiles.js';
 
 import { hasQualifiedFormationDetail, sampleFormationService } from '../assets/animation/actionDetails/formationService.js';
+import { sampleRotorFormationDetail } from '../assets/animation/actionDetails/rotorFormation.js';
 
 import { createDetailCursor, resolveDetailActions, sampleActorDetail, readDetailProfile } from './units/roleActionDetails.js';
 /**
@@ -948,6 +949,7 @@ export class WebglUnitsLayer {
 
             // Root pose applies to the primary body AND its visible articulated parts.
             // Frozen campaign/Worker time keeps this layer inert on pause and replay.
+            pose.rotorDetail = null;
             if (hasQualifiedFormationDetail(bucket.assetId)) {
                 const cursor = pose.detailCursor ??= createDetailCursor();
                 const snap = pose.detailSettings ??= {};
@@ -990,6 +992,22 @@ export class WebglUnitsLayer {
                 pose.shownDetailId=service?.id??(basic?cursor.id:null);
                 pose.shownDetailCue=service?.cue??(basic?cursor.cue:null);
                 if (gesture) {pitchX+=gesture.pitch;rollZ+=gesture.roll;bobY+=metresToWorld((gesture.heave??0)*8);}
+            } else if (bucket.assetId === TACTICAL_UNIT_ASSET_IDS.HELICOPTER && physicalFlightPose) {
+                const crew = battlefieldSim?.equipmentCrews?.get(item.id);
+                const locked = item.mission?.status !== 'running' || crew?.accessOpen > .01 || crew?.prevAccessOpen > .01;
+                const duration = item.mission?.metadata?.durationMs, progress = item.mission?.progress;
+                const detailTime = Number.isFinite(battlefieldSim?.simTimeSec) ? battlefieldSim.simTimeSec
+                    : Number.isFinite(duration) && Number.isFinite(progress) ? duration*progress/1000 : NaN;
+                const detail = sampleRotorFormationDetail(pose.rotorAccent ??= {}, pose, AIRCRAFT_MOTION_PROFILES[item.formation?.type],
+                    bucket.motion, item.id, detailTime, locked, limitDetails);
+                pose.rotorDetail = detail;
+                pose.detailPose = null;
+                pose.shownDetailId = detail?.id ?? null;
+                pose.shownDetailCue = detail?.reason ?? null;
+                if (detail) {
+                    pitchX += detail.pitch; rollZ += detail.roll;
+                    bobY += metresToWorld(detail.heave * 8);
+                }
             } else {
                 pose.detailPose = null;
                 pose.shownDetailId = null;

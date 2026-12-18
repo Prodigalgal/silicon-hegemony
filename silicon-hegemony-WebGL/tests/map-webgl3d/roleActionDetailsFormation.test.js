@@ -15,12 +15,12 @@ import { AIRCRAFT_MOTION_PROFILES as AIR, SHIP_MOTION_PROFILES as SEA } from '@s
 import { deckStand } from '@silicon-hegemony/core/game/missions/airNaval/carrierDeck.js';
 import { planPhysicalAirMission } from '@silicon-hegemony/core/game/missions/airNaval/airMissionMotion.js';
 import { buildNavalVoyage } from '@silicon-hegemony/core/game/missions/airNaval/navalVoyage.js';
-import { buildFixedWingFlight, buildHelicopterFlight } from '@silicon-hegemony/core/game/missions/airNaval/formationFlightPlans.js';
+import { buildFixedWingFlight } from '@silicon-hegemony/core/game/missions/airNaval/formationFlightPlans.js';
 import { metresToWorld } from '@silicon-hegemony/core/game/physicalScale.js';
 import { WORLD_SITE_KINDS } from '@silicon-hegemony/core/game/sovereignty/worldSiteCatalog.js';
 
 
-test('genuine flight/voyage routes use measured, distinct accents and actual locally moving surfaces; unqualified rotor stays untouched',t=>{
+test('genuine flight/voyage routes use measured, distinct accents and actual locally moving surfaces; unqualified bomber stays untouched',t=>{
 const region=(id,x0,y0,x1,y1)=>({id,planeX:(x0+x1)/2,planeY:(y0+y1)/2,polygon:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]});
 const land={regionsById:{home:region('home',.12,.28,.43,.75),target:region('target',.44,.35,.74,.70)}};
 const coast={regionsById:{home:region('home',.08,.42,.22,.58),island:region('island',.43,.26,.57,.74),target:region('target',.8,.42,.94,.58)}};
@@ -30,16 +30,16 @@ const old=Object.getOwnPropertyDescriptor(globalThis,'document');const doc={docu
 t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else delete globalThis.document;});
 const compare=(l,r,n)=>l && r && Array.from(l.instanceMatrix.array.subarray(0,16)).some((v,i)=>Math.abs(v-r.instanceMatrix.array[i])>n);
 const expected=[V.FIGHTER_AIRCRAFT,V.SUBMARINE];
-const union=new Map();const evidence={};
+const union=new Map();const evidence={};let unqualifiedFrames=0;
 for(const route of [0,1,2,3]){
 const ledger={};
 const child=(mesh,root)=>new Matrix4().fromArray(root.instanceMatrix.array).invert().multiply(new Matrix4().fromArray(mesh.instanceMatrix.array));
 for(const [type,profile] of [...Object.entries(AIR),...Object.entries(SEA)]){
-    if(![...expected,V.HELICOPTER].includes(type))continue;
+    if(![...expected,V.BOMBER_AIRCRAFT].includes(type))continue;
     const flying=Object.hasOwn(AIR,type),map=flying?land:coast,x=flying?.27:.28,y=flying?.52:.50,ent=entity(type,x,y),target=(flying?[[.59,.525],[.56,.61],[.48,.39],[.68,.64]]:[[.87,.50],[.77,.36],[.72,.76],[.80,.66]])[route];
     runway.runway.yaw=[0,.62,-1.1,1.38][route];
     const original=JSON.stringify(ent.spatial);
-    const plan=flying?(type===V.HELICOPTER?buildHelicopterFlight(map,{...ent.spatial,yaw:-.4},target,profile):buildFixedWingFlight(runway,map,target,profile)):buildNavalVoyage(map,[x,y],target,profile);
+    const plan=flying?buildFixedWingFlight(runway,map,target,profile):buildNavalVoyage(map,[x,y],target,profile);
     if(!plan){ledger[type]={reason:'no compatible plan'};continue;}
     const sample={id:ent.id,type:flying?MISSION_TYPES.AIR_SORTIE:MISSION_TYPES.NAVAL_OPERATION,status:'running',targetTerritoryId:'target',assignedEntityIds:[ent.id],progress:0,metadata:{durationMs:plan.totalSec*1000,
        ...(flying?{airFlightPlansById:{[ent.id]:{...plan,launchAfterSec:0}}}:{navalVoyagesById:{[ent.id]:plan}})}};
@@ -55,7 +55,7 @@ for(const [type,profile] of [...Object.entries(AIR),...Object.entries(SEA)]){
         doc.documentElement.dataset.civicFxQuality='low';q.sync(input);
         const b=h.buckets[type],o=q.buckets[type],p=h._poseByUnitId.get(ent.id);
         if(!p||!b||!o)continue;e.asset=b.assetId;e.ticks++;
-        if(!expected.includes(type)){assert.equal(p.shownDetailId,null);continue;}
+        if(!expected.includes(type)){unqualifiedFrames++;assert.equal(p.shownDetailId,null);continue;}
         if(p.detailOnPad)assert.equal(p.shownDetailId,null,'the parked/grounded wing keeps known wheel contact');
         const cursor=p.detailCursor;if(p.detailFlightPhase)phases.add(p.detailFlightPhase);
         if(!p.shownDetailId||!cursor||!compare(b.primary,o.primary,2e-6))continue;
@@ -73,6 +73,7 @@ for(const [type,profile] of [...Object.entries(AIR),...Object.entries(SEA)]){
 evidence[route]=ledger;
 }
 for(const type of expected)assert.ok(union.get(type)?.size>=20,type+' '+[...union.get(type)??[]].join(','));
+assert.ok(unqualifiedFrames>100,'still exercises a rendered but unqualified aircraft');
 t.diagnostic(JSON.stringify(Object.fromEntries([...union].map(([type,ids])=>[type,ids.size]))));
 if(process.env.ACTION_SERVICE_EVIDENCE)fs.writeFileSync(process.env.ACTION_SERVICE_EVIDENCE,JSON.stringify(evidence,null,2));
 });
