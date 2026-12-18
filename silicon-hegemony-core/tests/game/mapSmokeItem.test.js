@@ -7,7 +7,7 @@ import { advanceTechnologyResearch, selectResearchTechnology } from '../../src/g
 import { activeMapSmoke, getMapSmokeItemView, useMapSmokeItem, MAP_SMOKE_DURATION_MS, MAP_SMOKE_RECHARGE_MS } from '../../src/game/mapSmokeItem.js';
 import { buildSavePayload } from '../../src/services/saveGameStorage.js';
 import gameReducer, { gameLoadedFromSave } from '../../src/store/gameSlice.js';
-import { buildGameMapViewSignature } from '../../src/store/renderSnapshotSelectors.js';
+import { areGameMapViewModelsEqual, buildGameMapViewSignature, selectDisplayedGameMapViewModel } from '../../src/store/renderSnapshotSelectors.js';
 import { disposeBattlefieldSimulation } from '../../src/game/battlefield/battlefieldRegistry.js';
 
 const P = 'faction_1', TECH = 'smoke_projection';
@@ -90,4 +90,64 @@ test('normal research order earns the item, normal use obscures one map center a
     game.simulationTimeMs = start+MAP_SMOKE_RECHARGE_MS;
     assert.equal(use(game,0).playerOperationFeedback.rejected,1);
     assert.equal(use(game,1).factions[P].mapSmokeItem.revision,2);
+});
+
+test('same-source save branches invalidate the actual map selector for a different region and timer', t => {
+    const { engine, state } = newGame('modern');
+    t.after(() => disposeBattlefieldSimulation(state.battlefieldSessionId));
+    state.factions[P].technology.completed = [TECH]; // legal already researched start for this selector probe
+    const [a,b] = Object.values(state.territories).filter(r => r.owner === P).map(r => r.id);
+    assert(a && b && a !== b);
+    const select = game => selectDisplayedGameMapViewModel({game:{game}});
+
+    const makeBranch = (territory_id, atMs) => {
+        const game = structuredClone(state);
+        game.simulationTimeMs = atMs;
+        const placed = engine.submitPlayerOperations(game,P,[{
+            type:A.SANDBOX_USE_SMOKE_ITEM, territory_id, expectedRevision:0,
+        }]);
+        assert.equal(placed.playerOperationFeedback.accepted,1);
+        assert.equal(placed.factions[P].mapSmokeItem.revision,1);
+        return { ...placed, simulationTimeMs:2_000 }; // isolate signature of same observed frame
+    };
+    const left=makeBranch(a,500), right=makeBranch(b,500), later=makeBranch(a,1500);
+    const leftView=select(left);
+    assert.equal(areGameMapViewModelsEqual(leftView,select(right)),false, 'location must survive the same-revision branch');
+    assert.equal(areGameMapViewModelsEqual(leftView,select(later)),false, 'timer must survive the same-revision branch');
+    const justBefore = {...left,simulationTimeMs:500+MAP_SMOKE_DURATION_MS-1};
+    const expired = {...left,simulationTimeMs:500+MAP_SMOKE_DURATION_MS};
+    assert.equal(areGameMapViewModelsEqual(leftView,select(justBefore)),true, 'a still smoke effect does not invalidate each tick');
+    assert.equal(areGameMapViewModelsEqual(leftView,select(expired)),false);
+    const empty = structuredClone(expired);
+    delete empty.factions[P].mapSmokeItem;
+    assert.equal(areGameMapViewModelsEqual(select(expired),select(empty)),true, 'inactive charge/metadata do not render');
+});
+
+test('map key omits hidden marks and responds to fog and viewer changes without serializing their identity', () => {
+    const Q = 'neighbor';
+    const regionsById = {
+        home:{planeX:0.2,planeY:0.45},
+        secluded_a:{planeX:0.7,planeY:0.45},
+        secluded_b:{planeX:0.9,planeY:0.45},
+    };
+    const territories = {
+        home:{id:'home',owner:P}, secluded_a:{id:'secluded_a',owner:Q}, secluded_b:{id:'secluded_b',owner:Q},
+    };
+    const base = { pixelSandboxEnabled:true, simulationTimeMs:2_000, campaignMap:{regionsById}, territories,
+        factions:{[P]:{id:P,isHuman:true},[Q]:{id:Q,isHuman:true}} };
+    const make = (territoryId,usedAtMs) => ({
+        ...base,factions:{...base.factions,[Q]:{...base.factions[Q],mapSmokeItem:{territoryId, usedAtMs, revision:1}}},
+    });
+    const a = make('secluded_a', 129), b = make('secluded_b', 735);
+    const show = (game, fogOfWarEnabled, myFactionId) => selectDisplayedGameMapViewModel({
+        game:{game}, ui:{fogOfWarEnabled}, room:{isOnline:true,myFactionId},
+    });
+    const hidden = show(a,true,P);
+    assert.equal(areGameMapViewModelsEqual(hidden,show(b,true,P)),true);
+    assert.equal(areGameMapViewModelsEqual(hidden,show(base,true,P)),true);
+    assert.doesNotMatch(hidden.signature,/secluded_[ab]|\b129\b|\b735\b/);
+    assert.equal(areGameMapViewModelsEqual(hidden,show(a,false,P)),false);
+    assert.equal(areGameMapViewModelsEqual(hidden,show(a,true,Q)),false);
+    const scouted = {...a,factions:{...a.factions,[P]:{...base.factions[P],scouted_territories:['secluded_a']}}};
+    assert.equal(areGameMapViewModelsEqual(hidden,show(scouted,true,P)),false);
 });

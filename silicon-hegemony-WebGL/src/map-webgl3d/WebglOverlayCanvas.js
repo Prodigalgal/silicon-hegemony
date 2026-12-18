@@ -17,6 +17,7 @@ import { isRailEntryBuilt, isRailEntryIntact, isRailEntryUnderConstruction, reso
 import { TACTICAL_DEFENSE_CATALOG } from '@silicon-hegemony/core/game/tactical/tacticalTileOrders.js';
 import { resolveBuildingTileSynergy } from '@silicon-hegemony/core/game/terrainProductionBonuses.js';
 import { drawSpatialCoordinatePreviews } from './webglSpatialOverlay.js';
+import { mapSmokeVisualKey, projectMapSmokeMarks } from '@silicon-hegemony/core/game/mapSmokeItem.js';
 import { drawMapSmokeScreens } from './overlay/drawMapSmokeScreens.js';
 import { drawCivicFreightLink } from './overlay/drawCivicFreightLink.js';
 
@@ -83,12 +84,17 @@ export function renderWebglOverlayFrame(ctx, {
         return [];
     }
 
+    const smokeMarks = pixelSandboxEnabled
+        ? projectMapSmokeMarks(factions, simulationTimeMs, campaignMap.regionsById, visibleTerritoryIds) : [];
+
     // 暂停态全帧脏检测快路径：镜头未动且悬停/选中/仿真步/建筑均无变化时跳过整屏 2D Canvas 重绘（零 clearRect / 零文字排版！）
     if (isPaused && overlayCache && !marqueeBox && !frontlineDraft && (!broadcastBubbles || broadcastBubbles.length === 0)) {
+        const smokeKey = mapSmokeVisualKey(smokeMarks);
         const hoverPxKey = hoveredPlanePos ? `${Math.round(hoveredPlanePos.x * 400)}:${Math.round(hoveredPlanePos.y * 400)}` : '';
         const pausedFullSig = `${Math.round(width * dpr)}|${Math.round(height * dpr)}|${camera._poseVersion ?? -1}|${battlefieldSim?.stepCount ?? 0}|${battlefieldSim?.summaryRevision ?? 0}|${worldSites?.structureRevision ?? worldSites?.revision ?? 0}|${selectedTerritoryId || ''}|${selectedFormationId || ''}|${selectedFormationIds?.length || 0}|${selectedCorpsId ?? ''}|${hoveredTileId || ''}|${hoveredSiteId || ''}|${hoverPxKey}|${armedBuildSiteKind || ''}|${sandboxOrderTool || ''}|${civicFreightRoute?.id ?? ''}:${civicFreightRoute?.from ?? ''}:${civicFreightRoute?.to ?? ''}:${civicFreightRoute?.waiting ?? ''}:${civicFreightRoute?.returned ?? ''}|${theme?.key || ''}|${language}`;
         if (
             overlayCache.pausedFullSig === pausedFullSig
+            && overlayCache.pausedSmokeKey === smokeKey
             && overlayCache.pausedCampaignRef === campaignMap
             && overlayCache.pausedTerritoriesRef === territories
             && overlayCache.pausedFactionsRef === factions
@@ -97,6 +103,7 @@ export function renderWebglOverlayFrame(ctx, {
             return overlayCache.lastHitBoxes;
         }
         overlayCache.pausedFullSig = pausedFullSig;
+        overlayCache.pausedSmokeKey = smokeKey;
         overlayCache.pausedCampaignRef = campaignMap;
         overlayCache.pausedTerritoriesRef = territories;
         overlayCache.pausedFactionsRef = factions;
@@ -970,8 +977,8 @@ export function renderWebglOverlayFrame(ctx, {
     }
 
     // A stationary, board-space veil occupies the overlay above map art, below selection UI.
-    if (pixelSandboxEnabled) drawMapSmokeScreens(ctx, { factions, simulationTimeMs, campaignMap, regionElevById,
-        camera, width, height, visibleTerritoryIds, sampleSurfaceElev });
+    if (smokeMarks.length) drawMapSmokeScreens(ctx, { smokeMarks, campaignMap, regionElevById,
+        camera, width, height, sampleSurfaceElev });
 
     // 7. Shift+拖拽 框选编队选框
     if (marqueeBox && Number.isFinite(marqueeBox.x0) && Number.isFinite(marqueeBox.x1)) {

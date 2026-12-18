@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { drawMapSmokeScreens } from '../../src/map-webgl3d/overlay/drawMapSmokeScreens.js';
 import { describeFullDomainResearchGraph } from '../../src/components/hud/civilianResearchGraph.js';
+import { projectMapSmokeMarks } from '@silicon-hegemony/core/game/mapSmokeItem.js';
 import { getTechnologyProgressView } from '@silicon-hegemony/core/game/technologySystem.js';
 import { translateUi } from '../../src/i18n/translations.js';
 
@@ -11,18 +12,23 @@ test('map smoke has a stationary opaque center, respects fog and disappears at t
         return {addColorStop(...args){calls.push(args);}};
     },fillRect(...args){calls.push(args);}};
     const faction = {mapSmokeItem:{territoryId:'home',revision:1,usedAtMs:100}};
-    const args = {factions:{player:faction},simulationTimeMs:100,width:1000,height:800,regionElevById:{home:2},
+    const factions = {player:faction};
+    const args = {width:1000,height:800,regionElevById:{home:2},
         campaignMap:{regionsById:{home:{id:'home',planeX:0.62,planeY:0.45}}},
         camera:{projectWorldToScreen(x,y,z){return {x:500+x*10,y:400+z*10,visible:y>3};}},
         sampleSurfaceElev:(x,y)=>{ points.push([x,y]); return 4; }};
-    assert.equal(drawMapSmokeScreens(ctx,{...args,visibleTerritoryIds:new Set()}),0);
-    assert.equal(drawMapSmokeScreens(ctx,args),1);
+    const marks = (nowMs,visible) => projectMapSmokeMarks(factions,nowMs,args.campaignMap.regionsById,visible);
+    const draw = (nowMs,visible) => drawMapSmokeScreens(ctx,{...args,smokeMarks:marks(nowMs,visible)});
+    assert.deepEqual(marks(100,new Set()),[]);
+    assert.equal(draw(100,new Set()),0);
+    assert.deepEqual(marks(100,new Set(['home'])),[{territoryId:'home',usedAtMs:100}]);
+    assert.equal(draw(100),1);
     assert.deepEqual(points,[[0.62,0.45]]);
     assert(calls.some(([at,color])=>at===0 && color==='#c6ced5'));
     const first=structuredClone(calls);calls.length=0;
-    assert.equal(drawMapSmokeScreens(ctx,{...args,simulationTimeMs:12_099}),1);
+    assert.equal(draw(12_099),1);
     assert.deepEqual(calls,first);
-    assert.equal(drawMapSmokeScreens(ctx,{...args,simulationTimeMs:12_100}),0);
+    assert.equal(draw(12_100),0);
 });
 
 test('both locales show a named, era-locked technology and a researchable modern node', () => {

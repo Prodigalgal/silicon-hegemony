@@ -1,13 +1,10 @@
-import { activeMapSmoke } from '@silicon-hegemony/core/game/mapSmokeItem.js';
 import { getTerrainElevation, planeXToWorldX, planeYToWorldZ } from '../webglSandtableLayout.js';
 
 // One still, opaque-centered map token per faction. No particle simulation or motion settings dependency.
-export function drawMapSmokeScreens(ctx, { factions, simulationTimeMs, campaignMap, regionElevById, camera,
-    width, height, visibleTerritoryIds, sampleSurfaceElev }) {
+export function drawMapSmokeScreens(ctx, { smokeMarks, campaignMap, regionElevById, camera,
+    width, height, sampleSurfaceElev }) {
     let drawn = 0;
-    for (const faction of Object.values(factions ?? {})) {
-        const mark = activeMapSmoke(faction, simulationTimeMs);
-        if (!mark || (visibleTerritoryIds && !visibleTerritoryIds.has(mark.territoryId))) continue;
+    for (const mark of smokeMarks) {
         const region = campaignMap?.regionsById?.[mark.territoryId];
         if (!region || !Number.isFinite(region.planeX) || !Number.isFinite(region.planeY)) continue;
         const { planeX: x, planeY: y } = region;

@@ -4,7 +4,8 @@ import {
     hashSettlementEconomyState,
     hashTerritoryRenderState,
 } from '../game/renderSignatureHash.js';
-import { activeMapSmoke } from '../game/mapSmokeItem.js';
+import { mapSmokeVisualKey, projectMapSmokeMarks } from '../game/mapSmokeItem.js';
+import { projectVisibleMapRegions } from '../game/mapRegionVisibility.js';
 import { createSelector } from '@reduxjs/toolkit';
 
 const cachedTerritoryHashByMode = new Map();
@@ -27,6 +28,8 @@ const displayedMapViewCache = {
     simulationTimeMs: null,
     mapMode: null,
     selectedTerritoryId: null,
+    fogOfWarEnabled: false,
+    smokeViewerId: null,
     result: null,
 };
 
@@ -42,8 +45,10 @@ export const selectDisplayedGameMapViewModel = createSelector(
         (state) => state.history?.viewingTurn,
         (state) => state.game?.mapMode ?? 'POLITICAL',
         (state) => state.game?.view?.selectedTerritory ?? null,
+        (state) => Boolean(state.ui?.fogOfWarEnabled),
+        (state) => state.room?.isOnline ? state.room.myFactionId ?? null : null,
     ],
-    (liveGame, snapshots, viewingTurn, mapMode, selectedTerritoryId) => {
+    (liveGame, snapshots, viewingTurn, mapMode, selectedTerritoryId, fogOfWarEnabled, smokeViewerId) => {
         const normalizedSnapshots = Array.isArray(snapshots) ? snapshots : [];
         const normalizedViewingTurn = Number.isInteger(viewingTurn) ? viewingTurn : -1;
         const displayedGame = normalizedViewingTurn === -1 || normalizedViewingTurn >= normalizedSnapshots.length
@@ -69,13 +74,15 @@ export const selectDisplayedGameMapViewModel = createSelector(
             && displayedMapViewCache.simulationTimeMs === displayedGame.simulationTimeMs
             && displayedMapViewCache.mapMode === mapMode
             && displayedMapViewCache.selectedTerritoryId === selectedTerritoryId
+            && displayedMapViewCache.fogOfWarEnabled === fogOfWarEnabled
+            && displayedMapViewCache.smokeViewerId === smokeViewerId
         ) {
             return displayedMapViewCache.result;
         }
 
         const result = {
             data: displayedGame,
-            signature: buildGameMapViewSignature(displayedGame, mapMode, selectedTerritoryId),
+            signature: buildGameMapViewSignature(displayedGame, mapMode, selectedTerritoryId, { fogOfWarEnabled, smokeViewerId }),
         };
         if (displayedGame) {
             displayedMapViewCache.factions = displayedGame.factions;
@@ -94,6 +101,8 @@ export const selectDisplayedGameMapViewModel = createSelector(
             displayedMapViewCache.simulationTimeMs = displayedGame.simulationTimeMs;
             displayedMapViewCache.mapMode = mapMode;
             displayedMapViewCache.selectedTerritoryId = selectedTerritoryId;
+            displayedMapViewCache.fogOfWarEnabled = fogOfWarEnabled;
+            displayedMapViewCache.smokeViewerId = smokeViewerId;
             displayedMapViewCache.result = result;
         }
         return result;
@@ -104,7 +113,8 @@ export function areGameMapViewModelsEqual(left, right) {
     return left?.signature === right?.signature;
 }
 
-export function buildGameMapViewSignature(game, mapMode = 'POLITICAL', selectedTerritoryId = null) {
+export function buildGameMapViewSignature(game, mapMode = 'POLITICAL', selectedTerritoryId = null,
+    { fogOfWarEnabled = false, smokeViewerId = null } = {}) {
     if (!game) {
         return 'empty';
     }
@@ -118,7 +128,8 @@ export function buildGameMapViewSignature(game, mapMode = 'POLITICAL', selectedT
         `bf:${game.battlefieldSummary?.revision ?? 0}:${game.battlefieldSummary?.totalAlive ?? 0}:${game.battlefieldSummary?.corps?.length ?? 0}:${game.battlefieldSummary?.activeProjectiles ?? 0}:${game.battlefieldSummary?.activeConvoys ?? 0}`,
         `tiles:${game.tacticalTiles?.revision ?? 0}:${Object.keys(game.tacticalTiles?.combatByTileId || {}).length}`,
         `sites:${game.worldSites?.revision ?? 0}`,
-        buildFactionVisualSignature(game.factions, game.simulationTimeMs),
+        buildFactionVisualSignature(game.factions),
+        buildMapSmokeSignature(game, fogOfWarEnabled, smokeViewerId),
         buildTerritoryVisualSignature(game.territories, mapMode),
         buildIdListSignature(game.mapDisplayTerritoryIds),
         buildIdListSignature(game.playableTerritoryIds),
@@ -130,7 +141,23 @@ export function buildGameMapViewSignature(game, mapMode = 'POLITICAL', selectedT
     ].join('||');
 }
 
-function buildFactionVisualSignature(factions = {}, nowMs) {
+function buildMapSmokeSignature(game, fogOfWarEnabled, viewerId) {
+    if (!game.pixelSandboxEnabled) return '';
+    const factions = game.factions;
+    const marks = projectMapSmokeMarks(factions, game.simulationTimeMs, game.campaignMap?.regionsById);
+    if (!fogOfWarEnabled || !marks.length) return mapSmokeVisualKey(marks);
+    // Same focus as the map bridge/renderer. Do not perform a second visibility walk without an active mark.
+    const viewer = factions?.[viewerId]?.isHuman ? factions[viewerId] : Object.values(factions ?? {}).find(f => f?.isHuman);
+    if (!viewer) return mapSmokeVisualKey(marks);
+    if (marks.every(({ territoryId }) => {
+        const territory = game.territories?.[territoryId];
+        return territory?.id === territoryId && territory.owner === viewer.id;
+    })) return mapSmokeVisualKey(marks);
+    const { visibleTerritoryIds } = projectVisibleMapRegions(game, viewer);
+    return mapSmokeVisualKey(marks.filter(mark => visibleTerritoryIds.has(mark.territoryId)));
+}
+
+function buildFactionVisualSignature(factions = {}) {
     return Object.keys(factions || {}).sort().map((factionId) => {
         const faction = factions[factionId] || {};
         return [
@@ -138,7 +165,6 @@ function buildFactionVisualSignature(factions = {}, nowMs) {
             faction.name || '',
             faction.color || '',
             faction.isHuman ? 1 : 0,
-            activeMapSmoke(faction, nowMs)?.revision ?? 0,
         ].join(':');
     }).join('|');
 }

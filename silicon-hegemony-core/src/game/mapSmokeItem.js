@@ -13,6 +13,25 @@ export function activeMapSmoke(faction, nowMs) {
         && typeof mark.territoryId === 'string' ? mark : null;
 }
 
+const NO_MARKS = Object.freeze([]);
+
+// Render-only projection: neither inventory revision nor research status belongs in this view.
+export function projectMapSmokeMarks(factions, nowMs, regionsById, visibleTerritoryIds = null) {
+    let marks = null;
+    for (const faction of Object.values(factions ?? {})) {
+        const mark = activeMapSmoke(faction, nowMs);
+        if (!mark || (visibleTerritoryIds && !visibleTerritoryIds.has(mark.territoryId))) continue;
+        const region = regionsById?.[mark.territoryId];
+        if (!region || !Number.isFinite(region.planeX) || !Number.isFinite(region.planeY)) continue;
+        (marks ??= []).push({ territoryId: mark.territoryId, usedAtMs: mark.usedAtMs });
+    }
+    return marks ?? NO_MARKS;
+}
+
+export function mapSmokeVisualKey(marks) {
+    return marks.length ? JSON.stringify(marks.map(({ territoryId, usedAtMs }) => [territoryId, usedAtMs])) : '';
+}
+
 export function getMapSmokeItemView(state, factionId, territoryId) {
     const faction = state?.factions?.[factionId];
     const now = state?.simulationTimeMs;
