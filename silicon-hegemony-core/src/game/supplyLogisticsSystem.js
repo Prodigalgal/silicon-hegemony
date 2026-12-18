@@ -3,7 +3,7 @@
  * @description Lightweight modern logistics tick: supply trucks load ammunition and unload it into local air-defense interceptors.
  */
 
-import { RESOURCE_TYPES, normalizeResourceStockpile } from './economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, isAmmunitionResource, RESOURCE_TYPES } from './economyResourceCatalog.js';
 import { STRATEGIC_INTERCEPTOR_DEFAULT_AMMO } from './strategicCoverage.js';
 import {
     BUILDING_ENTITY_TYPES,
@@ -56,10 +56,12 @@ export function advanceSupplyLogisticsSimulation(state, options = {}) {
         : createEmptySupplyLogisticsRoot();
 
     const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : state.simulationTimeMs ?? 0;
+    if (sandbox.supplyLogistics.lastTickAtMs === nowMs) return { events: [] };
     const eventsBefore = sandbox.supplyLogistics.recent.length;
 
     Object.values(sandbox.settlements?.byId ?? {})
-        .filter((settlement) => settlement?.id && settlement.factionId && settlement.territoryId)
+        .filter((settlement) => settlement?.id && settlement.factionId && settlement.territoryId
+            && state.territories?.[settlement.territoryId]?.owner === settlement.factionId)
         .forEach((settlement) => {
             const trucks = getReadySupplyTrucksForSettlement(sandbox, settlement)
                 .sort((left, right) => left.id.localeCompare(right.id));
@@ -77,9 +79,8 @@ export function advanceSupplyLogisticsSimulation(state, options = {}) {
         });
 
     sandbox.supplyLogistics.lastTickAtMs = nowMs;
-    trimSupplyLogisticsEvents(sandbox.supplyLogistics);
-
     const newEventCount = Math.max(0, sandbox.supplyLogistics.recent.length - eventsBefore);
+    trimSupplyLogisticsEvents(sandbox.supplyLogistics);
     return {
         events: sandbox.supplyLogistics.recent.slice(0, newEventCount),
     };
@@ -92,11 +93,14 @@ export function summarizeSupplyLogisticsState(totalWarSandboxState) {
         : createEmptySupplyLogisticsRoot();
     const trucks = Object.values(sandbox.entities?.byId || {})
         .filter((entity) => entity?.type === SUPPLY_TRUCK_ENTITY_TYPE);
-    const loadedTrucks = trucks.filter((entity) => getTruckCargo(entity).amount > 0);
-    const ammunitionCargo = loadedTrucks.reduce((sum, entity) => sum + getTruckCargo(entity).amount, 0);
+    const loadedTrucks = trucks.map(getTruckCargo).filter((cargo) => cargo.amount > 0 && isAmmunitionResource(cargo.resourceType));
+    const cargoByResource = Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map((id) => [id, 0]));
+    for (const cargo of loadedTrucks) cargoByResource[cargo.resourceType] += cargo.amount;
+    const ammunitionCargo = Object.values(cargoByResource).reduce((sum, value) => sum + value, 0);
 
     return {
         ammunitionCargo,
+        cargoByResource,
         lastTickAtMs: root.lastTickAtMs ?? null,
         loadedTruckCount: loadedTrucks.length,
         recentEvents: root.recent.slice(0, 8),
@@ -110,6 +114,7 @@ function getReadySupplyTrucksForSettlement(sandbox, settlement) {
         .filter((entity) => (
             entity
             && entity.type === SUPPLY_TRUCK_ENTITY_TYPE
+            && entity.territoryId === settlement.territoryId
             && entity.factionId === settlement.factionId
             && !entity.missionId
             && entity.state !== ENTITY_STATES.DEAD
@@ -123,6 +128,7 @@ function getReadyAirDefenseSitesForSettlement(sandbox, settlement, nowMs) {
         .filter((entity) => (
             entity
             && entity.type === AIR_DEFENSE_ENTITY_TYPE
+            && entity.territoryId === settlement.territoryId
             && entity.factionId === settlement.factionId
             && entity.state !== ENTITY_STATES.DEAD
             && entity.state !== ENTITY_STATES.DISABLED
@@ -133,7 +139,7 @@ function getReadyAirDefenseSitesForSettlement(sandbox, settlement, nowMs) {
 
 function unloadTruckToAirDefenseSites(sandbox, settlement, truck, airDefenseSites, nowMs) {
     const cargo = getTruckCargo(truck);
-    if (cargo.resourceType !== RESOURCE_TYPES.AMMUNITION || cargo.amount <= 0 || airDefenseSites.length === 0) {
+    if (cargo.resourceType !== RESOURCE_TYPES.MISSILE_AMMUNITION || cargo.amount <= 0 || airDefenseSites.length === 0) {
         return;
     }
 
@@ -189,19 +195,19 @@ function unloadTruckToAirDefenseSites(sandbox, settlement, truck, airDefenseSite
 
 function loadTruckFromSettlement(sandbox, settlement, truck, nowMs) {
     const cargo = getTruckCargo(truck);
-    if (cargo.resourceType !== RESOURCE_TYPES.AMMUNITION) {
+    if (cargo.resourceType !== RESOURCE_TYPES.MISSILE_AMMUNITION) {
         return;
     }
 
-    settlement.storage = normalizeResourceStockpile(settlement.storage);
-    const available = Math.floor(Number(settlement.storage[RESOURCE_TYPES.AMMUNITION]) || 0);
+    const balance = Number(settlement.storage?.[cargo.resourceType]);
+    const available = Number.isFinite(balance) ? Math.max(0, Math.floor(balance)) : 0;
     const capacityRemaining = Math.max(0, cargo.capacity - cargo.amount);
     const amount = Math.min(available, capacityRemaining);
     if (amount <= 0) {
         return;
     }
 
-    settlement.storage[RESOURCE_TYPES.AMMUNITION] = Math.max(0, settlement.storage[RESOURCE_TYPES.AMMUNITION] - amount);
+    settlement.storage = { ...settlement.storage, [cargo.resourceType]: balance - amount };
     settlement.updatedAtMs = nowMs;
     writeTruckCargo(truck, {
         ...cargo,
@@ -235,7 +241,7 @@ function getTruckCargo(entity = {}) {
         amount,
         capacity,
         loadedAtMs: Number.isFinite(source?.loadedAtMs) ? source.loadedAtMs : null,
-        resourceType: source?.resourceType || RESOURCE_TYPES.AMMUNITION,
+        resourceType: source?.resourceType ?? (amount === 0 ? RESOURCE_TYPES.MISSILE_AMMUNITION : null),
         sourceSettlementId: source?.sourceSettlementId ?? null,
         unloadedAtMs: Number.isFinite(source?.unloadedAtMs) ? source.unloadedAtMs : null,
     };
@@ -282,13 +288,14 @@ function createSupplyLogisticsEvent({ type, ammunitionAmount, resuppliedEntityId
         id: `supply:${type}:${truck.id}:${settlement.id}:${Math.round(nowMs)}`,
         type,
         ammunitionAmount,
+        resourceType: RESOURCE_TYPES.MISSILE_AMMUNITION,
         factionId: settlement.factionId,
         resuppliedEntityIds,
         settlementId: settlement.id,
         territoryId: settlement.territoryId,
         truckId: truck.id,
         occurredAtMs: nowMs,
-        message: `${truck.id} ${type} ${ammunitionAmount} ammunition at ${settlement.id}.`,
+        message: `${truck.id} ${type} ${ammunitionAmount} ${RESOURCE_TYPES.MISSILE_AMMUNITION} at ${settlement.id}.`,
     };
 }
 

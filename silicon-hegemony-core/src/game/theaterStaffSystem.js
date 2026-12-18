@@ -11,7 +11,7 @@ import { evaluateFormationCombatReadiness } from './formations/formationApRules.
 import { isAirFormation, isFormationEntity, isNavalFormation } from './formations/formationCatalog.js';
 import { COMMAND_INTENT_TYPES, ENTITY_STATES, MISSION_STATUSES } from './totalWarSandboxSchema.js';
 import { createMissionFromCommandIntent } from './totalWarSandboxMissionSystem.js';
-import { RESOURCE_TYPES } from './economyResourceCatalog.js';
+import { selectSupplyShipment } from '../ai/strategy/local/localPlannerSupply.js';
 import { hasTacticalTileMap } from './tactical/tacticalTileState.js';
 import { createTacticalTileMission } from './tactical/tacticalTileOrders.js';
 import { MISSION_TYPES } from './totalWarSandboxSchema.js';
@@ -308,28 +308,27 @@ export function processTheaterStaffTick(state, nowMs = null) {
 
         // 3. 后勤优先或断补救急：自动向缺补给前线派遣补给车队
         if (actionsThisTick < maxActionsPerTick) {
-            const starvedFront = ownedTerritories.find((t) => t.has_supply_shortage || (t.supply_shortage_severity ?? 0) > 0.25);
-            if (starvedFront) {
-                const stockedSource = ownedTerritories.find((t) => (
-                    t.id !== starvedFront.id
-                    && !t.has_supply_shortage
-                    && Boolean(findFriendlyLandPath(t.id, starvedFront.id, factionId, state.territories, state.campaignMap?.adjacencyById || null))
-                ));
-                if (stockedSource) {
-                    const res = createMissionFromCommandIntent(state, {
-                        type: COMMAND_INTENT_TYPES.SUPPLY,
-                        factionId,
-                        sourceTerritories: [stockedSource.id],
-                        targetTerritory: starvedFront.id,
-                        resourceType: RESOURCE_TYPES.AMMUNITION,
-                        amount: 40,
-                        reason: `参谋长紧急调拨补给至 ${starvedFront.name || starvedFront.id}`,
-                    }, { nowMs: timeMs, createdBy: 'theater_staff' });
-                    if (res.ok) {
-                        actionsThisTick += 1;
-                        totalIssued += 1;
-                        recordStaffAction(cfg, timeMs, `应急补给：由 ${stockedSource.name || stockedSource.id} 发往 ${starvedFront.name || starvedFront.id}`);
-                    }
+            const targetTerritoryIds = new Set(ownedTerritories
+                .filter((t) => t.has_supply_shortage || (t.supply_shortage_severity ?? 0) > 0.25)
+                .map((t) => t.id));
+            const shipment = targetTerritoryIds.size
+                ? selectSupplyShipment(state, factionId, { targetTerritoryIds, excludeShortageSources: true })
+                : null;
+            if (shipment) {
+                const { target, source } = shipment;
+                const res = createMissionFromCommandIntent(state, {
+                    type: COMMAND_INTENT_TYPES.SUPPLY,
+                    factionId,
+                    sourceTerritories: [source.settlement.territoryId],
+                    targetTerritory: target.settlement.territoryId,
+                    resourceType: target.resourceType,
+                    amount: Math.min(40, target.neededAmount, source.resourceAvailable),
+                    reason: `参谋长紧急调拨补给至 ${target.territory.name || target.territory.id}`,
+                }, { nowMs: timeMs, createdBy: 'theater_staff' });
+                if (res.ok) {
+                    actionsThisTick += 1;
+                    totalIssued += 1;
+                    recordStaffAction(cfg, timeMs, `应急补给：由 ${source.territory.name || source.territory.id} 发往 ${target.territory.name || target.territory.id}`);
                 }
             }
         }

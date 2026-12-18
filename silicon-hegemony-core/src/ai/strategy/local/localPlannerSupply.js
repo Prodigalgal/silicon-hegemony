@@ -1,4 +1,5 @@
-import { RESOURCE_TYPES } from '../../../game/economyResourceCatalog.js';
+import { AMMO_LABELS } from '../../../game/strategicAmmunitionLedger.js';
+import { AMMUNITION_RESOURCE_TYPES, isAmmunitionResource, RESOURCE_TYPES } from '../../../game/economyResourceCatalog.js';
 import { REALTIME_RESOURCE_TUNING } from '../../../game/constants.js';
 import { ACTIVE_MISSION_STATUSES, SUPPLY_ENTITY_TYPES, countIdleEntities } from './localPlannerWorld.js';
 import { BUILDING_ENTITY_TYPES, ENTITY_STATES, MISSION_TYPES } from '../../../game/totalWarSandboxSchema.js';
@@ -8,7 +9,7 @@ import { getAlliedFactionIds } from '../../../game/diplomacySystem.js';
 import { hasSupplyLine } from '../../../game/mapUtils.js';
 
 const PLANNER_SUPPLY_RESOURCE_TYPES = Object.freeze([
-    RESOURCE_TYPES.AMMUNITION,
+    ...AMMUNITION_RESOURCE_TYPES,
     RESOURCE_TYPES.FUEL,
     RESOURCE_TYPES.POWER,
 ]);
@@ -36,7 +37,7 @@ export function getSupplyNeedCandidates(gameState, factionId, settlements = getO
             const territory = gameState.territories?.[settlement.territoryId] ?? null;
             const currentStockpile = getSettlementResourceStockpile(settlement, resourceType);
             const shortageSeverity = getResourceShortageSeverity(gameState, settlement, resourceType);
-            const missingInterceptorAmmo = resourceType === RESOURCE_TYPES.AMMUNITION
+            const missingInterceptorAmmo = resourceType === RESOURCE_TYPES.MISSILE_AMMUNITION
                 ? getMissingInterceptorAmmo(gameState, factionId, settlement.territoryId)
                 : 0;
             const shortageNeed = shortageSeverity >= SUPPLY_SHORTAGE_SEVERITY_THRESHOLD
@@ -62,7 +63,7 @@ export function getSupplyNeedCandidates(gameState, factionId, settlements = getO
                 score: 82
                     + Math.min(30, Math.round(shortageSeverity * 30))
                     + Math.min(24, missingInterceptorAmmo * 4)
-                    + (resourceType === RESOURCE_TYPES.AMMUNITION ? 6 : 4)
+                    + (isAmmunitionResource(resourceType) ? 6 : 4)
                     + (currentStockpile <= 0 ? 8 : 0),
             };
         }))
@@ -106,16 +107,23 @@ export function selectSupplySource(gameState, factionId, targetSettlement, resou
     )) ?? null;
 }
 
-export function selectSupplyShipment(gameState, factionId) {
+export function selectSupplyShipment(gameState, factionId, {
+    targetTerritoryIds = null,
+    excludeShortageSources = false,
+} = {}) {
     const settlements = getOwnedSettlements(gameState, factionId);
+    const eligibleSources = excludeShortageSources
+        ? settlements.filter((settlement) => !gameState.territories?.[settlement.territoryId]?.has_supply_shortage)
+        : settlements;
     const targets = getSupplyNeedCandidates(gameState, factionId, settlements)
+        .filter(({ settlement }) => !targetTerritoryIds || targetTerritoryIds.has(settlement.territoryId))
         .sort((left, right) => right.score - left.score || left.settlement.territoryId.localeCompare(right.settlement.territoryId));
     const sourcesByResource = new Map();
     const alliedFactionIds = getAlliedFactionIds(gameState, factionId);
     for (const target of targets) {
         const { resourceType } = target;
         if (!sourcesByResource.has(resourceType)) {
-            sourcesByResource.set(resourceType, rankSupplySources(gameState, factionId, settlements, resourceType));
+            sourcesByResource.set(resourceType, rankSupplySources(gameState, factionId, eligibleSources, resourceType));
         }
         const source = selectSupplySource(gameState, factionId, target.settlement, resourceType, {
             rankedSources: sourcesByResource.get(resourceType),
@@ -126,18 +134,21 @@ export function selectSupplyShipment(gameState, factionId) {
     return null;
 }
 
-function getSettlementResourceStockpile(settlement = {}, resourceType = RESOURCE_TYPES.AMMUNITION) {
+function getSettlementResourceStockpile(settlement = {}, resourceType) {
     const value = Number(settlement.storage?.[resourceType]);
     return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
 }
 
-export function getResourceShortageSeverity(gameState, settlement = {}, resourceType = RESOURCE_TYPES.AMMUNITION) {
+export function getResourceShortageSeverity(gameState, settlement = {}, resourceType) {
     const fromSettlement = Number(settlement.resourceShortages?.[resourceType]?.severity);
     if (Number.isFinite(fromSettlement) && fromSettlement > 0) {
         return fromSettlement;
     }
 
     const economySummary = gameState.totalWarSandbox?.economy?.bySettlementId?.[settlement.id] ?? {};
+    if ((economySummary.factionId && economySummary.factionId !== settlement.factionId)
+        || (economySummary.territoryId && economySummary.territoryId !== settlement.territoryId)
+        || (economySummary.settlementId && economySummary.settlementId !== settlement.id)) return 0;
     const fromEconomy = Number(economySummary.shortages?.[resourceType]?.severity);
     return Number.isFinite(fromEconomy) ? Math.max(0, fromEconomy) : 0;
 }
@@ -170,7 +181,7 @@ function hasActiveSupplyMission(gameState, factionId, targetTerritoryId, resourc
             && mission.type === MISSION_TYPES.SUPPLY_CONVOY
             && ACTIVE_MISSION_STATUSES.has(mission.status)
             && mission.targetTerritoryId === targetTerritoryId
-            && (mission.metadata?.cargoManifest?.resourceType ?? RESOURCE_TYPES.AMMUNITION) === resourceType
+            && mission.metadata?.cargoManifest?.resourceType === resourceType
         ));
 }
 
@@ -181,7 +192,7 @@ function hasRecentSupplyCargoReport(gameState, factionId, targetTerritoryId, res
         cargoReport
         && (cargoReport.targetTerritoryId === targetTerritoryId
             || gameState.totalWarSandbox?.settlements?.byId?.[cargoReport.targetSettlementId]?.territoryId === targetTerritoryId)
-        && (cargoReport.resourceType ?? RESOURCE_TYPES.AMMUNITION) === resourceType
+        && cargoReport.resourceType === resourceType
     );
     const isRecent = (timestamp) => {
         const value = Number(timestamp);
@@ -219,8 +230,6 @@ export function getSupplyResourceName(resourceType, language) {
     if (resourceType === RESOURCE_TYPES.POWER) {
         return isEnglish ? 'power' : '电力';
     }
-    if (resourceType === RESOURCE_TYPES.AMMUNITION) {
-        return isEnglish ? 'ammunition' : '弹药';
-    }
-    return isEnglish ? resourceType : resourceType;
+    if (isAmmunitionResource(resourceType)) return AMMO_LABELS[resourceType][isEnglish ? 'en' : 'zh'];
+    return resourceType;
 }

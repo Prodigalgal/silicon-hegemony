@@ -12,7 +12,7 @@ import {
 import { getAdjacentTerritories } from '../../../game/mapUtils.js';
 import { WAR_DECLARATION_TENSION_THRESHOLD, summarizeDiplomacy } from '../../../game/diplomacySystem.js';
 import { getResourceShortageSeverity } from './localPlannerSupply.js';
-import { RESOURCE_TYPES } from '../../../game/economyResourceCatalog.js';
+import { isAmmunitionResource } from '../../../game/economyResourceCatalog.js';
 import { isBorderTerritory } from './localPlannerCandidates.js';
 
 /**
@@ -297,7 +297,7 @@ export function scoreSupplyUtility(factionId, gameState, intent, personality) {
         {
             // 缺弹对防空/前线是硬伤，优先于一般短缺。
             name: 'criticalResource',
-            value: intent.resourceType === RESOURCE_TYPES.AMMUNITION ? 0.9 : 0.6,
+            value: isAmmunitionResource(intent.resourceType) ? 0.9 : 0.6,
             weight: 0.8,
             personalityKey: 'logistics',
         },

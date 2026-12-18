@@ -1,3 +1,5 @@
+import { AMMUNITION_RESOURCE_TYPES, divideAmmunitionBudget } from '../../economyResourceCatalog.js';
+import { getFactionEraIndex } from '../../eras/eraIndex.js';
 import { getTileBuildingList, hasTacticalTileMap, isImpassableObstacleTile, isTileControlledByFactionOrAlly } from '../tacticalTileState.js';
 import { getAlliedFactionIds } from '../../diplomacySystem.js';
 import { hasNavalBaseFacility, isSeaSupplyPortBlocked } from '../../supplyLineRules.js';
@@ -42,9 +44,9 @@ export const TERRAIN_ROAD_SPEED_MULT = Object.freeze({
 });
 
 const MODE_BASE_CARGO = Object.freeze({
-    rail: Object.freeze({ supply: 180, ammunition: 34, fuel: 30, food: 26 }),
-    road: Object.freeze({ supply: 110, ammunition: 20, fuel: 18, food: 16 }),
-    air: Object.freeze({ supply: 140, ammunition: 28, fuel: 22, food: 22 }),
+    rail: Object.freeze({ supply: 180, ammoBudget: 34, fuel: 30, food: 26 }),
+    road: Object.freeze({ supply: 110, ammoBudget: 20, fuel: 18, food: 16 }),
+    air: Object.freeze({ supply: 140, ammoBudget: 28, fuel: 22, food: 22 }),
 });
 
 /**
@@ -55,7 +57,7 @@ const MODE_BASE_CARGO = Object.freeze({
  */
 export function computeTransportLoadMetrics(cargo = {}, transportMode = SUPPLY_TRANSPORT_MODES.RAIL) {
     const supply = Math.max(0, Number(cargo?.supply) || 0);
-    const ammo = Math.max(0, Number(cargo?.ammunition) || 0);
+    const ammo = AMMUNITION_RESOURCE_TYPES.reduce((sum, id) => sum + wholeCargoUnits(cargo?.[id]), 0);
     const fuel = Math.max(0, Number(cargo?.fuel) || 0);
     const food = Math.max(0, Number(cargo?.food) || 0);
     const weightedLoad = Math.round(supply + ammo * 3 + fuel * 3 + food * 3);
@@ -406,13 +408,18 @@ export function estimateRouteEtaMs(routeTileIds, tilesById, {
     return Math.round(totalSec * 1000);
 }
 
+function wholeCargoUnits(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+}
+
 export function buildDynamicCargo(state, factionId, targetTileId, transportMode, explicitCargo = null, cargoScale = null, createdBy = 'auto') {
     if (explicitCargo && typeof explicitCargo === 'object') {
         return {
-            supply: Math.max(25, Math.round(Number(explicitCargo.supply) || 120)),
-            ammunition: Math.max(4, Math.round(Number(explicitCargo.ammunition) || 20)),
-            fuel: Math.max(4, Math.round(Number(explicitCargo.fuel) || 18)),
-            food: Math.max(4, Math.round(Number(explicitCargo.food) || 16)),
+            supply: wholeCargoUnits(explicitCargo.supply),
+            ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map((id) => [id, wholeCargoUnits(explicitCargo[id])])),
+            fuel: wholeCargoUnits(explicitCargo.fuel),
+            food: wholeCargoUnits(explicitCargo.food),
         };
     }
 
@@ -449,7 +456,7 @@ export function buildDynamicCargo(state, factionId, targetTileId, transportMode,
 
     return {
         supply: Math.max(30, Math.round(base.supply * mult)),
-        ammunition: Math.max(6, Math.round(base.ammunition * mult)),
+        ...divideAmmunitionBudget(Math.max(6, Math.round(base.ammoBudget * mult)), getFactionEraIndex(state.factions?.[factionId]), 0),
         fuel: Math.max(6, Math.round(base.fuel * mult)),
         food: Math.max(6, Math.round(base.food * mult)),
     };

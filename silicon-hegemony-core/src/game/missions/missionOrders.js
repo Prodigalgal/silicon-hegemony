@@ -1,3 +1,4 @@
+import { normalizeCargoResourceType } from '../strategicAmmunitionLedger.js';
 import {
     BUILDING_ENTITY_TYPES,
     COMMAND_INTENT_TYPES,
@@ -118,6 +119,9 @@ export function validateCommandIntent(state, intent) {
     const adjacencyById = state?.campaignMap?.adjacencyById || null;
     const getLandNeighbors = (tid) => (adjacencyById ? (adjacencyById[tid] || []) : getAdjacentTerritories(tid));
 
+    if (missionType === MISSION_TYPES.SUPPLY_CONVOY && !normalizeCargoResourceType(intent.resourceType ?? intent.resource_type)) {
+        errors.push('supply convoy requires an explicit catalog resource');
+    }
     if (!faction) {
         errors.push('intent.factionId does not exist');
     }

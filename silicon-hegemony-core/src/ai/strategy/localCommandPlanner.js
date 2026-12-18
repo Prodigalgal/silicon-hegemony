@@ -24,7 +24,7 @@ import {
     VEHICLE_ENTITY_TYPES,
 } from '../../game/totalWarSandboxSchema.js';
 import { ACTION_TYPES } from '../../game/constants.js';
-import { RESOURCE_TYPES } from '../../game/economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES } from '../../game/economyResourceCatalog.js';
 import { getAdjacentTerritories } from '../../game/mapUtils.js';
 import {
     DIPLOMACY_STATES,
@@ -69,7 +69,7 @@ const STRIKE_MAX_ACCEPTABLE_INTERCEPT_CHANCE = 0.55;
 const STRIKE_DOMESTIC_COLLAPSE_THRESHOLD = 0.75;
 
 const RESOURCE_TO_BUILDING_HINT = Object.freeze({
-    [RESOURCE_TYPES.AMMUNITION]: 'military_factory',
+    ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map((id) => [id, 'military_factory'])),
     [RESOURCE_TYPES.FUEL]: 'supply_depot',
     [RESOURCE_TYPES.POWER]: 'civilian_factory',
     [RESOURCE_TYPES.FOOD]: 'civilian_factory',
@@ -80,7 +80,7 @@ const RESOURCE_TO_BUILDING_HINT = Object.freeze({
 });
 
 const RESOURCE_TO_PRODUCTION_FOCUS = Object.freeze({
-    [RESOURCE_TYPES.AMMUNITION]: 'war_supply',
+    ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map((id) => [id, 'war_supply'])),
     [RESOURCE_TYPES.FUEL]: 'war_supply',
     [RESOURCE_TYPES.FOOD]: 'civilian_welfare',
     [RESOURCE_TYPES.MEDICINE]: 'civilian_welfare',
@@ -91,7 +91,7 @@ const RESOURCE_TO_PRODUCTION_FOCUS = Object.freeze({
 });
 
 const ALL_TRACKED_SHORTAGE_RESOURCES = Object.freeze([
-    RESOURCE_TYPES.AMMUNITION,
+    ...AMMUNITION_RESOURCE_TYPES,
     RESOURCE_TYPES.FUEL,
     RESOURCE_TYPES.POWER,
     RESOURCE_TYPES.FOOD,
@@ -173,7 +173,7 @@ function factionShortageProfile(gameState, factionId, forCivicResearch) {
 
     const getSeverity = (resourceType) => shortagesByResource[resourceType] ?? 0;
     const militaryShortage = roundUtilityNumber(Math.max(
-        getSeverity(RESOURCE_TYPES.AMMUNITION),
+        ...AMMUNITION_RESOURCE_TYPES.map((id) => getSeverity(id)),
         getSeverity(RESOURCE_TYPES.FUEL),
         getSeverity(RESOURCE_TYPES.POWER) * 0.85,
     ));
@@ -1256,7 +1256,7 @@ function selectNextTechnologyId(faction, state = null) {
             urgency = Math.max(
                 s(RESOURCE_TYPES.FUEL) * 1.28,
                 s(RESOURCE_TYPES.INDUSTRIAL_MATERIALS) * 0.85,
-                s(RESOURCE_TYPES.AMMUNITION) * 0.55,
+                Math.max(...AMMUNITION_RESOURCE_TYPES.map((id) => s(id))) * 0.55,
             );
             break;
         case TECHNOLOGY_IDS.CIVIC_MATERIALS_STANDARDS:
@@ -1269,11 +1269,11 @@ function selectNextTechnologyId(faction, state = null) {
             urgency = Math.max(s(RESOURCE_TYPES.COMPUTE), s(RESOURCE_TYPES.CHIPS)) * 1.26;
             break;
         case TECHNOLOGY_IDS.PRECISION_FIRES:
-            urgency = Math.max(s(RESOURCE_TYPES.AMMUNITION) * 1.25, atWar ? 0.56 : 0);
+            urgency = Math.max(Math.max(...AMMUNITION_RESOURCE_TYPES.map((id) => s(id))) * 1.25, atWar ? 0.56 : 0);
             break;
         case TECHNOLOGY_IDS.DRONE_COORDINATION:
             urgency = Math.max(
-                s(RESOURCE_TYPES.AMMUNITION) * 0.82,
+                Math.max(...AMMUNITION_RESOURCE_TYPES.map((id) => s(id))) * 0.82,
                 hasDeterrenceOrStrikeGoal ? 0.68 : 0,
                 atWar ? 0.42 : 0,
             );

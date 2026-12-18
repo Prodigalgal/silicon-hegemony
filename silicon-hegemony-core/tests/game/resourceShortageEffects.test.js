@@ -100,7 +100,7 @@ test('不同类型的物资短缺产生严格差异化的影响：缺燃料/弹�
     // 1. 仅燃料 + 弹药 + 电力 + 工业建材 + 芯片 + 算力严重短缺（粮食充足、未断线未超载）
     setSettlementShortages(state, settlementId, {
         [RESOURCE_TYPES.FUEL]: { severity: 0.85 },
-        [RESOURCE_TYPES.AMMUNITION]: { severity: 0.85 },
+        [RESOURCE_TYPES.SHELL_AMMUNITION]: { severity: 0.85 },
         [RESOURCE_TYPES.POWER]: { severity: 0.80 },
         [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: { severity: 0.80 },
         [RESOURCE_TYPES.CHIPS]: { severity: 0.80 },
@@ -184,12 +184,12 @@ test('不同类型的物资短缺产生严格差异化的影响：缺燃料/弹�
     // 8. 分类短缺展示标签清晰列出每种资源与各自不同后果
     setSettlementShortages(state, settlementId, {
         [RESOURCE_TYPES.FUEL]: { severity: 0.65 },
-        [RESOURCE_TYPES.AMMUNITION]: { severity: 0.50 },
+        [RESOURCE_TYPES.SHELL_AMMUNITION]: { severity: 0.50 },
     });
     const badges = describeTerritoryShortageEffects(state, territory);
     assert.equal(badges.length, 2);
     assert.equal(badges[0].resourceType, RESOURCE_TYPES.FUEL);
     assert.ok(badges[0].effectZh.includes('AP'));
-    assert.equal(badges[1].resourceType, RESOURCE_TYPES.AMMUNITION);
+    assert.equal(badges[1].resourceType, RESOURCE_TYPES.SHELL_AMMUNITION);
     assert.ok(badges[1].effectZh.includes('火力'));
 });

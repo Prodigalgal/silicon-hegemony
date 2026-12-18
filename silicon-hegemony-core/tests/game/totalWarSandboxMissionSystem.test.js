@@ -139,8 +139,8 @@ test('SUPPLY_CONVOY Mission 完成后会把弹药从源 settlement 转运到目�
     state.territories.Bravo.owner = 'faction_1';
     const sourceSettlement = syncSettlementFaction(state, 'Alpha');
     const targetSettlement = syncSettlementFaction(state, 'Bravo');
-    sourceSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 12;
-    targetSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 1;
+    sourceSettlement.storage[RESOURCE_TYPES.SHELL_AMMUNITION] = 12;
+    targetSettlement.storage[RESOURCE_TYPES.SHELL_AMMUNITION] = 1;
     state.totalWarSandbox.entities = indexWorldEntities([
         createWorldEntity({
             id: 'supply_truck_alpha',
@@ -157,7 +157,7 @@ test('SUPPLY_CONVOY Mission 完成后会把弹药从源 settlement 转运到目�
         sourceTerritories: ['Alpha'],
         targetTerritory: 'Bravo',
         amount: 8,
-        resourceType: RESOURCE_TYPES.AMMUNITION,
+        resourceType: RESOURCE_TYPES.SHELL_AMMUNITION,
         durationMs: 2000,
     }, { nowMs: 0 });
 
@@ -171,14 +171,14 @@ test('SUPPLY_CONVOY Mission 完成后会把弹药从源 settlement 转运到目�
 
     assert.equal(result.ok, true);
     assert.equal(mission.status, MISSION_STATUSES.COMPLETED);
-    assert.equal(mission.metadata.cargoManifest.resourceType, RESOURCE_TYPES.AMMUNITION);
+    assert.equal(mission.metadata.cargoManifest.resourceType, RESOURCE_TYPES.SHELL_AMMUNITION);
     assert.equal(mission.metadata.cargoManifest.requestedAmount, 8);
     assert.equal(mission.metadata.cargoReport.ok, true);
     assert.equal(mission.metadata.cargoReport.transferredAmount, 8);
     assert.equal(mission.metadata.cargoReport.sourceSettlementId, sourceSettlement.id);
     assert.equal(mission.metadata.cargoReport.targetSettlementId, targetSettlement.id);
-    assert.equal(sourceSettlement.storage[RESOURCE_TYPES.AMMUNITION], 4);
-    assert.equal(targetSettlement.storage[RESOURCE_TYPES.AMMUNITION], 9);
+    assert.equal(sourceSettlement.storage[RESOURCE_TYPES.SHELL_AMMUNITION], 4);
+    assert.equal(targetSettlement.storage[RESOURCE_TYPES.SHELL_AMMUNITION], 9);
     assert.equal(truck.territoryId, 'Bravo');
     assert.equal(truck.state, ENTITY_STATES.IDLE);
     assert.equal(truck.metadata.lastCargoReport.transferredAmount, 8);
@@ -426,4 +426,23 @@ test('MOVE 会拒绝目标为中立或敌方的非占领移动，且 RECON 保�
     assert.equal(state.territories.Charlie.owner, null);
     assert.equal(state.totalWarSandbox.entities.byId.recon_alpha.territoryId, 'Alpha');
     assert.equal(state.factions.faction_1.scouted_territories.includes('Charlie'), true);
+});
+
+test('SUPPLY_CONVOY rejects unspecified and retired resource IDs before reserving any carrier', () => {
+    for (const resourceType of [undefined, 'ammunition', 'early_ammunition', 'unknown_box']) {
+        const state = createMissionState();
+        state.territories.Alpha.owner = 'faction_1';
+        state.territories.Bravo.owner = 'faction_1';
+        syncSettlementFaction(state, 'Alpha');
+        syncSettlementFaction(state, 'Bravo');
+        const before = Object.keys(state.totalWarSandbox.missions.byId);
+        const result = createMissionFromCommandIntent(state, {
+            type: COMMAND_INTENT_TYPES.SUPPLY, factionId: 'faction_1', sourceTerritories: ['Alpha'],
+            targetTerritory: 'Bravo', amount: 5, resourceType,
+        }, { nowMs: 0 });
+        assert.equal(result.ok, false);
+        assert.ok(result.errors.some((x) => x.includes('catalog resource')));
+        assert.deepEqual(Object.keys(state.totalWarSandbox.missions.byId), before);
+        assert.ok(Object.values(state.totalWarSandbox.entities.byId).every((e) => !e.missionId));
+    }
 });
