@@ -1,4 +1,5 @@
 import { sampleAirFreightDetail } from '../../assets/animation/actionDetails/airFreight.js';
+import { sampleCivicFerryDetail } from '../../assets/animation/actionDetails/civicFerry.js';
 import { createDetailCursor, resolveDetailActions, sampleActorDetail, readDetailProfile } from '../units/roleActionDetails.js';
 import { buildWeldedRailNetworkGeometries } from './webglRailNetworkGeometry.js';
 import { writeTruckCargoGate, writeTruckMotion } from './webglTruckRig.js';
@@ -476,6 +477,18 @@ export function sync(convoyLayer, {
         } else if (c.mode === 'sea') {
             // 跨岛渡海轮渡：平稳浮于蓝海面（SEA_LEVEL_Y）随浪轻摇，并拉出 V 字形白色船尾浪花！
             const ferryScale = getSurfaceConvoyBodyScale(c, cEraEff);
+            const wood = cEraEff <= 1 && woodFerryN < MAX_CONVOYS_PER_MODE;
+            const realModel = wood || (cEraEff > 1 && modFerryN < MAX_CONVOYS_PER_MODE);
+            const cargoPhase = c.cargoHandling?.phase;
+            const protectedContact = Boolean(c.passengerTransfer || crewDoor > 0 || crew?.accessOpen > 0
+                || gate > 0 || prevGate > 0 || (cargoPhase && cargoPhase !== 'complete') || prevCv.flash > .06);
+            let detail = null;
+            if (realModel) {
+                const tracks = convoyLayer._civicFerryTracks ??= { wood: [], modern: [] };
+                const slots = wood ? tracks.wood : tracks.modern;
+                detail = sampleCivicFerryDetail(slots[wood ? woodFerryN : modFerryN] ??= {}, c, battlefieldSim.simTimeSec,
+                    wood, protectedContact, limitDetails);
+            }
             const afloat = c.passengerTransfer ? 0 : 1;
             const phaseT = animTime * 2.8 + (c.id || i) * 1.37;
             const waveBob = Math.sin(phaseT) * 0.018 * afloat;
@@ -484,10 +497,10 @@ export function sync(convoyLayer, {
             const turnHeel = Number.isFinite(c.roll) ? c.roll : 0;
             const wavePitch = (Math.cos(phaseT * 0.85) * 0.038 + bowTrim) * afloat;
             const waveRoll = (Math.sin(phaseT * 1.05 + 0.7) * 0.052 + turnHeel) * afloat;
-            const seaY = FERRY_MOORED_Y + waveBob;
+            const seaY = FERRY_MOORED_Y + waveBob + (detail?.heave ?? 0) * ferryScale;
             dummy.rotation.order = 'YXZ';
             dummy.position.set(wx, seaY, wz);
-            dummy.rotation.set(wavePitch, cYaw, waveRoll);
+            dummy.rotation.set(wavePitch + (detail?.pitch ?? 0), cYaw, waveRoll + (detail?.roll ?? 0));
             dummy.scale.setScalar(ferryScale);
             dummy.updateMatrix();
             dummy.rotation.order = 'XYZ';
@@ -501,14 +514,14 @@ export function sync(convoyLayer, {
                 tint.lerp(convoyLayer._hitFlashColor, Math.min(0.85, prevCv.flash * 0.85));
             }
 
-            if (cEraEff <= 1 && woodFerryN < MAX_CONVOYS_PER_MODE) {
+            if (wood) {
                 convoyLayer.woodenFerryMesh.setMatrixAt(woodFerryN, dummy.matrix);
                 convoyLayer.woodenFerryTrimMesh.setMatrixAt(woodFerryN, dummy.matrix);
                 convoyLayer.woodenFerryAccentMesh.setMatrixAt(woodFerryN, dummy.matrix);
                 writeConvoyParts(convoyLayer, ASSET.WOODEN_FERRY, woodFerryN, dummy.matrix, {
-                    rudder: Math.max(-0.48, Math.min(0.48, (cYaw - (c.prevYaw ?? cYaw)) * 8)) * motionAmp,
-                    leftStroke: Math.sin(animTime * 4.7 + cId) * 0.52 * motionAmp,
-                    rightStroke: -Math.sin(animTime * 4.7 + cId + 0.16) * 0.52 * motionAmp,
+                    rudder: Math.max(-0.48, Math.min(0.48, (cYaw - (c.prevYaw ?? cYaw)) * 8)) * motionAmp + (detail?.rudder ?? 0),
+                    leftStroke: Math.sin(animTime * 4.7 + cId) * 0.52 * motionAmp + (detail?.port ?? 0),
+                    rightStroke: -Math.sin(animTime * 4.7 + cId + 0.16) * 0.52 * motionAmp + (detail?.starboard ?? 0),
                 });
                 convoyLayer.woodenFerryMesh.setColorAt(woodFerryN, tint);
                 woodFerryN += 1;
@@ -518,7 +531,7 @@ export function sync(convoyLayer, {
                 convoyLayer.modernFerryAccentMesh.setMatrixAt(modFerryN, dummy.matrix);
                 writeConvoyParts(convoyLayer, ASSET.MODERN_FERRY, modFerryN, dummy.matrix, {
                     access: crewDoor,
-                    rudder: Math.max(-0.42, Math.min(0.42, (cYaw - (c.prevYaw ?? cYaw)) * 7)) * motionAmp,
+                    rudder: Math.max(-0.42, Math.min(0.42, (cYaw - (c.prevYaw ?? cYaw)) * 7)) * motionAmp + (detail?.rudder ?? 0),
                 });
                 convoyLayer.modernFerryMesh.setColorAt(modFerryN, tint);
                 modFerryN += 1;
