@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { RESOURCE_TYPES as SKU } from '../../src/game/economyResourceCatalog.js';
 import { createFourFactionSandboxState, setWarBetween } from './battlefieldSandboxFixtures.js';
 import assert from 'node:assert/strict';
 import { getBaseMapRaster, querySovereigntyAtPlane, SOVEREIGNTY_MOUNTAIN_SLOT } from '../../src/game/sovereignty/sovereigntyField.js';
@@ -407,6 +408,7 @@ test('Phase 2: tri-modal supply convoys refill front ammo & pioneers found Main 
         targetY,
         mode: 'air',
         cargoScale: 1.8,
+        ammoResource: SKU.BULLET_AMMUNITION,
     });
     assert.equal(airRes.ok, true);
     assert.equal(airRes.convoy.mode, 'air');
@@ -415,7 +417,7 @@ test('Phase 2: tri-modal supply convoys refill front ammo & pioneers found Main 
     // Isolate the airlift. Otherwise the city can satisfy this assertion
     // while the aircraft is still en route, before a single crate lands.
     for (const settlement of Object.values(state.totalWarSandbox.settlements.byId)) {
-        if (settlement.factionId === 'faction_1') settlement.storage.ammunition = 0;
+        if (settlement.factionId === 'faction_1') settlement.storage[SKU.BULLET_AMMUNITION] = 0;
     }
     let sawCrates = false;
     for (let s = 0; s < 300; s += 1) {

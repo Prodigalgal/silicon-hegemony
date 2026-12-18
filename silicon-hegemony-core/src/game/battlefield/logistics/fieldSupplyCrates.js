@@ -161,11 +161,14 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
         }
 
         // 校验当前指派去领取的友军士兵与前来抢夺的敌军士兵是否仍存活且在合理范围内
+        const ammoCrate = cr.cargoKind === 'ammo';
+        const acceptsAmmo = u => sim.maxAmmo[u] - sim.ammo[u] >= 1
+            && ammunitionIn(cr.ammoPayloadByResource, unitAmmunitionResource(sim.role[u], sim.unitEra[u])) >= 1;
         if (cr.claimedByUnitIdx >= 0) {
             const cu = cr.claimedByUnitIdx;
             const cdx = sim.x[cu] - cr.x;
             const cdy = sim.y[cu] - cr.y;
-            if (!sim.alive[cu] || sim.factionIdx[cu] !== cr.factionIdx || (cdx * cdx + cdy * cdy) > 0.0196) {
+            if (!sim.alive[cu] || sim.factionIdx[cu] !== cr.factionIdx || (ammoCrate && !acceptsAmmo(cu)) || (cdx * cdx + cdy * cdy) > 0.0196) {
                 claimedUnits.delete(cu);
                 cr.claimedByUnitIdx = -1;
             }
@@ -174,7 +177,7 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
             const ru = cr.raiderUnitIdx;
             const rdx = sim.x[ru] - cr.x;
             const rdy = sim.y[ru] - cr.y;
-            if (!sim.alive[ru] || ((sim.warMask?.[sim.factionIdx[ru]] || 0) & (1 << cr.factionIdx)) === 0 || (rdx * rdx + rdy * rdy) > 0.0196) {
+            if (!sim.alive[ru] || (ammoCrate && !acceptsAmmo(ru)) || ((sim.warMask?.[sim.factionIdx[ru]] || 0) & (1 << cr.factionIdx)) === 0 || (rdx * rdx + rdy * rdy) > 0.0196) {
                 raiderUnits.delete(ru);
                 cr.raiderUnitIdx = -1;
             }
@@ -190,9 +193,6 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
         let bestRaiderScore = Infinity;
         const needAssign = assignTick && (cr.claimedByUnitIdx < 0 || cr.raiderUnitIdx < 0);
 
-        const ammoCrate = cr.cargoKind === 'ammo';
-        const acceptsAmmo = u => sim.ammo[u] < sim.maxAmmo[u]
-            && ammunitionIn(cr.ammoPayloadByResource, unitAmmunitionResource(sim.role[u], sim.unitEra[u])) >= 1;
         const evaluateCrateUnit = (u) => {
             if (!sim.alive[u] || (ammoCrate && (!(cr.ammoValue > 0) || !acceptsAmmo(u)))) return;
             const r = sim.role[u];
@@ -313,10 +313,13 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
                 remainAmmo -= add;
             };
             if (remainAmmo > 0) issueMatchingStock(pickerIdx);
-            if (sim.maxHp[pickerIdx] > 0) {
-                sim.hp[pickerIdx] = Math.min(sim.maxHp[pickerIdx], sim.hp[pickerIdx] + (cr.healValue || 22));
+            // A partly collected box remains available; the original ancillary pickup benefits occur only once.
+            const grantBenefits = !cr.pickupBenefitsPaid;
+            if (grantBenefits) {
+                cr.pickupBenefitsPaid = true;
+                if (sim.maxHp[pickerIdx] > 0) sim.hp[pickerIdx] = Math.min(sim.maxHp[pickerIdx], sim.hp[pickerIdx] + (cr.healValue || 22));
+                sim.morale[pickerIdx] = Math.min(1, sim.morale[pickerIdx] + (pickerIsFriendly ? (cr.moraleValue || 0.28) : 0.36));
             }
-            sim.morale[pickerIdx] = Math.min(1.0, sim.morale[pickerIdx] + (pickerIsFriendly ? (cr.moraleValue || 0.28) : 0.36));
 
             // 剩余弹药分摊给拾取者身旁 0.028 内的同阵营班组战友（空间哈希 span=2 替代全扫）
             if (remainAmmo > 0) {
@@ -340,7 +343,7 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
                                     const ddy = sim.y[u] - cr.y;
                                     if (ddx * ddx + ddy * ddy <= shareR2) {
                                         issueMatchingStock(u);
-                                        sim.morale[u] = Math.min(1.0, sim.morale[u] + (pickerIsFriendly ? 0.16 : 0.22));
+                                        if (grantBenefits) sim.morale[u] = Math.min(1, sim.morale[u] + (pickerIsFriendly ? 0.16 : 0.22));
                                     }
                                 }
                                 u = nextUnit[u];
@@ -355,7 +358,7 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
                         const ddy = sim.y[u] - cr.y;
                         if (ddx * ddx + ddy * ddy <= shareR2) {
                             issueMatchingStock(u);
-                            sim.morale[u] = Math.min(1.0, sim.morale[u] + (pickerIsFriendly ? 0.16 : 0.22));
+                            if (grantBenefits) sim.morale[u] = Math.min(1, sim.morale[u] + (pickerIsFriendly ? 0.16 : 0.22));
                         }
                     }
                 }

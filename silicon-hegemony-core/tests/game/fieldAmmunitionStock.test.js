@@ -6,6 +6,8 @@ import { unitAmmunitionResource as resource, ammunitionIn, ammunitionTotal, pack
     currentFieldPayload, takeFieldUnits, splitFieldCrates, FIELD_UNITS_PER_CRATE as FACTOR } from '../../src/game/battlefield/logistics/fieldAmmunition.js';
 import { planFieldConvoyCargo, reserveFieldConvoyCargo, returnFieldCargo } from '../../src/game/battlefield/logistics/fieldConvoyCargo.js';
 import { stepSupplyCrates } from '../../src/game/battlefield/logistics/fieldSupplyCrates.js';
+import { dispatchSandboxSupplyConvoy } from '../../src/game/battlefield/logistics/supplyConvoyDispatch.js';
+import { finishSupplyReturn } from '../../src/game/battlefield/logistics/surfaceSupplyStop.js';
 import { settlementFreightCapacity } from '../../src/game/battlefield/logistics/settlementFreightDispatch.js';
 
 const { BULLET_AMMUNITION: bullet, SHELL_AMMUNITION: shell, MISSILE_AMMUNITION: missile,
@@ -145,4 +147,20 @@ test('landed mixed boxes issue only matching pieces, preserve overflow, and do n
     sim.supplyCrates=[{...crate,id:5,cargoKind:'materials',ammoValue:0,ammoPayloadByResource:{},ageSec:0}];
     stepSupplyCrates(sim,{},0.05);
     assert.deepEqual(sim.ammo,[0,4,2]);
+});
+
+test('invalid, ambiguous or raw cargo requests do not dispatch; an unlabelled summary cannot reserve a return', () => {
+    const state = {campaignMap:{}};
+    const sim = {convoys:[],summaryRevision:0,_collectFactionCityAnchors:() => [{}]};
+    for (const options of [{cargoKind:'ammunition'}, {ammoResource:'early_ammunition'}, {cargoKind:arrow,ammoResource:javelin}]) {
+        const result = dispatchSandboxSupplyConvoy(sim,state,'F',options);
+        assert.equal(result.ok,false);
+        assert.equal(result.reason,'invalid_ammunition_resource');
+        assert.equal(sim.convoys.length,0);
+    }
+    const empty = {fieldCargo:{reserved:true},ammoPayload:99};
+    sim.convoys.push(empty);
+    finishSupplyReturn(sim,state,empty,0,true);
+    assert.equal(sim.convoys.length,0);
+    assert.equal(empty.returnCargoPending,undefined);
 });

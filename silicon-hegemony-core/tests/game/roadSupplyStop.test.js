@@ -13,10 +13,13 @@ import { constructWorldSiteAtPoint, findNonOverlappingSiteSpot } from '../../src
 import { getSiteFootprint, siteFootprintDistance } from '../../src/game/sovereignty/worldSiteGeometry.js';
 import { getRoadConvoyClearance } from '../../src/game/battlefield/battlefieldVehicleBounds.js';
 
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES as SKU } from '../../src/game/economyResourceCatalog.js';
+import { ammunitionTotal, setFieldPayload } from '../../src/game/battlefield/logistics/fieldAmmunition.js';
+
 const fid = 'faction_1';
 const dt = 0.05;
 
-function stop(t) {
+function stop(t, ammoResource = null) {
     const state = buildProceduralCampaignGameState([{ name: 'A', isHuman: false }, { name: 'B', isHuman: true }], {
         mapSeed: 'VALLEY-207', startingEra: 'modern', pixelSandbox: true, frontierFounding: true,
     });
@@ -27,9 +30,11 @@ function stop(t) {
     const own = Object.values(state.worldSites.byId).filter(s => s.ownerFactionId === fid);
     const city = own.find(s => s.kind === 'city');
     const pool = own.find(s => s.kind === 'motor_pool');
-    const stock = () => getSettlementCargoEndpoint(state, city.regionId).settlement.storage.ammunition;
+    const storage = () => getSettlementCargoEndpoint(state, city.regionId).settlement.storage;
+    const stock = () => ammunitionTotal(storage());
+    const beforeBins = Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(kind => [kind, storage()[kind]]));
     const before = stock();
-    const spawn = (role, x, y) => sim.spawnUnit({ factionId: fid, role, x, y, exactPosition: true, campaignMap: state.campaignMap });
+    const spawn = (role, x, y) => sim.spawnUnit({ factionId: fid, role, x, y, state, exactPosition: true, campaignMap: state.campaignMap });
     spawn(ROLE.CIVILIAN, pool.planeX + 0.005, pool.planeY);
     spawn(ROLE.WORKER, city.planeX + 0.008, city.planeY);
     assert.ok(queueTransportVehicleBuild(sim, state, fid, 'road', { immediate: true, chargeCost: false }).ok);
@@ -40,7 +45,7 @@ function stop(t) {
     assert.ok(result.ok, result.error);
     const { site } = result;
     const { convoy: c } = sim.dispatchSupplyConvoy(state, fid, { mode: 'road', purpose: 'supply',
-        targetX: site.planeX, targetY: site.planeY });
+        ammoResource, targetX: site.planeX, targetY: site.planeY });
     const available = () => getFactionVehicleAvailability(sim, fid, 'road').available;
     assert.equal(available(), 0);
     assert.equal(before - stock(), c.fieldCargo.amount);
@@ -49,7 +54,7 @@ function stop(t) {
     assert.equal(c.pickupOpen, true);
     const fp = getSiteFootprint(site, { campaignMap: state.campaignMap, eraIndex: 3 });
     assert.ok(siteFootprintDistance(fp, c.x, c.y) >= getRoadConvoyClearance(c));
-    return { sim, state, spawn, c, stock, before, available, pool };
+    return { sim, state, spawn, c, stock, before, beforeBins, storage, available, pool };
 }
 
 test('road supply stops at the curb, waits for visits, never fills units remotely and physically returns empty', t => {
@@ -66,7 +71,7 @@ test('road supply stops at the curb, waits for visits, never fills units remotel
         assert.equal(c.pickupOpen, true);
         assert.deepEqual([c.x, c.y, c.ammoPayload, sim.ammo[u]], [x, y, payload, 0]);
     }
-    c.ammoPayload = 0;
+    setFieldPayload(c, {});
     sim._fixedStep(dt, state);
     assert.equal(c.status, 'returning');
     assert.equal(c.pickupOpen, false);
@@ -79,8 +84,9 @@ test('road supply stops at the curb, waits for visits, never fills units remotel
 });
 
 test('a timed-out stop retains its cargo through garage loss and settles exactly once after parking', t => {
-    const { sim, state, c, spawn, stock, before, available, pool } = stop(t);
+    const { sim, state, c, spawn, stock, before, beforeBins, storage, available, pool } = stop(t, SKU.BULLET_AMMUNITION);
     const parkedAt = [c.x, c.y];
+    assert.deepEqual(Object.keys(c.fieldCargo.cargo), [SKU.BULLET_AMMUNITION]);
     const u = spawn(ROLE.RIFLEMAN, c.x + 0.01, c.y + 0.008);
     const initialPayload = c.ammoPayload;
     sim.ammo[u] = 0;
@@ -113,5 +119,8 @@ test('a timed-out stop retains its cargo through garage loss and settles exactly
     sim.pendingSocietyMutations.push({ type: 'return_field_cargo', convoyId: c.id });
     flushPendingSocietyMutations(sim, state);
     assert.equal(stock(), before - sim.maxAmmo[u] / 8);
+    for (const kind of AMMUNITION_RESOURCE_TYPES) {
+        assert.equal(storage()[kind], beforeBins[kind] - (kind === SKU.BULLET_AMMUNITION ? sim.maxAmmo[u] / 8 : 0));
+    }
     assert.equal(available(), 1);
 });

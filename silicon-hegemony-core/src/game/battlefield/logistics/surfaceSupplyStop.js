@@ -1,3 +1,4 @@
+import { ammunitionTotal, currentFieldPayload } from './fieldAmmunition.js';
 import { sendRoadConvoyToParkingLot } from './convoyRoadMotion.js';
 import { queueOrApplyMutation } from '../society/societyMutations.js';
 import { hasClearLandLine } from '../continuousPathfinding.js';
@@ -46,7 +47,7 @@ export function stepSurfaceSupplyStop(sim, state, c) {
     }
     const lastVisit = Math.max(c.pickupOpenedAtSec, c.lastPickupAtSec ?? 0, c.lastApproachAtSec ?? 0);
     c.unloadTimerSec = Math.max(0, lastVisit + IDLE_LIMIT_SEC - sim.simTimeSec);
-    if (c.ammoPayload > 0 && c.unloadTimerSec > 0) return;
+    if (ammunitionTotal(currentFieldPayload(c)) > 0 && c.unloadTimerSec > 0) return;
     beginSupplyReturn(sim, state, c);
 }
 
@@ -83,13 +84,13 @@ export function stepTerminalSupplyReturn(sim, state, c, i, dt, deferStateWrites)
 export function waitingForSupplyReturn(sim, state, c) {
     if (c.gateProgress > 0 || c.returnCargoPending || sim.simTimeSec < c.parkingRetrySec) return true;
     const pool = state.worldSites?.byId?.[c.returnParkingSiteId];
-    if (pool?.status === 'operational' && pool.ownerFactionId === c.factionId) return false;
+    if (pool?.status === 'operational' && !pool.decommission && (pool.hp ?? 1) > 0 && pool.ownerFactionId === c.factionId) return false;
     beginSupplyReturn(sim, state, c);
     return true;
 }
 
 export function finishSupplyReturn(sim, state, c, i, deferStateWrites) {
-    if (c.ammoPayload > 0 && c.fieldCargo?.reserved) {
+    if (ammunitionTotal(currentFieldPayload(c)) > 0 && c.fieldCargo?.reserved) {
         // Keep the cargo on the vehicle until the destination accepts it.
         c.returnCargoPending = true;
         queueOrApplyMutation(sim, state, { type: 'return_field_cargo', convoyId: c.id }, deferStateWrites);

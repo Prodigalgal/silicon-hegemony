@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { RESOURCE_TYPES as SKU, divideAmmunitionBudget } from '../../src/game/economyResourceCatalog.js';
+import { resolveEraIndex } from '../../src/game/eras/eraIndex.js';
 import assert from 'node:assert/strict';
 
 import { createInitialGameState } from '../../src/game/utils.js';
@@ -179,7 +181,7 @@ function createTwoIslandSandbox(seed = 'TWO-ISLAND-FERRY-01', startingEra = ERA_
     const state = engine.initializeState(raw);
     state.totalWarSandbox.settlements = indexSettlements(['r_west', 'r_east'].map((territoryId, index) => createSettlement({
         id: `settlement:${territoryId}`, factionId: sameOwner ? 'faction_1' : `faction_${index + 1}`, territoryId,
-        storage: { food: 120, wood: 60, metal: 30, stone: 30, ammunition: 60, industrial_materials: 80 },
+        storage: { food: 120, wood: 60, metal: 30, stone: 30, ...divideAmmunitionBudget(60, resolveEraIndex(startingEra)), industrial_materials: 80 },
     })));
     const raster = getBaseMapRaster(state.campaignMap);
     // 清掉随机山脉脊线，确保两岛平原完全开阔、海峡完全纯净
@@ -550,9 +552,9 @@ test('海运补给在岸上领取，返航后将余货归还同一仓库', () =>
     });
     assert.ok(dock.ok, dock.error);
     assert.ok(queueTransportVehicleBuild(sim, state, fid, 'sea', { count: 1, immediate: true, chargeCost: false }).ok);
-    const stock = () => getSettlementCargoEndpoint(state, 'r_west').settlement.storage.ammunition;
+    const stock = () => getSettlementCargoEndpoint(state, 'r_west').settlement.storage[SKU.ARROW_AMMUNITION];
     const before = stock();
-    const result = dispatchSandboxSupplyConvoy(sim, state, fid, { targetX: 0.625, targetY: 0.50, mode: 'sea', cargoScale: 0.5 });
+    const result = dispatchSandboxSupplyConvoy(sim, state, fid, { targetX: 0.625, targetY: 0.50, mode: 'sea', cargoScale: 0.5, ammoResource: SKU.ARROW_AMMUNITION });
     assert.ok(result.ok, result.error);
     const c = result.convoy;
     const onboard = c.ammoPayload;

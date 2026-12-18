@@ -168,6 +168,12 @@ export function dispatchSandboxSupplyConvoy(sim, state, factionId, {
         return { ok: false, error: '当前势力没有可用的出发主城或补给枢纽' };
     }
     const cleanPurpose = VALID_CONVOY_PURPOSES.has(purpose) ? purpose : 'supply';
+    const typedKind = isAmmunitionResource(cargoKind) ? cargoKind : null;
+    const requestedAmmo = ammoResource ?? typedKind;
+    if ((ammoResource != null && (!isAmmunitionResource(ammoResource) || (typedKind && typedKind !== ammoResource)))
+        || (!shipment && cleanPurpose === 'supply' && cargoKind != null && cargoKind !== 'ammo' && !typedKind)) {
+        return { ok: false, reason: 'invalid_ammunition_resource', error: '未知或不一致的弹药库存类别。' };
+    }
 
     let dstX = targetX == null ? NaN : Number(targetX);
     let dstY = targetY == null ? NaN : Number(targetY);
@@ -602,10 +608,6 @@ export function dispatchSandboxSupplyConvoy(sim, state, factionId, {
     const originSupplySiteId = resolvedMode === 'rail' && cleanPurpose === 'supply' && !shipment ? matchedRail?.fromCity.id : null;
     const originTerminal = state.worldSites?.byId?.[originAirbaseSiteId ?? originDockSiteId ?? originSupplySiteId];
     const paidManifest = !shipment && state.pixelSandboxEnabled && (cleanPurpose === 'supply' || cleanPurpose === 'construction');
-    const requestedAmmo = ammoResource ?? (isAmmunitionResource(cargoKind) ? cargoKind : null);
-    if (requestedAmmo != null && !isAmmunitionResource(requestedAmmo)) {
-        return { ok: false, reason: 'invalid_ammunition_resource', error: 'Unknown ammunition stock.' };
-    }
     const fieldCargo = paidManifest ? planFieldConvoyCargo(
         state, factionId, originTerminal?.regionId ?? cargoOriginId, cleanPurpose, scale, state.worldSites?.byId?.[targetSiteId], sim, cargoLimit, requestedAmmo,
     ) : null;
