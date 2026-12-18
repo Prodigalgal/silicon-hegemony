@@ -46,38 +46,49 @@ export function createTankUnitBundle() {
 }
 
 /** 18. 步兵师/守备旅战术班组（V字阵型 3 名武装士兵 + 轻型装甲指挥车） */
+export const CLASSIC_INFANTRY_BINDINGS = Object.freeze([
+    Object.freeze({ x: 0.0, z: 0.26 }),
+    Object.freeze({ x: -0.25, z: -0.02 }),
+    Object.freeze({ x: 0.25, z: -0.02 }),
+]);
+
 export function createInfantrySquadBundle() {
+    return buildInfantrySquad(false);
+}
+
+export function createClassicInfantryTravelGeometry() {
+    return buildInfantrySquad(true);
+}
+
+function buildInfantrySquad(travelDetail) {
     const primary = [];
     const secondary = [];
     const accent = [];
 
     // 3 名微缩战斗步兵（头盔 + 装甲胸挂 + 双腿 + 突击步枪 + 战术背包）
-    const soldiers = [
-        { x: 0.0, z: 0.26 },
-        { x: -0.25, z: -0.02 },
-        { x: 0.25, z: -0.02 },
-    ];
-    soldiers.forEach((s) => {
-        // 势力色军服胸甲与底座标环
-        primary.push(
+    CLASSIC_INFANTRY_BINDINGS.forEach((s) => {
+        // The existing figure torsos, base rings and shared vehicle stay in the primary mesh.
+        if (!travelDetail) primary.push(
             box(0.14, 0.18, 0.10, { x: s.x, y: 0.23, z: s.z }),
             cyl(0.11, 0.125, 0.025, 8, { x: s.x, y: 0.015, z: s.z }),
         );
         // 双腿 + 斜端突击步枪
-        secondary.push(
+        if (!travelDetail) secondary.push(
             cyl(0.032, 0.036, 0.15, 6, { x: s.x - 0.035, y: 0.085, z: s.z }),
             cyl(0.032, 0.036, 0.15, 6, { x: s.x + 0.035, y: 0.085, z: s.z }),
+        );
+        secondary.push(
             cyl(0.018, 0.020, 0.30, 6, { x: s.x + 0.065, y: 0.24, z: s.z + 0.10, rx: Math.PI * 0.44 }),
         );
-        // 钢盔 + 战术背包
-        accent.push(
+        // Moving copies use the same surfaces with their own local pivots.
+        if (!travelDetail) accent.push(
             sphere(0.068, 8, 6, { x: s.x, y: 0.37, z: s.z, sy: 0.90 }),
             box(0.10, 0.12, 0.06, { x: s.x, y: 0.24, z: s.z - 0.075 }),
         );
     });
 
-    // 后方支援轻型装甲运兵车
-    primary.push(
+    // Shared rigid scenery remains at the original squad root.
+    if (!travelDetail) primary.push(
         box(0.28, 0.14, 0.42, { x: 0, y: 0.13, z: -0.26 }),
         box(0.24, 0.09, 0.22, { x: 0, y: 0.24, z: -0.28 }),
     );
@@ -90,7 +101,16 @@ export function createInfantrySquadBundle() {
     accent.push(
         box(0.21, 0.06, 0.05, { x: 0, y: 0.24, z: -0.16 }),
     );
-    return makeBundle(primary, secondary, accent);
+    if (travelDetail) return {
+        secondary: mergeBufferGeometries(secondary),
+        accent: mergeBufferGeometries(accent),
+        leg: cyl(0.032, 0.036, 0.15, 6, { y: -0.075 }),
+        head: sphere(0.068, 8, 6, { y: 0.02, sy: 0.90 }),
+        pack: box(0.10, 0.12, 0.06, { y: -0.03, z: -0.015 }),
+    };
+    const bundle = makeBundle(primary, secondary, accent);
+    for (const geometry of Object.values(bundle)) geometry.userData.classicInfantryTravel = true;
+    return bundle;
 }
 
 /** 19. 自行重炮 / 火箭炮旅（履带底盘 + 后置装甲炮塔 + 大仰角长身管榴弹炮 + 驻锄） */

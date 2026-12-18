@@ -32,13 +32,19 @@ export function buildProceduralBinding(id, manifest) {
     return normalizeUnitRigBundle(createHumanFigure(figure.role, figure.era, options));
 }
 
+// Only an explicit source request restores geometry. A runtime caller's
+// descriptive source label is not proof that its bundle came from the factory.
+function wantsProceduralRestore(entry, request) {
+    return Boolean(request?.source === 'procedural' && entry
+        && (entry.runtimeOverride === true || (entry.source && entry.source !== 'procedural')));
+}
+
 // Build the entire batch before mutating live resources. Failed geometry never reaches a renderer.
 export function stageUnitBindings(cache, previous, next, assets = {}) {
     const staged = new Map();
     const ids = new Set(changedUnitBindings(previous, next));
     for (const [id, cfg] of Object.entries(assets ?? {})) {
-        const source = cache.get(id)?.source;
-        if (cfg?.source === 'procedural' && source && source !== 'procedural'
+        if (wantsProceduralRestore(cache.get(id), cfg)
             && ['unit_voxel', 'vehicle_tri'].includes(getProceduralAssetEntry(id)?.schema)) ids.add(id);
     }
     try {
@@ -46,7 +52,7 @@ export function stageUnitBindings(cache, previous, next, assets = {}) {
             const existing = cache.get(id);
             const entry = getProceduralAssetEntry(id);
             if (entry?.schema === 'vehicle_tri') {
-                const restore = existing?.source && existing.source !== 'procedural' && assets?.[id]?.source === 'procedural';
+                const restore = wantsProceduralRestore(existing, assets?.[id]);
                 const bundle = restore || !existing ? entry.factory() : existing.bundle;
                 if (restore || !existing) staged.set(id, { source: 'procedural', schema: entry.schema, bundle, url: null, updatedAt: Date.now() });
                 checkFormationSockets(bundle, next.unitPresentation?.[id]);
