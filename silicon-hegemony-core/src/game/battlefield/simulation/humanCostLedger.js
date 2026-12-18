@@ -5,7 +5,7 @@ import { getBaseMapRaster } from '../../sovereignty/sovereigntyRaster.js';
 import { BATTLEFIELD_ROLES as ROLE, SOCIETY_TASK_STATES as TASK } from '../battlefieldCatalog.js';
 import { getSettlementCargoEndpoint } from '../logistics/settlementCargo.js';
 import { medicalRouteRevision } from './medicalRoutes.js';
-import { activeAdmissionDestinations } from './medicalAdmissionCommitments.js';
+import { activeAdmissionDestinations, operationalHospital } from './medicalAdmissionCommitments.js';
 
 const MAX_EVENTS_PER_FACTION = 48;
 const RECOVERY_SAMPLE_SECONDS = 12;
@@ -87,7 +87,7 @@ function activeHospitalCapacity(sim, state, factionId, territoryId) {
         if (site.kind !== WORLD_SITE_KINDS.HOSPITAL || site.ownerFactionId !== factionId
             || (territoryId && territoryId !== site.regionId)) continue;
         const node = hubs[site.regionId] ??= { open: 0, beds: 0, occupied: 0, incoming: 0, medicine: 0, food: 0 };
-        if (site.status === 'operational' && site.hp > 0 && !site.decommission) {
+        if (operationalHospital(site)) {
             node.open++;
             node.beds += (site.level ?? 1) * 3;
         }
