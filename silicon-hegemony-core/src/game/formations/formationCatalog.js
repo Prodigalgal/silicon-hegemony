@@ -11,6 +11,7 @@ export const FORMATION_BRANCHES = Object.freeze({
     ARTILLERY_BRIGADE: 'artillery_brigade',
     AIR_DEFENSE_BRIGADE: 'air_defense_brigade',
     MISSILE_BRIGADE: 'missile_brigade',
+    HEAVY_EVENT_CARRIER: 'heavy_event_carrier',
     LOGISTICS_CORPS: 'logistics_corps',
     RECON_WING: 'recon_wing',
     GARRISON_BRIGADE: 'garrison_brigade',
@@ -142,6 +143,16 @@ export const FORMATION_BRANCH_PROFILES = Object.freeze({
         ammoCost: 36,
         trainDurationMs: 13000,
         upkeepMoneyPerTick: 12,
+    }),
+    [FORMATION_BRANCHES.HEAVY_EVENT_CARRIER]: Object.freeze({
+        id: FORMATION_BRANCHES.HEAVY_EVENT_CARRIER, entityType: VEHICLE_ENTITY_TYPES.HEAVY_EVENT_CARRIER,
+        symbolKey: 'logistics', codePrefix: 'HC', zhTitle: '重型导弹发射车', enTitle: 'Heavy Missile Carrier',
+        role: 'board_event_carrier', domain: 'land', gameUseCapacity: 1, factoryKind: 'vehicle_factory',
+        capabilityZh: '每次装载可行动一次，耗尽后可在车辆工厂补给', capabilityEn: 'One map action per load; resupply at a vehicle factory',
+        minEraIndex: 3, productionFacility: 'militaryFactory', baseStrength: 1,
+        maxAp: 2, apRegenPerCycle: 0, hp: ENTITY_DEFAULT_STATS[VEHICLE_ENTITY_TYPES.HEAVY_EVENT_CARRIER].hp,
+        deployCostMoney: 520, manpowerCost: 800, materialsCost: 50, fuelCost: 6,
+        ammoCost: 0, trainDurationMs: 11500, upkeepMoneyPerTick: 4,
     }),
     [FORMATION_BRANCHES.LOGISTICS_CORPS]: Object.freeze({
         id: FORMATION_BRANCHES.LOGISTICS_CORPS,
@@ -472,6 +483,7 @@ export function listPlayerDeployableFormationProfiles() {
         FORMATION_BRANCH_PROFILES[FORMATION_BRANCHES.STRATEGIC_SHIP],
         FORMATION_BRANCH_PROFILES[FORMATION_BRANCHES.HELICOPTER_WING],
         FORMATION_BRANCH_PROFILES[FORMATION_BRANCHES.RECON_WING],
+        FORMATION_BRANCH_PROFILES[FORMATION_BRANCHES.HEAVY_EVENT_CARRIER],
         FORMATION_BRANCH_PROFILES[FORMATION_BRANCHES.LOGISTICS_CORPS],
     ];
 }

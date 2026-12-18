@@ -19,6 +19,7 @@ import { createDetailCursor, resolveDetailActions, sampleActorDetail, readDetail
 import * as THREE from 'three';
 import { isAirFormation, isFormationEntity, isNavalFormation, isPhysicalStrategicUnit } from '@silicon-hegemony/core/game/formations/formationCatalog.js';
 import { VEHICLE_ENTITY_TYPES } from '@silicon-hegemony/core/game/totalWarSandboxSchema.js';
+import { boardPieceChargeVersion } from '@silicon-hegemony/core/game/formations/boardPieceCharge.js';
 import { resolveFormationAnchorPlane } from '@silicon-hegemony/core/strategic/strategicMapFlagsRenderer.js';
 import {
     LAND_SEAM_BASE_Y,
@@ -44,10 +45,13 @@ import { followAircraftCourse } from './airFormationPose.js';
 import { captureDeckFrame, followFlightDeck } from './flightDeckPose.js';
 import { buildAirfieldParkingRoster } from '@silicon-hegemony/core/game/missions/airNaval/airfieldParking.js';
 
+const BOARD_CONFIRM_COLOR = new THREE.Color('#bbbff4');
+const SPENT_BOARD_COUNTER = new THREE.Matrix4().makeScale(0, 0, 0);
 const MAX_UNITS_PER_BUCKET = 96;
 const ACTIVE_MISSION_STATUSES = new Set(['queued', 'preparing', 'running', 'paused']);
 const BUCKET_KEYS = Object.freeze(['infantry', 'armor', 'artillery', 'support', 'aircraft', 'naval']);
 const SPECIALIZED_MODELS = Object.freeze({
+    [VEHICLE_ENTITY_TYPES.HEAVY_EVENT_CARRIER]: { assetId: TACTICAL_UNIT_ASSET_IDS.BOARD_EVENT_CARRIER, family: 'support' },
     [VEHICLE_ENTITY_TYPES.FIGHTER_AIRCRAFT]: { assetId: TACTICAL_UNIT_ASSET_IDS.AIRCRAFT, family: 'aircraft' },
     [VEHICLE_ENTITY_TYPES.CARRIER_FIGHTER]: { assetId: TACTICAL_UNIT_ASSET_IDS.CARRIER_FIGHTER, family: 'aircraft' },
     [VEHICLE_ENTITY_TYPES.BOMBER_AIRCRAFT]: { assetId: TACTICAL_UNIT_ASSET_IDS.BOMBER, family: 'aircraft' },
@@ -369,7 +373,8 @@ export class WebglUnitsLayer {
         const def = this._bucketDefinitions[family];
         const assetId = specializedAssetId || def.assetId;
         const bundle = this.assetRegistry.acquireGeometryBundle(assetId);
-        const metric = getMetricGeometryScale(bundle, assetId, MODEL_GEOMETRY_SLOTS);
+        const scaleId = assetId === TACTICAL_UNIT_ASSET_IDS.BOARD_EVENT_CARRIER ? TACTICAL_UNIT_ASSET_IDS.SUPPORT : assetId;
+        const metric = getMetricGeometryScale(bundle, scaleId, MODEL_GEOMETRY_SLOTS);
         const makeInst = (geo, mat) => {
             const mesh = new THREE.InstancedMesh(geo, mat, MAX_UNITS_PER_BUCKET);
             mesh.count = 0;
@@ -704,6 +709,7 @@ export class WebglUnitsLayer {
             if (item.model && !this.buckets[modelKey]) this._initBucket(modelKey, item.bucketKey, item.model.assetId);
             const bucket = this.buckets[modelKey];
             if (!bucket || bucket.count >= MAX_UNITS_PER_BUCKET) continue;
+            const isBoardPiece = bucket.assetId === TACTICAL_UNIT_ASSET_IDS.BOARD_EVENT_CARRIER;
 
             const anchor = item.anchor;
             const reg = anchor.anchorRegionId ? regionsById[anchor.anchorRegionId] : null;
@@ -954,7 +960,7 @@ export class WebglUnitsLayer {
                 const turnHeel = Math.max(-0.12, Math.min(0.12, (pose.turnRate ?? 0) * (pose.navalSpeed ?? 0) * 0.055));
                 rollZ += Math.sin(swell * 0.82) * sea.roll * surfaceMotion + turnHeel;
                 pitchX = (pose.divePitch ?? 0) + Math.cos(swell * 0.86) * sea.pitch * surfaceMotion * (movingAnim ? 1 : 0.40);
-            } else if (movingAnim || (isPaused && anchor.isMoving)) {
+            } else if (!isBoardPiece && (movingAnim || (isPaused && anchor.isMoving))) {
                 bobY = Math.abs(Math.sin(phase)) * 0.034 * unitScale;
                 pitchX = Math.sin(phase) * 0.032;
             }
@@ -1005,6 +1011,34 @@ export class WebglUnitsLayer {
                 pose.shownDetailId=service?.id??(basic?cursor.id:null);
                 pose.shownDetailCue=service?.cue??(basic?cursor.cue:null);
                 if (gesture) {pitchX+=gesture.pitch;rollZ+=gesture.roll;bobY+=metresToWorld((gesture.heave??0)*8);}
+            } else if (isBoardPiece) {
+                const production = item.formation?.metadata?.producedAtMs;
+                if (pose.boardSim !== battlefieldSim || pose.boardProduction !== production) {
+                    pose.boardSim = battlefieldSim;
+                    pose.boardProduction = production;
+                    pose.detailCursor = null;
+                    pose.detailPose = null;
+                    pose.previousBoardUses = null;
+                    pose.previousBoardVersion = null;
+                    pose.boardCueSec = 0;
+                }
+                // Reuse ground presentation for observed travel only. The counter
+                // and the game action are not inputs to this cosmetic chassis pose.
+                const snap = pose.detailSettings ??= {};
+                snap.palette = bucket.detailPalette ??= resolveDetailActions({ entityKind: 'formation', assetId: bucket.assetId });
+                snap.moving = pose.isPhysicallyMoving; snap.grounded = true;
+                snap.worldX = pose.wx; snap.worldZ = pose.wz; snap.height = pose.wy; snap.yaw = pose.yaw;
+                snap.turnRate = snap.moving ? pose.turnRate : 0;
+                snap.reducedMotion = limitDetails;
+                snap.protectedPose = battlefieldSim?.equipmentCrews?.get(item.id)?.accessOpen > .01;
+                const cursor = pose.detailCursor ??= createDetailCursor();
+                if (!isPaused || limitDetails || snap.protectedPose) {
+                    pose.detailPose = sampleActorDetail(snap, item.id, battlefieldSim?.simTimeSec, cursor);
+                }
+                const gesture = pose.detailPose;
+                pose.shownDetailId = gesture ? cursor.id : null;
+                pose.shownDetailCue = gesture ? cursor.cue : null;
+                if (gesture) { pitchX += gesture.pitch; rollZ += gesture.roll; }
             } else if (bucket.assetId === TACTICAL_UNIT_ASSET_IDS.HELICOPTER && physicalFlightPose) {
                 const crew = battlefieldSim?.equipmentCrews?.get(item.id);
                 const locked = item.mission?.status !== 'running' || crew?.accessOpen > .01 || crew?.prevAccessOpen > .01;
@@ -1060,7 +1094,10 @@ export class WebglUnitsLayer {
             const idx = bucket.count;
             bucket.primary.setMatrixAt(idx, dummy.matrix);
             bucket.secondary.setMatrixAt(idx, dummy.matrix);
-            bucket.accent.setMatrixAt(idx, dummy.matrix);
+            const spentCounter = isBoardPiece
+                && bucket.accent.geometry?.userData?.isBoardCounter === true
+                && item.formation?.metadata?.gameUsesLeft !== 1;
+            bucket.accent.setMatrixAt(idx, spentCounter ? SPENT_BOARD_COUNTER : dummy.matrix);
             if (bucket.assetId === TACTICAL_UNIT_ASSET_IDS.INFANTRY) {
                 const route = bucket.classicTravelBinding
                     ? classicFigureRoute(item, humanFactionId, territories, campaignMap, limitDetails, onlySpecialized) : null;
@@ -1100,6 +1137,20 @@ export class WebglUnitsLayer {
                     (g / 255) * 0.72 + 0.08,
                     (b / 255) * 0.72 + 0.07,
                 );
+            }
+            if (isBoardPiece) {
+                // Only a live one-version consumption flashes. A different save or refill does not replay it.
+                const remaining = item.formation?.metadata?.gameUsesLeft === 1 ? 1 : 0;
+                const version = boardPieceChargeVersion(item.formation);
+                if (!isPaused && !limitDetails && pose.previousBoardUses === 1 && remaining === 0
+                    && version !== null && version === pose.previousBoardVersion + 1) pose.boardCueSec = 0.65;
+                pose.previousBoardUses = remaining;
+                pose.previousBoardVersion = version;
+                if (remaining || limitDetails || isPaused) pose.boardCueSec = 0;
+                if (pose.boardCueSec > 0) {
+                    this.tmpColor.lerp(BOARD_CONFIRM_COLOR, Math.min(1, pose.boardCueSec / 0.65) * 0.55);
+                    pose.boardCueSec = Math.max(0, pose.boardCueSec - safeDt * speedScale);
+                }
             }
             bucket.primary.setColorAt(idx, this.tmpColor);
             if (item.formation) {

@@ -30,6 +30,7 @@ const groundRoles = new Set(Object.values(ROLE));
 const vehicleRoles = new Set([ROLE.TANK, ROLE.CHARIOT, ROLE.ARTILLERY, ROLE.AA_VEHICLE, ROLE.SAM_VEHICLE, ROLE.ANTI_TANK_GUN, ROLE.HOWITZER]);
 const formations = new Map([
     [T.INFANTRY,P.foot],[T.ARMOR,P.road],[T.ARTILLERY,P.road],[T.SUPPORT,P.road],[T.MOBILE_MISSILE_LAUNCHER,P.road],
+    [T.BOARD_EVENT_CARRIER,P.road],
     [T.AIRCRAFT,P.air],[T.CARRIER_FIGHTER,P.air],[T.BOMBER,P.air],[T.HELICOPTER,P.air],
     [T.NAVAL,P.sea],[T.STRATEGIC_SHIP,P.sea],[T.DESTROYER,P.sea],[T.SUBMARINE,P.sea],[T.CARRIER,P.sea],[T.ANTI_SUBMARINE_SHIP,P.sea]
 ]);

@@ -6,6 +6,7 @@ import { isStrategicLauncherEntity } from '@silicon-hegemony/core/game/strategic
 import { formationSelected, formationSelectionToggled } from '@silicon-hegemony/core/store/gameSlice.js';
 import { canCancelTransfer } from '@silicon-hegemony/core/game/missions/airNaval/formationAirOperations.js';
 import { CarrierTransfer } from './CarrierTransfer.jsx';
+import { BoardPieceChargeControl } from './BoardPieceChargeControl.jsx';
 
 const flightPhases = {
     parked: ['停机', 'Parked'], takeoff_roll: ['起飞滑跑', 'Takeoff roll'], climb: ['爬升', 'Climb'],
@@ -84,6 +85,8 @@ export function TerritoryPhysicalUnits({ units, activeFaction, entities, mission
                             {english ? 'Deck stand ' : '甲板机位 '}{unit.deckBay}
                             {unit.deckAvailable ? (english ? ' · Folded' : ' · 折翼停放') : (english ? ' · Underway' : ' · 随舰航行')}
                         </Typography>}
+                        {unit.type === 'heavy_event_carrier' && <BoardPieceChargeControl entity={entities[unit.id]}
+                            english={english} disabled={submitting || !playerOwned || territories[unit.territoryId]?.owner !== unit.factionId} />}
                         {selected && playerOwned && unit.hull && <Typography variant="caption" display="block" color="text.secondary">
                             {english ? 'Hull' : '船体'} {unit.hull.lengthMetres} × {unit.hull.beamMetres} m
                             {english ? ' · Draft ' : ' · 吃水 '}{unit.hull.draftMetres} m
