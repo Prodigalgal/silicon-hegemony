@@ -810,6 +810,7 @@ test('8. 飞机严格仅从机场起飞降落 + 空投降落伞物资箱返航�
         targetY: dropY,
         mode: 'air',
         purpose: 'supply',
+        ammoResource: RESOURCE_TYPES.BULLET_AMMUNITION,
         cargoScale: 1.4,
     });
     assert.equal(dropRes.ok, true);
