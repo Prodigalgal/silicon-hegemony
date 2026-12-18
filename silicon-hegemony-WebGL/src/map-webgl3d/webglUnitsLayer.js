@@ -2,6 +2,8 @@ import { AIRCRAFT_MOTION_PROFILES, SHIP_MOTION_PROFILES } from '@silicon-hegemon
 
 import { hasQualifiedFormationDetail, sampleFormationService } from '../assets/animation/actionDetails/formationService.js';
 import { sampleRotorFormationDetail } from '../assets/animation/actionDetails/rotorFormation.js';
+import { classicFigureRoute, sampleClassicFigureTravel } from '../assets/animation/actionDetails/classicInfantryTravel.js';
+import { createClassicInfantryRig, disposeClassicInfantryRig, finishClassicInfantryRig, writeClassicInfantryRig } from './classicInfantryRig.js';
 import { largeWingDetailAllowed, sampleLargeWingDetail } from '../assets/animation/actionDetails/largeWingFormation.js';
 
 import { createDetailCursor, resolveDetailActions, sampleActorDetail, readDetailProfile } from './units/roleActionDetails.js';
@@ -272,6 +274,7 @@ export class WebglUnitsLayer {
             const replaced = new Set(assetIds);
             for (const [key, bucket] of Object.entries(this.buckets)) {
                 if (replaced.has(bucket.assetId)) {
+                    disposeClassicInfantryRig(bucket.classicInfantryRig);
                     this._initBucket(key, bucket.family, bucket.formations ? bucket.assetId : null);
                     for (const name of MODEL_GEOMETRY_SLOTS) {
                         const mesh = bucket[name];
@@ -476,6 +479,10 @@ export class WebglUnitsLayer {
         if (!enabled || !regionsById) {
             for (const b of Object.values(this.buckets)) {
                 for (const slot of MODEL_GEOMETRY_SLOTS) if (b[slot]) b[slot].count = 0;
+                if (b.classicInfantryRig) {
+                    b.classicInfantryRig.count = 0;
+                    finishClassicInfantryRig(b.classicInfantryRig);
+                }
                 b.count = 0;
                 if (b.formations) b.formations.length = 0;
             }
@@ -677,6 +684,7 @@ export class WebglUnitsLayer {
         // 重置计数
         for (const bucket of Object.values(this.buckets)) {
             bucket.count = 0;
+            if (bucket.classicInfantryRig) bucket.classicInfantryRig.count = 0;
             if (bucket.formations) bucket.formations.length = 0;
         }
 
@@ -1050,6 +1058,18 @@ export class WebglUnitsLayer {
             bucket.primary.setMatrixAt(idx, dummy.matrix);
             bucket.secondary.setMatrixAt(idx, dummy.matrix);
             bucket.accent.setMatrixAt(idx, dummy.matrix);
+            if (bucket.assetId === TACTICAL_UNIT_ASSET_IDS.INFANTRY) {
+                const route = bucket.primary.geometry.userData.classicInfantryTravel === true
+                    ? classicFigureRoute(item, humanFactionId, territories, campaignMap, limitDetails, onlySpecialized) : null;
+                if (route || pose.classicInfantryCursor) {
+                    const detail = sampleClassicFigureTravel(pose.classicInfantryCursor ??= {}, item, route,
+                        pose.isPhysicallyMoving, isPaused, pose.turnRate);
+                    if (detail) {
+                        bucket.classicInfantryRig ??= createClassicInfantryRig(this.group, bucket, MAX_UNITS_PER_BUCKET);
+                        writeClassicInfantryRig(bucket, idx, dummy.matrix, detail);
+                    }
+                }
+            }
             if (bucket.hasParts) {
                 const targetRegion = regionsById[item.mission?.targetTerritoryId];
                 const [tx, , tz] = targetRegion ? planeToWorld(targetRegion.planeX, targetRegion.planeY) : [pose.wx, 0, pose.wz];
@@ -1110,6 +1130,7 @@ export class WebglUnitsLayer {
                     }
                 }
             }
+            finishClassicInfantryRig(b.classicInfantryRig);
             totalRendered += b.count;
         }
 
