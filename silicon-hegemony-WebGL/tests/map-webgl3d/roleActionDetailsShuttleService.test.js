@@ -4,7 +4,7 @@ import { Worker } from 'node:worker_threads';
 import { Scene } from 'three';
 import { captureBattlefieldSnapshot } from '@silicon-hegemony/core/game/battlefield/simulation/battlefieldSnapshot.js';
 import {
-    civicShuttleReceipts, requestCivicRoadShuttle, stepCivicRoadShuttles,
+    civicShuttleReceipts, getCivicRoadShuttles, requestCivicRoadShuttle, stepCivicRoadShuttles,
 } from '@silicon-hegemony/core/game/battlefield/logistics/civicRoadShuttle.js';
 import { openCivicRoadShuttleFixture } from '../../../silicon-hegemony-core/tests/fixtures/civicRoadShuttleFixture.mjs';
 import { buildSiteGroundworks } from '../../src/map-webgl3d/sites/webglSiteGroundworks.js';
@@ -81,6 +81,14 @@ function runLeg(f, kind, back, views, prefs) {
         withAssistant: kind.assisted,
     });
     assert.ok(order.ok, JSON.stringify(order));
+    // The authority chooses the closest eligible residents at this departure
+    // point. The reverse leg can pick locals instead of the outbound passengers.
+    const service = getCivicRoadShuttles(sim).find(c => c.id === order.id);
+    assert.ok(service);
+    const riders = service.people.map(({ index, uid }) => ({ index, uid }));
+    assert.equal(riders.length, 2);
+    assert.equal(new Set(riders.map(p => p.uid)).size, 2);
+    if (kind.assisted) assert.equal(service.people.filter(p => p.assisted).length, 1);
     const replica = { isLocalWorkerReplica: true, simTimeSec: sim.simTimeSec };
     const shown = new Set(), ramps = new Set();
     let lastId, lastStart, consecutive = 0, checkedPause = false, loaded = false, finished = false;
@@ -105,8 +113,11 @@ function runLeg(f, kind, back, views, prefs) {
         if (stats[0].ramps > 0) ramps.add(row.shuttlePhase);
         if (row.shuttlePhase === 'driving') {
             assert.equal(row.carriedUnitCount, 2);
-            assert.equal(sim.embarkedFerryId[f.rider], order.id);
-            assert.equal(sim.embarkedFerryId[f.companion], order.id);
+            for (const { index, uid } of riders) {
+                assert.ok(sim.alive[index]);
+                assert.equal(sim.unitUid[index], uid);
+                assert.equal(sim.embarkedFerryId[index], order.id);
+            }
             loaded = true;
         }
         const tilt = verifyFrame(views, stats, row, kind);
@@ -135,14 +146,18 @@ function runLeg(f, kind, back, views, prefs) {
     const receipt = civicShuttleReceipts(sim).find(r => r.id === order.id);
     assert.deepEqual([receipt?.phase, receipt?.count, receipt?.paid, receipt?.arrivedAsPlanned],
         ['completed', 2, kind.slot === 0 ? 0 : 1, true]);
-    assert.equal(sim.embarkedFerryId[f.rider], -1);
-    assert.equal(sim.embarkedFerryId[f.companion], -1);
-    return shown;
+    for (const { index, uid } of riders) {
+        assert.ok(sim.alive[index]);
+        assert.equal(sim.unitUid[index], uid);
+        assert.equal(sim.embarkedFerryId[index], -1);
+        assert.equal(sim.passengerTransfersByUnit.has(index), false);
+    }
+    return { shown, roster: new Set(riders.map(p => p.uid)) };
 }
 
 for (const kind of CASES) test(kind.skin + ' visible actions on a legal civic passenger round trip', t => {
     const prefs = preferences(t);
-    const f = openCivicRoadShuttleFixture(kind.era, kind.assisted);
+    const f = openCivicRoadShuttleFixture(kind.era, kind.assisted, { sessionId: 'bf_civic_shuttle_action_' + kind.era });
     t.after(f.dispose);
     const terrain = buildContinuousPixelSandboxGeometry(f.state.campaignMap);
     t.after(() => { terrain.terrainGeom.dispose(); terrain.borderGeom.dispose(); terrain.coastGeom.dispose(); });
@@ -151,10 +166,12 @@ for (const kind of CASES) test(kind.skin + ' visible actions on a legal civic pa
     const views = PROFILES.map(() => ({ scene: new Scene(), sampleSurfaceElev: works.sampleElev }));
     t.after(() => views.forEach(disposeCivicShuttleDisplay));
     const outward = runLeg(f, kind, false, views, prefs);
-    // The same two residents use the reverse route after really leaving the first vehicle.
+    // Issue a new public dispatch in the reverse direction after the first vehicle unloaded.
     const home = runLeg(f, kind, true, views, prefs);
-    const seen = new Set([...outward, ...home]);
-    t.diagnostic(JSON.stringify({ era: kind.era, outbound: outward.size, home: home.size, union: seen.size, ids: [...seen].sort() }));
+    const seen = new Set([...outward.shown, ...home.shown]);
+    const returningRiders = [...home.roster].filter(uid => outward.roster.has(uid)).length;
+    t.diagnostic(JSON.stringify({ era: kind.era, outbound: outward.shown.size, home: home.shown.size,
+        union: seen.size, returningRiders, ids: [...seen].sort() }));
     // Lower bounds permit future improvements. The controlled COURSE in the other
     // suite tests broader motion capabilities, not what passengers see on this route.
     assert.ok(seen.size >= kind.min, kind.era + ': ' + [...seen].join(', '));
@@ -163,7 +180,7 @@ for (const kind of CASES) test(kind.skin + ' visible actions on a legal civic pa
 // A separate wire-level check would fail if the shipped Worker stopped attaching
 // the public shuttle rows, even with both projection helpers still working.
 test('the shipping Worker entry restores and publishes the boarded civilian shuttle', async t => {
-    const f = openCivicRoadShuttleFixture('modern', false);
+    const f = openCivicRoadShuttleFixture('modern', false, { sessionId: 'bf_civic_shuttle_action_worker' });
     t.after(f.dispose);
     const { sim, state } = f;
     const order = requestCivicRoadShuttle(sim, state, OWNER, {
