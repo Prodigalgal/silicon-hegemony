@@ -12,6 +12,7 @@ const legRoot = new Matrix4();
 export function bindDraftCart(layer, bundle, capacity) {
     const anim = layer._cartAnimAttr = createAnimStateAttribute(capacity);
     const wheels = layer._cartWheelAttr = createAnimStateAttribute(capacity);
+    bundle.secondary.setAttribute('aDraftAccent', layer._draftAccent = createAnimStateAttribute(capacity));
     const legs = layer._draftLegs = Array.from({ length: 4 }, () => createAnimStateAttribute(capacity));
     const turns = layer._draftTurns = [createAnimStateAttribute(capacity), createAnimStateAttribute(capacity)];
     const soles = layer._draftSoles = [createAnimStateAttribute(capacity), createAnimStateAttribute(capacity)];
@@ -36,7 +37,7 @@ export function roadMotionAmount(c) {
     return Number.isFinite(c.moveSpeedRatio) ? Math.max(0, Math.min(1, c.moveSpeedRatio)) : 1;
 }
 
-export function writeDraftCart(layer, index, chassis, scale, convoy, speed, alpha, plane, waitingForDriver, crew) {
+export function writeDraftCart(layer, index, chassis, scale, convoy, speed, alpha, plane, waitingForDriver, crew, detail, animation) {
     legRoot.multiplyMatrices(chassis, mount);
     layer.cartHorseLegsAMesh.setMatrixAt(index, legRoot);
     layer.cartHorseLegsBMesh.setMatrixAt(index, legRoot);
@@ -48,6 +49,10 @@ export function writeDraftCart(layer, index, chassis, scale, convoy, speed, alph
     const legs = layer._draftLegs;
     const driver = crew?.cartScale ? 2 + benchEase(driverTime(crew.members[0], alpha), 0.90, 1) : waitingForDriver ? 1 : 0;
     layer._cartAnimAttr.setXYZW(index, phase, speed, driver, ANIM_ACTION_MODES.DRAW_CART);
+    const gaze = animation?.gaze ?? 1, gesture = animation?.gesture ?? 1;
+    if (detail) layer._draftAccent.setXYZW(index, gaze ? detail[0]*gaze : 0, gaze ? detail[1]*gaze : 0,
+        gaze ? detail[2]*gaze : 0, gesture ? detail[3]*gesture : 0);
+    else layer._draftAccent.setXYZW(index, 0, 0, 0, 0);
     const soles = layer._draftSoles;
     solveDraftLeg(legs[0], turns[0], index, phase, speed, true, true, plane, curvature, soles[0]);
     solveDraftLeg(legs[1], turns[0], index, phase, speed, false, false, plane, curvature, soles[0]);
@@ -70,6 +75,7 @@ export function writeDraftCart(layer, index, chassis, scale, convoy, speed, alph
 export function commitDraftCart(layer, count) {
     commitAnimStateRange(layer._cartAnimAttr, count);
     commitAnimStateRange(layer._cartWheelAttr, count);
+    commitAnimStateRange(layer._draftAccent, count);
     for (const leg of layer._draftLegs) commitAnimStateRange(leg, count);
     for (const turn of layer._draftTurns) commitAnimStateRange(turn, count);
     for (const sole of layer._draftSoles) commitAnimStateRange(sole, count);

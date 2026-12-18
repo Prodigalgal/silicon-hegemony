@@ -133,6 +133,9 @@ export function initMeshes(convoyLayer) {
     convoyLayer.cartAccentMesh = makeInst(cartBundle.accent, cartAccentMat, MAX_CONVOYS_PER_MODE, 6);
     const legMat = applyLimbRigShader(cartWoodHorseMat.clone(), limbTimeUniform);
     legMat.defines = { ...legMat.defines, VOXEL_DRAFT_CONTACT: 1 };
+    // Only the merged head/tack/tail mesh needs an extra instance attribute. The leg shader is unchanged.
+    cartWoodHorseMat.defines = { ...cartWoodHorseMat.defines, VOXEL_DRAFT_ACCENTS: 1 };
+    cartWoodHorseMat.defaultAttributeValues.aDraftAccent = [0, 0, 0, 0];
     convoyLayer.cartHorseLegsAMesh = makeInst(cartBundle.horseLegsA, legMat, MAX_CONVOYS_PER_MODE, 6);
     convoyLayer.cartHorseLegsBMesh = makeInst(cartBundle.horseLegsB, legMat, MAX_CONVOYS_PER_MODE, 6);
     convoyLayer.cartCargoGrainMesh = makeInst(cartBundle.cargoGrain, cartCargoMat, MAX_CONVOYS_PER_MODE, 6);

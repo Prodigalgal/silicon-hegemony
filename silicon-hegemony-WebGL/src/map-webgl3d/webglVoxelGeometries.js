@@ -238,6 +238,7 @@ export function createVoxelWoodenCartBundle() {
         { x: 0, y: 0.38, z: 0.40, w: 0.075, h: 0.26, d: 0.075, rx: 0.42, color: 0x281308, limb: LIMB_IDS.HORSE_TAIL, pivot: horseTailPv, amp: 0.85 },
     ];
     const secondary = mergeColoredPrimitives(cartAndHorseSpecs);
+    secondary.userData.draftTransportDetailRig = true;
 
     const horseLegsA = draftLegPair(true);
     const horseLegsB = draftLegPair(false);

@@ -147,7 +147,7 @@ export function commitAnimStateRange(animStateAttr, count) {
  */
 export function evaluateVoxelLimbTransform(pos, pivot, meta, animState, timeSec = 0, {
     joint = [0, 0, 0, 0], rig = [0, 0, 0, 0], controls = [0, 0], mount = null,
-    leftFoot = null, rightFoot = null, instanceScales = [1, 1, 1], armReach = null, draftContact = null, draftSole = null,
+    leftFoot = null, rightFoot = null, instanceScales = [1, 1, 1], armReach = null, draftContact = null, draftSole = null, draftAccent = null,
 } = {}) {
     const px = pivot[0] || 0;
     const py = pivot[1] || 0;
@@ -205,7 +205,7 @@ export function evaluateVoxelLimbTransform(pos, pivot, meta, animState, timeSec 
     const kneeDrop = meta[3] || 0;
     const draft = animState[3] === ANIM_ACTION_MODES.DRAW_CART;
     if (draft && (limbId === LIMB_IDS.LEFT_ARM || limbId === LIMB_IDS.RIGHT_ARM || limbId === LIMB_IDS.HORSE_HEAD)) {
-        return evaluateDraftHarness(pos, pivot, joint, limbId, animState, timeSec);
+        return evaluateDraftHarness(pos, pivot, joint, limbId, animState, timeSec, draftAccent);
     }
     if (draft && limbId >= LIMB_IDS.HORSE_FL && limbId <= LIMB_IDS.HORSE_BR) {
         const front = limbId <= LIMB_IDS.HORSE_FR;
@@ -447,6 +447,7 @@ export function evaluateVoxelLimbTransform(pos, pivot, meta, animState, timeSec 
     }
 
     ({ rx, ry, rz, kneeRx } = refineBipedPose(limbId, mode, act, moveBlend, phase, rig[1], { rx, ry, rz, kneeRx }));
+    if (draft && limbId === LIMB_IDS.HORSE_TAIL) rx += draftAccent?.[3] ?? 0;
     if (limbId === LIMB_IDS.HEAD) {
         ry += controls[2] ?? 0;
         rx += controls[3] ?? 0;

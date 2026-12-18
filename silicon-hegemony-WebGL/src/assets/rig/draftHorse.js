@@ -15,16 +15,25 @@ export const REIN_PEG = [0.14, 0.545, 0.244];
 export const REIN_GRIP = [0.102, 0.659, 0.34];
 
 // One end travels with the hand and the other with the cheek strap.
-export function evaluateDraftHarness(pos, pivot, joint, limb, anim, time) {
+export function evaluateDraftHarness(pos, pivot, joint, limb, anim, time, accent) {
     const [phase, moving] = anim;
-    const nod = (0.055 + Math.sin(phase - 0.65) * 0.15) * moving + (1 - moving) * Math.sin(time * 1.9) * 0.045;
+    const nod = (0.055 + Math.sin(phase - 0.65) * 0.15) * moving + (1 - moving) * Math.sin(time * 1.9) * 0.045 + (accent?.[0] ?? 0);
     const pull = (0.038 * Math.sin(phase - 0.88) + (limb === L.LEFT_ARM ? 1 : -1) * 0.017 * Math.cos(phase)) * moving;
     const rotated = (point, angle) => {
         const y = pos[1] - point[1], z = pos[2] - point[2];
         return [pos[0], point[1] + y * Math.cos(angle) - z * Math.sin(angle),
             point[2] + y * Math.sin(angle) + z * Math.cos(angle)];
     };
-    if (limb === L.HORSE_HEAD) return rotated(pivot, nod);
+    const atCheek = center => {
+        const p = rotated(center, nod);
+        const yaw = accent?.[1] ?? 0, roll = accent?.[2] ?? 0;
+        if (!yaw && !roll) return p;
+        const dx=p[0]-center[0], dy=p[1]-center[1], dz=p[2]-center[2];
+        const x=dx*Math.cos(roll)-dy*Math.sin(roll);
+        return [center[0]+x*Math.cos(yaw)+dz*Math.sin(yaw), center[1]+dx*Math.sin(roll)+dy*Math.cos(roll),
+            center[2]+dz*Math.cos(yaw)-x*Math.sin(yaw)];
+    };
+    if (limb === L.HORSE_HEAD) return atCheek(pivot);
     const atHand = rotated(pivot, pull);
     if (joint[3] !== -2) return atHand;
     if (anim[2] >= 2) {
@@ -36,7 +45,7 @@ export function evaluateDraftHarness(pos, pivot, joint, limb, anim, time) {
     }
     const { reinStart, reinEnd } = DRAFT_HORSE;
     const t = Math.max(0, Math.min(1, (pos[2] - reinStart) / (reinEnd - reinStart)));
-    const atHead = rotated(joint, nod);
+    const atHead = atCheek(joint);
     return atHand.map((v, i) => v + t * (atHead[i] - v));
 }
 
@@ -74,12 +83,30 @@ export const DRAFT_LEG_GLSL = /* glsl */ `
 attribute vec4 aDraftContact;
 attribute vec4 aDraftSole;
 #endif
+#ifdef VOXEL_DRAFT_ACCENTS
+attribute vec4 aDraftAccent;
+#endif
+vec3 rotateDraftCheek(vec3 v, float nod, float weight) {
+    v = voxelRotX(v, nod);
+#ifdef VOXEL_DRAFT_ACCENTS
+    if (weight > 0.0 && (aDraftAccent.y != 0.0 || aDraftAccent.z != 0.0))
+        v = voxelRotY(voxelRotZ(v, aDraftAccent.z * weight), aDraftAccent.y * weight);
+#endif
+    return v;
+}
 void applyDraftHarness(inout vec3 p, inout vec3 n, float limb) {
     float phase = aAnimState.x, moving = aAnimState.y;
     float nod = (0.055 + sin(phase - 0.65) * 0.15) * moving + (1.0 - moving) * sin(uLimbTime * 1.9) * 0.045;
     float pull = (0.038 * sin(phase - 0.88) + (limb == ${L.LEFT_ARM}.0 ? 1.0 : -1.0) * 0.017 * cos(phase)) * moving;
-    float angle = limb == ${L.HORSE_HEAD}.0 ? nod : pull;
-    vec3 start = aLimbPivot + voxelRotX(p - aLimbPivot, angle);
+#ifdef VOXEL_DRAFT_ACCENTS
+    nod += aDraftAccent.x;
+#endif
+    if (limb == ${L.HORSE_HEAD}.0) {
+        p = aLimbPivot + rotateDraftCheek(p - aLimbPivot, nod, 1.0);
+        n = rotateDraftCheek(n, nod, 1.0);
+        return;
+    }
+    vec3 start = aLimbPivot + voxelRotX(p - aLimbPivot, pull);
     if (aLimbJoint.w == -2.0) {
         if (aAnimState.z >= 2.0) {
             vec3 grip = mix(vec3(${REIN_PEG.join(',')}), vec3(${REIN_GRIP.join(',')}), aAnimState.z - 2.0);
@@ -87,11 +114,11 @@ void applyDraftHarness(inout vec3 p, inout vec3 n, float limb) {
                 vec3(limb == ${L.LEFT_ARM}.0 ? -1.0 : 1.0, 1.0, 1.0);
         }
         float t = clamp((p.z - ${DRAFT_HORSE.reinStart}) / (${DRAFT_HORSE.reinEnd} - ${DRAFT_HORSE.reinStart}), 0.0, 1.0);
-        p = mix(start, aLimbJoint.xyz + voxelRotX(p - aLimbJoint.xyz, nod), t);
-        n = voxelRotX(n, mix(angle, nod, t));
+        p = mix(start, aLimbJoint.xyz + rotateDraftCheek(p - aLimbJoint.xyz, nod, 1.0), t);
+        n = rotateDraftCheek(n, mix(pull, nod, t), t);
     } else {
         p = start;
-        n = voxelRotX(n, angle);
+        n = voxelRotX(n, pull);
     }
 }
 
