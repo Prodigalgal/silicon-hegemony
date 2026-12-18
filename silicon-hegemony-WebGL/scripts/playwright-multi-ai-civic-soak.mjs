@@ -71,6 +71,8 @@ function options(argv,env) {
     const era=env.CIVIC_SOAK_ERA??'silicon';
     const traceRoad=env.CIVIC_SOAK_TRACE_ROAD==='1', traceFarm=env.CIVIC_SOAK_TRACE_FARM==='1';
     const intakeOutage=env.CIVIC_SOAK_INTAKE_OUTAGE==='1';
+    const traceGranaryLoss=env.CIVIC_SOAK_TRACE_GRANARY_LOSS==='1';
+    ensure(!traceGranaryLoss||fixtureMode,'granary loss trace requires a paired synthetic fixture');
     if(fixtureMode){
         ensure(!intakeOutage,'paired mode accepts natural starts only, not the injected intake outage');
         ensure(/^[\p{L}\p{N}][\p{L}\p{N}_-]{0,63}$/u.test(seed),'map seed must be a synthetic seed label');
@@ -80,7 +82,7 @@ function options(argv,env) {
     const config={map:{...FIXTURE_MAP,seed,startingEra:era},controls:LOCAL_CONTROLS,localRuleFactions:ids,
         run:{runMs,comparisonMs,wallLimitMs,traceRoad,traceFarm,speed:REPLAY_SPEED,viewport:VIEWPORT,reducedMotion:'reduce'}};
     return {out:resolve(positionals[0]??'.codex/multi-ai-civic-soak-1217'),fixtureOut:outputs[0],fixtureIn:inputs[0],
-        fixtureOnly:values['fixture-only']===true,seed,era,runMs,wallLimitMs,comparisonMs,traceRoad,traceFarm,intakeOutage,config};
+        fixtureOnly:values['fixture-only']===true,seed,era,runMs,wallLimitMs,comparisonMs,traceRoad,traceFarm,traceGranaryLoss,intakeOutage,config};
 }
 
 function inspectSyntheticSlot(slot,config,notes) {
@@ -322,13 +324,14 @@ function makeSyntheticStart({seed,era,intakeOutage}) {
 
 async function main(argv,env) {
     const opts=options(argv,env);
-    const {out,runMs,wallLimitMs,comparisonMs,traceRoad,traceFarm,seed,era,intakeOutage}=opts;
+    const {out,runMs,wallLimitMs,comparisonMs,traceRoad,traceFarm,traceGranaryLoss,seed,era,intakeOutage}=opts;
     const fromFile=opts.fixtureIn?await readFixture(opts.fixtureIn,opts.config):null;
     const {slot,notes}=fromFile??makeSyntheticStart(opts);
     const {slotJson}=fromFile??{};
     const fixture=fromFile?.fixture??(opts.fixtureOut?await writeFixture(opts.fixtureOut,slot,notes,opts.config):null);
     const meta={seed,era,controls:slot.payload.game.aiControls,factions:notes,resources:civilianResources,
-        requestedSimMs:runMs,intakeOutageFixture:intakeOutage,...(fixture?{fixture}:{})};
+        requestedSimMs:runMs,intakeOutageFixture:intakeOutage,...(fixture?{fixture}:{}),
+        ...(traceGranaryLoss?{granaryLossTrace:'worker-checkpoint-v1'}:{})};
     if(opts.fixtureOnly||opts.fixtureOut){console.log(JSON.stringify(meta));return;}
 
     const base=new URL(env.BASE_URL??'http://127.0.0.1:5288/silicon-hegemony/');
@@ -368,7 +371,7 @@ async function main(argv,env) {
         });
 
         // Observes existing read-only browser message events. Never sends commands or changes Worker state.
-        await context.addInitScript(({ids,civilRoles,taskNames,civilianResources,traceRoad,traceFarm,trackedOwnership,verifyFixture})=>{
+        await context.addInitScript(({ids,civilRoles,taskNames,civilianResources,traceRoad,traceFarm,traceGranaryLoss,trackedOwnership,verifyFixture})=>{
             const keep=new Set(ids);
             const meters=0.000025;
             const buf=(bytes,T)=>new T(bytes.buffer,bytes.byteOffset,bytes.byteLength/T.BYTES_PER_ELEMENT);
@@ -381,6 +384,76 @@ async function main(argv,env) {
             const workSiteKinds=new Set(['city','residential_block','farmland','farmstead','granary']);
             const emptyFarmTrace=()=>Object.fromEntries(focusRegions.map(id=>[id,{sites:{},rowWindows:[],landLedger:[],workforce:[]}]));
             simView.farmTrace=traceFarm?emptyFarmTrace():null;
+            if(traceGranaryLoss)simView.granaryLoss={
+                version:'worker-checkpoint-v1',goalTimeline:{},districtTimeline:{},decisions:{},commitsWithGoals:0,
+            };
+            // Delta fields only become evidence when a Worker commit supplies
+            // them. Status alone cannot prove an operational site is a legal intake.
+            const granaryContext={}, granaryCash={}, previousGranaryGoals={};
+            const granaryKinds=new Set(['city','granary','supply_depot','residential_block']);
+            const phaseChanged=(rows,row,at)=>{
+                if(JSON.stringify(rows.at(-1)?.observed)!==JSON.stringify(row))rows.push({...at,observed:row});
+            };
+            function recordGranaryLoss(message,values) {
+                const log=simView.granaryLoss, goals=message.checkpoint?.state?.maps?.autonomyGoals;
+                if(!Array.isArray(goals))return;
+                log.commitsWithGoals++;
+                const at={step:message.stepCount,simSec:message.timeSec,ledgerMs:simView.currentMs};
+                const seen=new Set();
+                for(const [id,g] of goals){
+                    const regions=g.regionIds??[g.territoryId];
+                    if(!keep.has(g.factionId)||g.kind!=='build_structures'||g.siteKind!=='granary'
+                        ||!regions.some(region=>focusRegions.includes(region)))continue;
+                    seen.add(id);
+                    const row={
+                        factionId:g.factionId,regions,status:g.status,reason:g.reason,issuer:g.issuer,source:g.source,
+                        revision:g.revision,moneyBudget:g.moneyBudget,moneyUsed:g.moneyUsed,cargoBudget:g.cargoBudget,cargoUsed:g.cargoUsed,
+                        createdAtSec:g.createdAtSec,updatedAtSec:g.updatedAtSec,deadlineSeconds:g.deadlineSeconds,
+                        dueAtSec:g.deadlineSeconds==null?null:g.createdAtSec+g.deadlineSeconds+(g.pausedDurationSec??0),
+                        siteIds:g.siteIds??[],pendingCount:g.pendingCount,completedCount:g.completedCount,
+                        lastOpenedSite:(g.attempts??[]).filter(a=>a.action==='open_worksite')
+                            .map(a=>({id:a.targetId,atSec:a.atSec,result:a.result}))[0]??null,
+                    };
+                    const rows=log.goalTimeline[id]??=[];
+                    previousGranaryGoals[id]=true;
+                    phaseChanged(rows,row,at);
+                }
+                for(const id of Object.keys(previousGranaryGoals))if(!seen.has(id)){
+                    phaseChanged(log.goalTimeline[id],null,at); // No longer in this checkpoint; never infer cancellation.
+                    delete previousGranaryGoals[id];
+                }
+
+                if(values.factions)for(const id of ids){
+                    const f=values.factions[id];
+                    granaryCash[id]=f?{money:f.money??null,reserved:f.reservedMoney??0}:null;
+                }
+                for(const region of focusRegions){
+                    const row=granaryContext[region]??={};
+                    if(values.territories)row.territoryOwner=values.territories[region]?.owner??null;
+                    if(values.worldSites?.byId)row.sites=Object.values(values.worldSites.byId)
+                        .filter(s=>s.regionId===region&&granaryKinds.has(s.kind))
+                        .sort((a,b)=>a.id.localeCompare(b.id)).map(s=>({
+                            id:s.id,kind:s.kind,owner:s.ownerFactionId??null,formerOwner:s.formerOwnerFactionId??null,
+                            status:s.status,hp:s.hp??null,disabled:Boolean(s.disabled),decommission:Boolean(s.decommission),
+                            receiptBatches:s.materialsDelivered??null,requiredBatches:s.materialsRequired??null,
+                            laborSeconds:s.constructionLaborSeconds??null,lastLaborSec:s.constructionLastWorkSec??null,
+                            plan:s.civilPlan?.goalId??null,
+                        }));
+                    const sandbox=values.totalWarSandbox;
+                    if(sandbox){
+                        const id=sandbox.settlements?.byTerritoryId?.[region];
+                        const town=sandbox.settlements?.byId?.[id], ledger=sandbox.economy?.bySettlementId?.[id];
+                        const ration=ledger?.civilianProvision?.food;
+                        row.town=town?{id:town.id,owner:town.factionId??null,food:town.storage?.food??null}:null;
+                        row.ledger=ledger?{owner:ledger.factionId??null,updatedAtMs:ledger.updatedAtMs??null,
+                            ration:ration?{requested:ration.requested,used:ration.used,unmet:ration.unmet}:null}:null;
+                    }
+                    const ownCash=granaryCash[row.territoryOwner];
+                    const rows=log.districtTimeline[region]??=[];
+                    phaseChanged(rows,{...row,...(ownCash!==undefined?{ownerCash:ownCash}:{})},at);
+                }
+            }
+
             const lastSample={};
             const homeCounts=(counts,fid,task)=>{
                 const owner=counts[fid]??={farmers:0,workers:0,reclaiming:0,cultivating:0,loaded:0};
@@ -568,8 +641,18 @@ async function main(argv,env) {
                         const v=d.values??{};
                         simView.lastStep=d.stepCount;
                         simView.currentMs=v.simulationTimeMs??simView.currentMs;
+                        if(traceGranaryLoss)recordGranaryLoss(d,v);
                         if(v.aiDecisionRecords)for(const row of Object.values(v.aiDecisionRecords)){
                             if(!keep.has(row.factionId))continue;
+                            if(traceGranaryLoss&&row.source==='local_rule'){
+                                const granary=simView.granaryLoss;
+                                const admitted=(row.accepted??[]).filter(a=>Object.hasOwn(granary.goalTimeline,a.goalId))
+                                    .map(a=>({goalId:a.goalId,revision:a.revision}));
+                                const review=row.civicReview;
+                                granary.decisions[row.id]={factionId:row.factionId,atMs:row.createdAtMs,admitted,
+                                    civicReview:review?.siteKind==='granary'?{status:review.status,goalId:review.goalId??null,
+                                        reasonCode:review.reasonCode,blockedReasonCode:review.blockedReasonCode??null}:null};
+                            }
                             simView.decisions[row.id]={id:row.id,factionId:row.factionId,system:row.sourceSystem,
                                 createdAtMs:row.createdAtMs,research:row.researchSelection,
                                 acceptedCivic:(row.accepted??[]).filter(a=>a.kind==='autonomy_goal'||a.type==='AUTONOMY_GOAL').length,
@@ -678,7 +761,7 @@ async function main(argv,env) {
             }});
             simView.civicOwnershipTimeline=Object.fromEntries(Object.entries(trackedOwnership).map(([id,owner])=>[id,[{at:0,owner}]]));
             window.__multiAiCivicProbe=simView;
-        },{ids,civilRoles,taskNames,civilianResources,traceRoad,traceFarm,verifyFixture:Boolean(fixture),trackedOwnership:Object.fromEntries(
+        },{ids,civilRoles,taskNames,civilianResources,traceRoad,traceFarm,traceGranaryLoss,verifyFixture:Boolean(fixture),trackedOwnership:Object.fromEntries(
             trackedRegions.map(id=>[id,slot.payload.game.territories?.[id]?.owner??null]))});
         const page=await context.newPage();
         page.on('worker',w=>evidence.workers.push(new URL(w.url()).pathname));
@@ -794,5 +877,6 @@ async function main(argv,env) {
 
 // Generate once: --fixture-out <new.json>. Preflight without Chromium:
 // --fixture-in <same.json> --fixture-only. A real run omits --fixture-only.
+// CIVIC_SOAK_TRACE_GRANARY_LOSS=1 records read-only Worker checkpoints for a paired fixture.
 if(process.argv[1]&&existsSync(process.argv[1])&&fileURLToPath(import.meta.url)===realpathSync(process.argv[1]))
     await main(process.argv.slice(2),process.env);
