@@ -1,5 +1,6 @@
 // src/game/actionHandlers/diplomacyHandler.js
 import { PACT_DURATION } from '../constants.js';
+import { advanceCivicTradePolicies } from '../civicTradePolicy.js';
 import {
     adjustTension,
     escalateHostilitiesToWar,
@@ -101,8 +102,13 @@ export function handleDiplomaticResponses(state, factionId, responses) {
                     }
                     if (!state.diplomaticTies[proposal.from]) state.diplomaticTies[proposal.from] = {};
                     if (!state.diplomaticTies[proposal.to]) state.diplomaticTies[proposal.to] = {};
+                    const replacedTrade = pactType && pactType !== 'TRADE_AGREEMENT'
+                        && (state.diplomaticTies[proposal.from][proposal.to]?.type === 'TRADE_AGREEMENT'
+                            || state.diplomaticTies[proposal.to][proposal.from]?.type === 'TRADE_AGREEMENT');
                     state.diplomaticTies[proposal.from][proposal.to] = { type: pactType, turns_left: duration };
                     state.diplomaticTies[proposal.to][proposal.from] = { type: pactType, turns_left: duration };
+                    // Commands can replace and re-sign a treaty before the next simulation tick.
+                    if (replacedTrade) advanceCivicTradePolicies(state, [proposal.from, proposal.to]);
 
                     if (state.totalWarSandbox) {
                         const root = normalizeDiplomacyRoot(state.totalWarSandbox.diplomacy);

@@ -79,15 +79,19 @@ export function describeCivicTradePolicy(state, from, to, { includeAudit = false
 
 // Finalize reversible policy outcomes from the authoritative simulation clock.
 // Expiry records the deadline, not the wall time or the size of the advancing tick.
-export function advanceCivicTradePolicies(state) {
+export function advanceCivicTradePolicies(state, pair = null) {
     if (!state?.pixelSandboxEnabled) return false;
     const root = state.totalWarSandbox?.diplomacy, table = root?.civicTradePauses;
     if (!table || typeof table !== 'object') return false;
     const now = clock(state);
     let updated = null;
-    for (const [from, neighbors] of Object.entries(table)) {
+    // A treaty replacement settles only this pair. Simulation ticks settle every issuer.
+    for (const from of pair ?? Object.keys(table)) {
+        const neighbors = table[from];
+        const targets = pair ? [from === pair[0] ? pair[1] : pair[0]] : Object.keys(neighbors ?? {});
         let direction = null;
-        for (const [to, record] of Object.entries(neighbors ?? {})) {
+        for (const to of targets) {
+            const record = neighbors?.[to];
             if (record?.liftedAtMs != null || record?.status === 'expired' || !Number.isFinite(record?.untilMs)) continue;
             const expired = record.untilMs <= now;
             if (!expired && hasEligibleAgreement(state, from, to)) continue;
