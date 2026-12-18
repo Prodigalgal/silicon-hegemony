@@ -3,6 +3,7 @@ import test from 'node:test';
 import { RealtimeSimulationEngine } from '../../src/engine/RealtimeSimulationEngine.js';
 import { ACTION_TYPES } from '../../src/game/constants.js';
 import { ERA_IDS } from '../../src/game/eraCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES as R } from '../../src/game/economyResourceCatalog.js';
 import { metresToWorld } from '../../src/game/physicalScale.js';
 import { getSiteFootprint, getSiteFootprintWorkPoint } from '../../src/game/sovereignty/worldSiteGeometry.js';
 import { buildProceduralCampaignGameState } from '../../src/game/campaignMap/campaignGameInitializer.js';
@@ -24,6 +25,21 @@ const FACTION = 'faction_1';
 const ORIGIN = 'sector_001';
 const DESTINATION = 'sector_002';
 const ISOLATED_CITY = 'sector_010';
+const RETIRED_POOLS = ['ammunition', 'early_ammunition'];
+const NO_AMMUNITION_CHANGE = Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(resource => [resource, 0]));
+// This fixed modern map seed stocks all seven items. They share the original
+// 20-unit mixed-road allowance, but remain separate cargo and ledger entries.
+const MIXED_ROAD_CARGO = {
+    food: 16,
+    fuel: 18,
+    [R.BULLET_AMMUNITION]: 4,
+    [R.SHELL_AMMUNITION]: 4,
+    [R.MISSILE_AMMUNITION]: 4,
+    [R.ARROW_AMMUNITION]: 2,
+    [R.JAVELIN_AMMUNITION]: 1,
+    [R.STONE_AMMUNITION]: 2,
+    [R.PELLET_AMMUNITION]: 3,
+};
 
 function createGame(t, sessionId = null) {
     const engine = new RealtimeSimulationEngine();
@@ -84,14 +100,21 @@ function assertStockChange(before, after, territoryId, changes, { minimum = fals
     const economyRan = before.totalWarSandbox.economy.lastTickAtMs !== after.totalWarSandbox.economy.lastTickAtMs;
     const economyResult = after.totalWarSandbox.economy.bySettlementId[`settlement:${territoryId}`];
     const baseline = (economyRan && economyResult?.stockpileAfter) || stock(before, territoryId);
+    const balance = stock(after, territoryId);
+    for (const retired of RETIRED_POOLS) {
+        assert.equal(Object.hasOwn(baseline, retired), false, `retired cargo bin ${retired} present before transfer`);
+        assert.equal(Object.hasOwn(balance, retired), false, `retired cargo bin ${retired} present after transfer`);
+    }
     for (const [resource, amount] of Object.entries(changes)) {
-        const difference = stock(after, territoryId)[resource] - baseline[resource];
+        assert.ok(Number.isFinite(baseline[resource]) && Number.isFinite(balance[resource]),
+            `expected finite ${resource} stock both before and after transfer`);
+        const difference = balance[resource] - baseline[resource];
         assert.ok(minimum ? difference >= amount - 1e-6 : Math.abs(difference - amount) < 1e-6,
             `${resource} moved ${difference}, expected ${minimum ? 'at least ' : ''}${amount}`);
     }
 }
 
-test('单资源运单只预留指定库存，未知资源不出库', (t) => {
+test('单资源运单只预留指定库存，未知和退役资源都不出库', (t) => {
     const { engine, state, sim } = createGame(t);
     buildVehicle(sim, state, 'road');
     stock(state, ORIGIN).ore = 100;
@@ -100,12 +123,16 @@ test('单资源运单只预留指定库存，未知资源不出库', (t) => {
         type: ACTION_TYPES.SANDBOX_DISPATCH_LOGISTICS,
         originTerritory: ORIGIN, targetTerritory: DESTINATION, mode: 'road',
     };
-    const rejected = engine.submitPlayerOperations(state, FACTION, [{ ...order, resource: 'unknown' }]);
-    assert.equal(rejected.playerOperationFeedback.accepted, 0);
-    assert.equal(sim.convoys.length, 0);
-    assert.deepEqual(stock(rejected, ORIGIN), stock(state, ORIGIN));
+    const invalidResources = ['unknown', ...RETIRED_POOLS];
+    for (const resource of invalidResources) {
+        const rejected = engine.submitPlayerOperations(state, FACTION, [{ ...order, resource }]);
+        assert.equal(rejected.playerOperationFeedback.accepted, 0, resource);
+        assert.equal(sim.convoys.length, 0);
+        assert.deepEqual(stock(rejected, ORIGIN), stock(state, ORIGIN));
+        assert.deepEqual(stock(rejected, DESTINATION), stock(state, DESTINATION));
+    }
 
-    const engineDry = structuredClone(rejected);
+    const engineDry = structuredClone(state);
     stock(engineDry, ORIGIN).fuel = 0;
     const dryStock = { ...stock(engineDry, ORIGIN) };
     const refused = dispatchSettlementSupplyOrder(sim, engineDry, FACTION, { ...order, resource: 'ore', amount: 11 });
@@ -114,15 +141,20 @@ test('单资源运单只预留指定库存，未知资源不出库', (t) => {
     assert.deepEqual(stock(engineDry, ORIGIN), dryStock);
     assert.equal(sim.convoys.length, 0);
 
-    const accepted = structuredClone(rejected);
-    assert.equal(dispatchSettlementSupplyOrder(sim, accepted, FACTION, { ...order, resource: 'unknown' }).ok, false);
+    const accepted = structuredClone(state);
+    for (const resource of invalidResources) {
+        assert.equal(dispatchSettlementSupplyOrder(sim, accepted, FACTION, { ...order, resource }).ok, false, resource);
+    }
+    assert.deepEqual(stock(accepted, ORIGIN), stock(state, ORIGIN));
+    assert.deepEqual(stock(accepted, DESTINATION), stock(state, DESTINATION));
+    assert.equal(sim.convoys.length, 0);
     const result = dispatchSettlementSupplyOrder(sim, accepted, FACTION, { ...order, resource: 'ore', amount: 11 });
     assert.ok(result.ok, result.error);
     assert.deepEqual(result.convoy.shipment.cargo, { ore: 11 });
     assert.equal(result.convoy.shipment.departureFuel, 1);
-    assertStockChange(rejected, accepted, ORIGIN, { ore: -11, industrial_materials: 0, food: 0, ammunition: 0, fuel: -1 });
+    assertStockChange(state, accepted, ORIGIN, { ore: -11, industrial_materials: 0, food: 0, fuel: -1, ...NO_AMMUNITION_CHANGE });
     assert.equal(stock(accepted, DESTINATION).ore, 0);
-    assert.equal(stock(accepted, DESTINATION).fuel, stock(rejected, DESTINATION).fuel);
+    assert.equal(stock(accepted, DESTINATION).fuel, stock(state, DESTINATION).fuel);
 });
 
 test('旧地块补给指令退役，已派出的实体车队在房主接管和冷读档后只到货一次', (t) => {
@@ -148,8 +180,9 @@ test('旧地块补给指令退役，已派出的实体车队在房主接管和�
     assert.ok(convoy);
     assert.equal(convoy.shipment.originTerritory, ORIGIN);
     assert.equal(convoy.shipment.targetTerritory, DESTINATION);
-    assert.deepEqual(convoy.shipment.cargo, { food: 16, fuel: 18, ammunition: 20 });
-    assertStockChange(state, dispatched, ORIGIN, { food: -16, fuel: -18, ammunition: -20 });
+    assert.deepEqual(convoy.shipment.cargo, MIXED_ROAD_CARGO);
+    const debits = Object.fromEntries(Object.entries(MIXED_ROAD_CARGO).map(([resource, amount]) => [resource, -amount]));
+    assertStockChange(state, dispatched, ORIGIN, debits);
     assert.deepEqual(stock(dispatched, DESTINATION), stock(state, DESTINATION));
     assert.equal(rejected.totalWarSandbox.render.settlementRevision, state.totalWarSandbox.render.settlementRevision);
 
@@ -178,7 +211,7 @@ test('旧地块补给指令退役，已派出的实体车队在房主接管和�
     for (let i = 0; i < 8; i += 1) {
         const before = current;
         current = engine.advanceSimulation(current, 250);
-        assertStockChange(before, current, DESTINATION, { food: 0, fuel: 0, ammunition: 0 });
+        assertStockChange(before, current, DESTINATION, { food: 0, fuel: 0, ...NO_AMMUNITION_CHANGE });
     }
 });
 
@@ -579,7 +612,7 @@ test('收货点损毁且原仓隔绝时，载货车驶向可达仓库并在读�
     assert.equal(outcome?.status, 'returned');
     assert.equal(outcome.returnTerritory, 'sector_010');
     assert.equal(outcome.reason, 'destination_unavailable');
-    assert.deepEqual(outcome.returnedCargo, { food: 16, fuel: 18, ammunition: 20 });
+    assert.deepEqual(outcome.returnedCargo, MIXED_ROAD_CARGO);
     assert.deepEqual(outcome.deliveredCargo, {});
 });
 
@@ -626,8 +659,8 @@ test('装货后载具损毁会记录货损，原仓和目的仓均无重复入�
     assert.deepEqual(outcome.lostCargo, convoy.shipment.cargo);
     assert.deepEqual(outcome.returnedCargo, {});
     assert.deepEqual(outcome.deliveredCargo, {});
-    assertStockChange(current, after, ORIGIN, { food: 0, fuel: 0, ammunition: 0 });
-    assertStockChange(current, after, DESTINATION, { food: 0, fuel: 0, ammunition: 0 });
+    assertStockChange(current, after, ORIGIN, { food: 0, fuel: 0, ...NO_AMMUNITION_CHANGE });
+    assertStockChange(current, after, DESTINATION, { food: 0, fuel: 0, ...NO_AMMUNITION_CHANGE });
 });
 
 for (const mode of ['rail', 'air']) {
@@ -710,7 +743,7 @@ test('MCP 回执先确认目标再展示本地执行的车队，同编号重试�
     assert.equal(sim.autonomyGoals.size, 1);
     const { departureFuel, originTerritory } = sim.convoys[0].shipment;
     assert.ok(departureFuel > 0);
-    assertStockChange(state, current, originTerritory, { food: -16, fuel: -departureFuel, ammunition: 0 });
+    assertStockChange(state, current, originTerritory, { food: -16, fuel: -departureFuel, ...NO_AMMUNITION_CHANGE });
     assert.ok(current.totalWarSandbox.render.settlementRevision > state.totalWarSandbox.render.settlementRevision);
     const snapshot = buildMcpFactionSnapshot(current, FACTION);
     const ownReport = snapshot.board.pixelSandbox;
