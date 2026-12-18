@@ -542,11 +542,12 @@ test('generated classic hex voyages never show a bend opposite the visible root 
     }
 });
 
-test('full imported art and runtime stock clones have no retrofit, regardless of the source label', t => {
+test('full imported art and runtime stock clones recover only on explicit procedural restore', async t => {
     prefs(t);
     for (const kind of ['full glTF','runtime copy']) {
         const registry = new ArtAssetRegistry();
         const stock = registry.acquireGeometryBundle(A.INFANTRY);
+        const stockPositions = Object.fromEntries(single.map(slot => [slot,stock[slot].attributes.position.array.slice()]));
         assert(registry.usesBuiltInGeometry(A.INFANTRY));
         let authored = stock;
         if (kind === 'full glTF') {
@@ -594,5 +595,21 @@ test('full imported art and runtime stock clones have no retrofit, regardless of
             }
         }
         assert(framesInMotion > 60,kind + ' really moved');
+
+        const stillAuthored = layer.buckets.infantry.secondary.geometry;
+        await registry.applyManifestPatch({unitPresentation:{[A.INFANTRY]:{animation:{}}}},{loadExternalModels:false});
+        assert.equal(registry.usesBuiltInGeometry(A.INFANTRY),false,kind+' ordinary presentation changes retain authorship');
+        assert.strictEqual(layer.buckets.infantry.secondary.geometry,stillAuthored);
+        await registry.applyManifestPatch({assets:{[A.INFANTRY]:{source:'procedural'}}},{loadExternalModels:false});
+        assert(registry.usesBuiltInGeometry(A.INFANTRY),kind+' explicit restore must regenerate original stock art');
+        for (const slot of single) assert.deepEqual(layer.buckets.infantry[slot].geometry.attributes.position.array,stockPositions[slot]);
+        let resumed = 0;
+        for (let i=0;i<60;i++) {
+            clock(state,state.simulationTimeMs+80);
+            assert.equal(render(layer,state),1);
+            if (readPose(layer) && layer.buckets.infantry.classicInfantryRig?.count === 1) resumed++;
+        }
+        assert(resumed > 20,kind+' stock motion resumed on the still-running authorized order');
+        t.diagnostic(JSON.stringify({kind,customMovingFrames:framesInMotion,restoredActionFrames:resumed}));
     }
 });
