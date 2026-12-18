@@ -4,7 +4,7 @@ import {
     hashSettlementEconomyState,
     hashTerritoryRenderState,
 } from '../game/renderSignatureHash.js';
-import { mapSmokeVisualKey, projectMapSmokeMarks } from '../game/mapSmokeItem.js';
+import { activeMapSmoke, mapSmokeVisualKey, projectMapSmokeMarks } from '../game/mapSmokeItem.js';
 import { projectVisibleMapRegions } from '../game/mapRegionVisibility.js';
 import { createSelector } from '@reduxjs/toolkit';
 
@@ -30,6 +30,7 @@ const displayedMapViewCache = {
     selectedTerritoryId: null,
     fogOfWarEnabled: false,
     smokeViewerId: null,
+    hasLiveSmoke: false,
     result: null,
 };
 
@@ -76,6 +77,7 @@ export const selectDisplayedGameMapViewModel = createSelector(
             && displayedMapViewCache.selectedTerritoryId === selectedTerritoryId
             && displayedMapViewCache.fogOfWarEnabled === fogOfWarEnabled
             && displayedMapViewCache.smokeViewerId === smokeViewerId
+            && hasStableSmokeInputs(displayedGame, displayedMapViewCache)
         ) {
             return displayedMapViewCache.result;
         }
@@ -103,6 +105,8 @@ export const selectDisplayedGameMapViewModel = createSelector(
             displayedMapViewCache.selectedTerritoryId = selectedTerritoryId;
             displayedMapViewCache.fogOfWarEnabled = fogOfWarEnabled;
             displayedMapViewCache.smokeViewerId = smokeViewerId;
+            displayedMapViewCache.hasLiveSmoke = Object.values(displayedGame.factions ?? {})
+                .some(faction => activeMapSmoke(faction, displayedGame.simulationTimeMs));
             displayedMapViewCache.result = result;
         }
         return result;
@@ -139,6 +143,17 @@ export function buildGameMapViewSignature(game, mapMode = 'POLITICAL', selectedT
         buildCombatActionPulseSignature(game.totalWarSandbox?.combatEvents?.recent, game.simulationTimeMs),
         buildVisualEntityPulseSignature(game.totalWarSandbox, game.simulationTimeMs),
     ].join('||');
+}
+
+function hasStableSmokeInputs(game, cache) {
+    // Other inputs (time, factions, territory ownership, fog, viewer) were checked by the ordinary cache.
+    // A diplomacy-only update need not invalidate the normal fast path when there is nothing to project.
+    if (!cache.hasLiveSmoke) return true;
+    const prev = cache.result.data;
+    return game.pixelSandboxEnabled === prev.pixelSandboxEnabled
+        && game.campaignMap?.regionsById === prev.campaignMap?.regionsById
+        && (!cache.fogOfWarEnabled || (game.diplomaticTies === prev.diplomaticTies
+            && game.coalitionTarget === prev.coalitionTarget));
 }
 
 function buildMapSmokeSignature(game, fogOfWarEnabled, viewerId) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { RealtimeSimulationEngine } from '../../src/engine/RealtimeSimulationEngine.js';
 import { buildProceduralCampaignGameState } from '../../src/game/campaignMap/campaignGameInitializer.js';
+import { projectVisibleMapRegions } from '../../src/game/mapRegionVisibility.js';
 import { ACTION_TYPES as A } from '../../src/game/constants.js';
 import { advanceTechnologyResearch, selectResearchTechnology } from '../../src/game/technologySystem.js';
 import { activeMapSmoke, getMapSmokeItemView, useMapSmokeItem, MAP_SMOKE_DURATION_MS, MAP_SMOKE_RECHARGE_MS } from '../../src/game/mapSmokeItem.js';
@@ -11,12 +12,12 @@ import { areGameMapViewModelsEqual, buildGameMapViewSignature, selectDisplayedGa
 import { disposeBattlefieldSimulation } from '../../src/game/battlefield/battlefieldRegistry.js';
 
 const P = 'faction_1', TECH = 'smoke_projection';
-function newGame(era) {
+function newGame(era, {peerHuman=false,mapSeed='MAP-SMOKE-ITEM'}={}) {
     const engine = new RealtimeSimulationEngine();
     const state = engine.initializeState(buildProceduralCampaignGameState([
-        { name: 'Player', isHuman: true }, { name: 'Other' },
+        { name: 'Player', isHuman: true }, { name: 'Other', isHuman: peerHuman },
     ], { pixelSandbox:true, startingEra:era, frontierFounding:false, regionCount:48,
-        archetype:'coastal_rim', mapSeed:'MAP-SMOKE-ITEM' }));
+        archetype:'coastal_rim', mapSeed }));
     return { engine, state };
 }
 
@@ -150,4 +151,53 @@ test('map key omits hidden marks and responds to fog and viewer changes without 
     assert.equal(areGameMapViewModelsEqual(hidden,show(a,true,Q)),false);
     const scouted = {...a,factions:{...a.factions,[P]:{...base.factions[P],scouted_territories:['secluded_a']}}};
     assert.equal(areGameMapViewModelsEqual(hidden,show(scouted,true,P)),false);
+});
+
+function mapSmokeViewGame(t, usedAtMs, nowMs) {
+    const {state} = newGame('modern',{peerHuman:true,mapSeed:'MAP-FILTER-QA'});
+    t.after(() => disposeBattlefieldSimulation(state.battlefieldSessionId));
+    state.simulationTimeMs=nowMs;
+    state.diplomaticTies={};
+    state.coalitionTarget=null;
+    const peer='faction_2', viewer=state.factions[P];
+    const visible=projectVisibleMapRegions(state,viewer).visibleTerritoryIds;
+    const location=Object.values(state.territories).find(r=>r.owner===peer && !visible.has(r.id))?.id;
+    assert(location,'fixture must contain a peer region visible only after sharing');
+    state.factions[peer].mapSmokeItem={territoryId:location,usedAtMs,revision:1};
+    return {state,peer,location};
+}
+
+function selectWithFog(game) {
+    return selectDisplayedGameMapViewModel({game:{game},ui:{fogOfWarEnabled:true},room:{isOnline:true,myFactionId:P}});
+}
+
+test('paused map recomputes when military alliance or shared coalition visibility changes', t => {
+    const {state:base,peer,location}=mapSmokeViewGame(t,100,100);
+    const marker=JSON.stringify([location,100]);
+    const allied={...base,diplomaticTies:{[P]:{[peer]:{type:'MILITARY_ALLIANCE'}}}};
+    const afterAlliance={...allied,diplomaticTies:{}};
+    const coalition={...base,coalitionTarget:'other',diplomaticTies:{
+        [P]:{other:{type:'COALITION_WAR'}},[peer]:{other:{type:'COALITION_WAR'}},
+    }};
+    const afterCoalition={...coalition,coalitionTarget:null};
+    for (const [shared,hidden] of [[allied,afterAlliance],[coalition,afterCoalition]]) {
+        assert(projectVisibleMapRegions(shared,shared.factions[P]).visibleTerritoryIds.has(location));
+        assert(!projectVisibleMapRegions(hidden,hidden.factions[P]).visibleTerritoryIds.has(location));
+        const before=selectWithFog(shared), after=selectWithFog(hidden);
+        assert(before.signature.includes(marker));
+        assert(!after.signature.includes(marker),'paused draw should stop reusing the old diplomatic inputs');
+        assert.equal(areGameMapViewModelsEqual(before,after),false);
+        assert.equal(after.data,hidden);
+        assert.equal(after.data.simulationTimeMs,before.data.simulationTimeMs);
+        assert.equal(after.data.factions,before.data.factions);
+    }
+});
+
+test('an expired mark cannot trigger expensive paused-view recomputation on diplomacy-only changes', t => {
+    const {state:base,peer,location}=mapSmokeViewGame(t,100,100+MAP_SMOKE_DURATION_MS);
+    // Both changes would affect a live mark. With an expired slot the normal cached result is reused.
+    const next={...base,diplomaticTies:{[P]:{[peer]:{type:'MILITARY_ALLIANCE'}}},coalitionTarget:'other'};
+    const previous=selectWithFog(base);
+    assert(!previous.signature.includes(JSON.stringify([location,100])));
+    assert.equal(selectWithFog(next),previous);
 });

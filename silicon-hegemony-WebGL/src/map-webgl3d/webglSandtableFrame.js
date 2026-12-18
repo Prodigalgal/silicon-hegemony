@@ -203,6 +203,7 @@ export function renderFrame(runtime, elapsedSec, dt, actionSec = dt) {
     let visibleTerritoryIds = null;
     let visibleTileIds = null;
     if (runtime.state.fogOfWarEnabled && humanFaction?.id) {
+        const coalitionTarget = runtime.state.data?.coalitionTarget || null;
         const simBucket = Math.floor((Number.isFinite(simNow) ? simNow : 0) / 2000);
         const ownerRev = hasTacticalTiles ? (Number(tacticalTiles?.ownerRevision ?? tacticalTiles?.revision) || 0) : -1;
         const fogCache = runtime._fogCache;
@@ -212,6 +213,7 @@ export function renderFrame(runtime, elapsedSec, dt, actionSec = dt) {
             && fogCache.territoriesRef === territories
             && fogCache.factionsRef === factions
             && fogCache.tiesRef === runtime.state.data?.diplomaticTies
+            && fogCache.coalitionTarget === coalitionTarget
             && fogCache.diploRef === sandbox?.diplomacy
             && fogCache.cogRef === sandbox?.cognitiveOps
             && fogCache.simBucket === simBucket
@@ -225,7 +227,7 @@ export function renderFrame(runtime, elapsedSec, dt, actionSec = dt) {
                 territories,
                 totalWarSandbox: sandbox,
                 diplomaticTies: runtime.state.data?.diplomaticTies || {},
-                coalitionTarget: runtime.state.data?.coalitionTarget || null,
+                coalitionTarget,
                 simulationTimeMs: Number(runtime.state.data?.simulationTimeMs) || 0,
             };
             const regionVisibility = projectVisibleMapRegions(fullStateCtx, humanFaction);
@@ -277,6 +279,7 @@ export function renderFrame(runtime, elapsedSec, dt, actionSec = dt) {
                 territoriesRef: territories,
                 factionsRef: factions,
                 tiesRef: runtime.state.data?.diplomaticTies,
+                coalitionTarget,
                 diploRef: sandbox?.diplomacy,
                 cogRef: sandbox?.cognitiveOps,
                 simBucket,
