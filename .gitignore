@@ -1,0 +1,12 @@
+**/node_modules/
+**/.next*/
+**/out/
+**/.codex/
+**/__pycache__/
+**/coverage/
+.env
+.env.*
+*.log
+*.pem
+*.pfx
+*.keystore

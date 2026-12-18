@@ -1,0 +1,393 @@
+/**
+ * @file vfxProfileCatalog.js
+ * @description 数据驱动 3A 打击/战损/摧毁/载具坠毁与兵种视觉色板配方表（与渲染系统代码彻底解耦）：
+ * - 美术或策划可通过外部 art-manifest.json 覆盖任意兵种的受击火花、冒烟血线、飞炮塔初速、残骸时长、焦黑弹坑尺寸、硅基电弧数与配色方案；
+ * - 渲染系统（WebglVoxelUnitsLayer / WebglSandboxConvoysLayer）仅按配方参数执行，零硬编码分支数值！
+ */
+
+import { BATTLEFIELD_ROLES } from '@silicon-hegemony/core/game/battlefield/battlefieldCatalog.js';
+
+export const DEFAULT_UNIT_PALETTE_PROFILES = Object.freeze({
+    industrialTint: '#78716c',
+    industrialLerp: 0.16,
+    siliconTint: '#22d3ee',
+    siliconLerp: 0.24,
+    civilianBase: '#e0f2fe',
+    civilianFactionLerp: 0.18,
+    workerBase: '#f97316',
+    workerFactionLerp: 0.22,
+    militiaBase: '#9ca37c',
+    militiaFactionLerp: 0.46,
+    grainCrate: '#facc15',
+    materialCrate: '#d97706',
+    hitFlash: '#fffbeb',
+    energyFlash: '#67e8f9',
+    emberGlow: '#f97316',
+    charWreck: '#181b20',
+});
+
+export const DEFAULT_UNIT_VFX_PROFILES = Object.freeze({
+    modern_armor: Object.freeze({
+        id: 'modern_armor',
+        category: 'vehicle',
+        isVehicle: true,
+        isAncientSiege: false,
+        isCavalry: false,
+        isSilicon: false,
+        isCaptain: false,
+        // 受击瞬间表现
+        hitFlashHex: '#fffbeb',
+        hitSparkCount: 6,
+        hitDebrisCount: 2,
+        hitVfxScale: 0.54,
+        hitLightningCount: 0,
+        hitIsWood: false,
+        hitIsBlood: false,
+        hitIsEnergy: false,
+        // 持续战损表现
+        damageSmokeHpRatio: 0.55,
+        criticalFireHpRatio: 0.26,
+        damageSmokeIntervalFrames: 26,
+        criticalSmokeIntervalFrames: 14,
+        // 致命摧毁 + 飞炮塔 + 燃烧残骸表现
+        wreckDurationSec: 5.2,
+        cookoffScale: 0.82,
+        cookoffTankScale: 0.84,
+        cookoffOtherScale: 0.72,
+        cookoffDebrisCount: 14,
+        cookoffSparkCount: 22,
+        cookoffVfxScale: 1.08,
+        destroyLightningCount: 0,
+        destroyLightningRadius: 0,
+        scorchRadiusTank: 0.76,
+        scorchRadiusOther: 0.62,
+        scorchDurationSec: 18.0,
+        // 部件弹飞物理（飞炮塔 / 断臂 / 落械）
+        detachPartSlot: 'accent',
+        partPopVyBase: 2.55,
+        partPopVyJitter: 0.14,
+        partPopSpeedBase: 0.72,
+        partPopSpeedJitter: 0.085,
+        partSpinX: 7.8,
+        partSpinZ: 5.6,
+        wreckSmokeIntervalFrames: 7,
+        wreckSmokeLifeRatio: 0.72,
+        emberDurationSec: 1.35,
+        charLerpFinal: 0.88,
+    }),
+
+    silicon_armor: Object.freeze({
+        id: 'silicon_armor',
+        category: 'vehicle',
+        isVehicle: true,
+        isAncientSiege: false,
+        isCavalry: false,
+        isSilicon: true,
+        isCaptain: false,
+        hitFlashHex: '#67e8f9',
+        hitSparkCount: 7,
+        hitDebrisCount: 2,
+        hitVfxScale: 0.60,
+        hitLightningCount: 1,
+        hitLightningRadius: 0.34,
+        hitIsWood: false,
+        hitIsBlood: false,
+        hitIsEnergy: true,
+        damageSmokeHpRatio: 0.55,
+        criticalFireHpRatio: 0.26,
+        damageSmokeIntervalFrames: 24,
+        criticalSmokeIntervalFrames: 12,
+        wreckDurationSec: 3.8,
+        cookoffScale: 0.82,
+        cookoffTankScale: 0.84,
+        cookoffOtherScale: 0.72,
+        cookoffDebrisCount: 14,
+        cookoffSparkCount: 22,
+        cookoffVfxScale: 1.08,
+        destroyLightningCount: 4,
+        destroyLightningRadius: 0.78,
+        scorchRadiusTank: 0.76,
+        scorchRadiusOther: 0.62,
+        scorchDurationSec: 18.0,
+        detachPartSlot: 'accent',
+        partPopVyBase: 2.65,
+        partPopVyJitter: 0.15,
+        partPopSpeedBase: 0.78,
+        partPopSpeedJitter: 0.09,
+        partSpinX: 8.4,
+        partSpinZ: 6.2,
+        wreckSmokeIntervalFrames: 18,
+        wreckSmokeLifeRatio: 0.72,
+        emberDurationSec: 1.35,
+        charLerpFinal: 0.86,
+    }),
+
+    ancient_siege: Object.freeze({
+        id: 'ancient_siege',
+        category: 'siege',
+        isVehicle: false,
+        isAncientSiege: true,
+        isCavalry: false,
+        isSilicon: false,
+        isCaptain: false,
+        hitFlashHex: '#fffbeb',
+        hitSparkCount: 2,
+        hitDebrisCount: 5,
+        hitVfxScale: 0.56,
+        hitLightningCount: 0,
+        hitIsWood: true,
+        hitIsBlood: false,
+        hitIsEnergy: false,
+        damageSmokeHpRatio: 0.45,
+        criticalFireHpRatio: 0.20,
+        damageSmokeIntervalFrames: 34,
+        criticalSmokeIntervalFrames: 20,
+        wreckDurationSec: 3.4,
+        cookoffScale: 0,
+        cookoffDebrisCount: 16,
+        cookoffSparkCount: 6,
+        cookoffVfxScale: 0.98,
+        destroyLightningCount: 0,
+        scorchRadiusOther: 0.48,
+        scorchDurationSec: 12.0,
+        detachPartSlot: 'accent',
+        partPopVyBase: 1.85,
+        partPopVyJitter: 0.10,
+        partPopSpeedBase: 0.65,
+        partPopSpeedJitter: 0.06,
+        partSpinX: 6.2,
+        partSpinZ: 4.8,
+        wreckSmokeIntervalFrames: 999,
+        wreckSmokeLifeRatio: 0.5,
+        emberDurationSec: 0,
+        charLerpFinal: 0.62,
+    }),
+
+    heavy_cavalry: Object.freeze({
+        id: 'heavy_cavalry',
+        category: 'infantry',
+        isVehicle: false,
+        isAncientSiege: false,
+        isCavalry: true,
+        isSilicon: false,
+        isCaptain: false,
+        hitFlashHex: '#fffbeb',
+        hitSparkCount: 3,
+        hitDebrisCount: 3,
+        hitVfxScale: 0.52,
+        hitLightningCount: 0,
+        hitIsWood: false,
+        hitIsBlood: true,
+        hitIsEnergy: false,
+        damageSmokeHpRatio: 0,
+        criticalFireHpRatio: 0,
+        wreckDurationSec: 2.9,
+        cookoffDebrisCount: 8,
+        cookoffSparkCount: 7,
+        cookoffVfxScale: 0.78,
+        destroyLightningCount: 0,
+        detachPartSlot: 'dark',
+        partPopVyBase: 1.15,
+        partPopVyJitter: 0.08,
+        partPopSpeedBase: 0.46,
+        partPopSpeedJitter: 0.05,
+        partSpinX: 6.2,
+        partSpinZ: 4.8,
+        blastLaunchThreshold: 0.70,
+        charLerpFinal: 0.84,
+    }),
+
+    silicon_infantry: Object.freeze({
+        id: 'silicon_infantry',
+        category: 'infantry',
+        isVehicle: false,
+        isAncientSiege: false,
+        isCavalry: false,
+        isSilicon: true,
+        isCaptain: false,
+        hitFlashHex: '#67e8f9',
+        hitSparkCount: 6,
+        hitDebrisCount: 2,
+        hitVfxScale: 0.52,
+        hitLightningCount: 1,
+        hitLightningRadius: 0.28,
+        hitIsWood: false,
+        hitIsBlood: false,
+        hitIsEnergy: true,
+        damageSmokeHpRatio: 0,
+        criticalFireHpRatio: 0,
+        wreckDurationSec: 2.6,
+        cookoffDebrisCount: 6,
+        cookoffSparkCount: 12,
+        cookoffVfxScale: 0.72,
+        destroyLightningCount: 2,
+        destroyLightningRadius: 0.42,
+        detachPartSlot: 'dark',
+        partPopVyBase: 1.15,
+        partPopVyJitter: 0.06,
+        partPopSpeedBase: 0.42,
+        partPopSpeedJitter: 0.04,
+        partSpinX: 6.2,
+        partSpinZ: 4.8,
+        blastLaunchThreshold: 0.70,
+        charLerpFinal: 0.84,
+    }),
+
+    captain_hero: Object.freeze({
+        id: 'captain_hero',
+        category: 'infantry',
+        isVehicle: false,
+        isAncientSiege: false,
+        isCavalry: false,
+        isSilicon: false,
+        isCaptain: true,
+        hitFlashHex: '#fffbeb',
+        hitSparkCount: 4,
+        hitDebrisCount: 3,
+        hitVfxScale: 0.56,
+        hitLightningCount: 0,
+        hitIsWood: false,
+        hitIsBlood: false,
+        hitIsEnergy: false,
+        damageSmokeHpRatio: 0,
+        criticalFireHpRatio: 0,
+        wreckDurationSec: 2.9,
+        cookoffDebrisCount: 8,
+        cookoffSparkCount: 12,
+        cookoffVfxScale: 0.78,
+        destroyLightningCount: 0,
+        detachPartSlot: 'dark',
+        partPopVyBase: 1.25,
+        partPopVyJitter: 0.08,
+        partPopSpeedBase: 0.46,
+        partPopSpeedJitter: 0.05,
+        partSpinX: 6.2,
+        partSpinZ: 4.8,
+        blastLaunchThreshold: 0.70,
+        charLerpFinal: 0.84,
+    }),
+
+    standard_infantry: Object.freeze({
+        id: 'standard_infantry',
+        category: 'infantry',
+        isVehicle: false,
+        isAncientSiege: false,
+        isCavalry: false,
+        isSilicon: false,
+        isCaptain: false,
+        hitFlashHex: '#fffbeb',
+        hitSparkCount: 2,
+        hitDebrisCount: 2,
+        hitVfxScale: 0.45,
+        hitLightningCount: 0,
+        hitIsWood: false,
+        hitIsBlood: true,
+        hitIsEnergy: false,
+        damageSmokeHpRatio: 0,
+        criticalFireHpRatio: 0,
+        wreckDurationSec: 2.6,
+        cookoffDebrisCount: 3,
+        cookoffHeavyDebrisCount: 6,
+        cookoffSparkCount: 3,
+        cookoffHeavySparkCount: 7,
+        cookoffVfxScale: 0.56,
+        destroyLightningCount: 0,
+        detachPartSlot: 'dark',
+        partPopVyBase: 1.15,
+        partPopVyJitter: 0.06,
+        partPopSpeedBase: 0.42,
+        partPopSpeedJitter: 0.04,
+        partSpinX: 6.2,
+        partSpinZ: 4.8,
+        blastLaunchThreshold: 0.70,
+        charLerpFinal: 0.84,
+    }),
+});
+
+export const DEFAULT_CONVOY_VFX_PROFILES = Object.freeze({
+    wooden_cart: Object.freeze({
+        id: 'wooden_cart',
+        isWood: true,
+        hitDebrisCount: 6,
+        hitSparkCount: 2,
+        hitVfxScale: 0.58,
+        damageSmokeHpRatio: 0.65,
+        criticalFireHpRatio: 0.35,
+        destroyExplosionScale: 0,
+        destroyDebrisCount: 16,
+        destroySparkCount: 6,
+        destroyVfxScale: 0.92,
+        scorchRadius: 0.44,
+        scorchDurationSec: 12.0,
+    }),
+    armored_convoy: Object.freeze({
+        id: 'armored_convoy',
+        isWood: false,
+        hitDebrisCount: 3,
+        hitSparkCount: 8,
+        hitVfxScale: 0.68,
+        damageSmokeHpRatio: 0.65,
+        criticalFireHpRatio: 0.35,
+        destroyExplosionScale: 0.78,
+        destroyDebrisCount: 14,
+        destroySparkCount: 20,
+        destroyVfxScale: 1.04,
+        scorchRadius: 0.68,
+        scorchDurationSec: 16.0,
+    }),
+    strike_drone: Object.freeze({
+        id: 'strike_drone',
+        isWood: false,
+        hitDebrisCount: 3,
+        hitSparkCount: 10,
+        hitVfxScale: 0.64,
+        crashSmokeIntervalFrames: 4,
+        crashSparkIntervalFrames: 10,
+        destroyExplosionScale: 0.84,
+        destroyDebrisCount: 16,
+        destroySparkCount: 24,
+        destroyVfxScale: 1.06,
+        scorchRadius: 0.72,
+        scorchDurationSec: 18.0,
+    }),
+});
+
+/**
+ * 按逻辑兵种与时代解析对应的 3A 打击/战损/摧毁 VFX 配方。
+ */
+export function resolveUnitCombatVfxProfile(profiles, { role, era = 3 }) {
+    const map = profiles || DEFAULT_UNIT_VFX_PROFILES;
+    const isAncientSiege = era <= 1 && role === BATTLEFIELD_ROLES.ARTILLERY;
+    const isCavalry = era <= 1 && (role === BATTLEFIELD_ROLES.TANK || role === BATTLEFIELD_ROLES.CHARIOT);
+    const isVehicle = (role === BATTLEFIELD_ROLES.TANK && era >= 2)
+        || (role === BATTLEFIELD_ROLES.CHARIOT && era >= 2)
+        || (role === BATTLEFIELD_ROLES.ARTILLERY && era >= 2)
+        || role === BATTLEFIELD_ROLES.AA_VEHICLE
+        || role === BATTLEFIELD_ROLES.SAM_VEHICLE;
+    const isSilicon = era >= 4;
+    const isCaptain = role === BATTLEFIELD_ROLES.CAPTAIN;
+
+    if (isVehicle) return isSilicon ? map.silicon_armor : map.modern_armor;
+    if (isAncientSiege) return map.ancient_siege;
+    if (isSilicon) return map.silicon_infantry;
+    if (isCavalry) return map.heavy_cavalry;
+    if (isCaptain) return map.captain_hero;
+    return map.standard_infantry;
+}
+
+/**
+ * 浅/深合并外部清单一层的 VFX 配方覆盖补丁。
+ */
+export function mergeVfxProfileMap(baseMap, patchMap) {
+    const out = {};
+    for (const [key, val] of Object.entries(baseMap || {})) {
+        out[key] = { ...val };
+    }
+    if (patchMap && typeof patchMap === 'object') {
+        for (const [key, patch] of Object.entries(patchMap)) {
+            if (!patch || typeof patch !== 'object') continue;
+            out[key] = { ...(out[key] || {}), ...patch };
+        }
+    }
+    return out;
+}

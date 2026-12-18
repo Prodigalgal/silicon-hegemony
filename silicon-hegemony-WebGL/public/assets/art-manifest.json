@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "packId": "silicon-hegemony-default-pack",
+  "packVersion": "1.0.0",
+  "unitPresentation": {},
+  "description": "External declarative art asset manifest. Switch any asset entry to source='gltf' with a .glb URL under /assets/models/ to replace procedural models without touching rendering code.",
+  "assets": {
+    "unit.tank.modern": {
+      "source": "procedural",
+      "schema": "unit_voxel",
+      "url": null,
+      "transform": { "scale": 1.0, "rotationY": 0, "offsetY": 0 }
+    },
+    "unit.rifleman.modern": {
+      "source": "procedural",
+      "schema": "unit_voxel",
+      "url": null
+    },
+    "unit.spearman.ancient": {
+      "source": "procedural",
+      "schema": "unit_voxel",
+      "url": null
+    },
+    "unit.cavalry.ancient": {
+      "source": "procedural",
+      "schema": "unit_voxel",
+      "url": null
+    },
+    "unit.catapult.ancient": {
+      "source": "procedural",
+      "schema": "unit_voxel",
+      "url": null
+    },
+    "convoy.cart.wooden": {
+      "source": "procedural",
+      "schema": "horse_cart",
+      "url": null
+    },
+    "convoy.truck.support": {
+      "source": "procedural",
+      "schema": "vehicle_tri",
+      "url": null
+    },
+    "convoy.rail.locomotive": {
+      "source": "procedural",
+      "schema": "vehicle_tri",
+      "url": null
+    },
+    "convoy.air.cargo_plane": {
+      "source": "procedural",
+      "schema": "vehicle_tri",
+      "url": null
+    },
+    "convoy.air.strike_drone": {
+      "source": "procedural",
+      "schema": "vehicle_tri",
+      "url": null
+    },
+    "convoy.airdrop.crate": {
+      "source": "procedural",
+      "schema": "airdrop_crate",
+      "url": null
+    },
+    "convoy.sea.wooden_ferry": {
+      "source": "procedural",
+      "schema": "vehicle_tri",
+      "url": null
+    },
+    "convoy.sea.modern_ferry": {
+      "source": "procedural",
+      "schema": "vehicle_tri",
+      "url": null
+    },
+    "projectile.missile.tactical": {
+      "source": "procedural",
+      "schema": "missile_tri",
+      "url": null
+    },
+    "projectile.missile.sam": {
+      "source": "procedural",
+      "schema": "missile_tri",
+      "url": null
+    },
+    "site.naval_base.ancient": {
+      "source": "procedural",
+      "schema": "site_pbr",
+      "url": null
+    },
+    "site.capital.primitive": {
+      "source": "procedural",
+      "schema": "site_pbr",
+      "url": null
+    },
+    "site.capital.modern": {
+      "source": "procedural",
+      "schema": "site_pbr",
+      "url": null
+    },
+    "site.capital.silicon": {
+      "source": "procedural",
+      "schema": "site_pbr",
+      "url": null
+    },
+    "site.air_defense_sam": {
+      "source": "procedural",
+      "schema": "site_pbr",
+      "url": null
+    },
+    "site.aa_mg_turret": {
+      "source": "procedural",
+      "schema": "site_pbr",
+      "url": null
+    },
+    "site.motor_pool": {
+      "source": "procedural",
+      "schema": "site_pbr",
+      "url": null
+    },
+    "unit.sam_vehicle.modern": {
+      "source": "procedural",
+      "schema": "unit_voxel",
+      "url": null
+    },
+    "unit.zombie_horde": {
+      "source": "procedural",
+      "schema": "unit_voxel",
+      "url": null
+    },
+    "unit.hoplite.classical": {
+      "source": "procedural",
+      "schema": "unit_voxel",
+      "url": null
+    },
+    "unit.landship.industrial": {
+      "source": "procedural",
+      "schema": "unit_voxel",
+      "url": null
+    },
+    "unit.tank.silicon": {
+      "source": "procedural",
+      "schema": "unit_voxel",
+      "url": null
+    },
+    "site_turret.aa_mg": {
+      "source": "procedural",
+      "schema": "turret_pair",
+      "url": null
+    },
+    "site_turret.sam": {
+      "source": "procedural",
+      "schema": "turret_pair",
+      "url": null
+    },
+    "projectile.arrow.wood": {
+      "source": "procedural",
+      "schema": "projectile_single",
+      "url": null
+    },
+    "projectile.railgun.slug": {
+      "source": "procedural",
+      "schema": "projectile_single",
+      "url": null
+    }
+  },
+  "unitOverrides": {},
+  "unitEraOverrides": {},
+  "siteOverrides": {},
+  "rigProfiles": {},
+  "projectileVisuals": {},
+  "vfxProfiles": {
+    "units": {},
+    "convoys": {}
+  },
+  "palettes": {}
+}
