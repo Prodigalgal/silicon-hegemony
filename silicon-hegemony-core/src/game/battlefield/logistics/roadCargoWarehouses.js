@@ -1,4 +1,4 @@
-import { FREIGHT_RESOURCE_TYPES, RESOURCE_TYPES } from '../../economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, FREIGHT_RESOURCE_TYPES, RESOURCE_TYPES } from '../../economyResourceCatalog.js';
 import { WORLD_SITE_KINDS } from '../../sovereignty/worldSiteCatalog.js';
 import { getOperationalSettlementWarehouse } from './settlementCargo.js';
 
@@ -9,7 +9,7 @@ const specializedWarehouses = {
     [RESOURCE_TYPES.GRAIN]: GRANARY,
     [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: MATERIAL_WAREHOUSE,
     [RESOURCE_TYPES.FUEL]: FUEL_DEPOT,
-    [RESOURCE_TYPES.AMMUNITION]: AMMO_DEPOT,
+    ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(resource => [resource, AMMO_DEPOT])),
 };
 
 export function collectRoadCargoWarehouses(state, factionId, { territoryId, settlementId, resource = null } = {}) {

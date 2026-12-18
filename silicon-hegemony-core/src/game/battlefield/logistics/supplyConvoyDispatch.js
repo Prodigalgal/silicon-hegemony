@@ -26,6 +26,8 @@ import { AIRBASE_RUNWAY_TAKEOFF_COOLDOWN_SEC, checkAirbaseRunwayReady, markAirba
 import { computeAirbaseRunwayPlan, computeWorldHeadingYaw } from '../aviation/airbaseRunwayGeometry.js';
 import { resolveRoadDeparture, validateRoadWaypointsOnDryLand } from './convoyRoadMotion.js';
 import { querySovereigntyAtPlane } from '../../sovereignty/sovereigntyField.js';
+import { divideAmmunitionBudget, isAmmunitionResource } from '../../economyResourceCatalog.js';
+import { setFieldPayload } from './fieldAmmunition.js';
 import { planFieldConvoyCargo, reserveFieldConvoyCargo } from './fieldConvoyCargo.js';
 import { packCart } from './cartFreight.js';
 import { shipmentEtaSec } from './settlementSupplyForecast.js';
@@ -146,6 +148,7 @@ export function dispatchSandboxSupplyConvoy(sim, state, factionId, {
     mode = 'auto',
     cargoScale = 1.0,
     cargoLimit = Infinity,
+    ammoResource = null,
     purpose = 'supply',
     targetFactionId = null,
     targetSiteId = null,
@@ -165,6 +168,12 @@ export function dispatchSandboxSupplyConvoy(sim, state, factionId, {
         return { ok: false, error: '当前势力没有可用的出发主城或补给枢纽' };
     }
     const cleanPurpose = VALID_CONVOY_PURPOSES.has(purpose) ? purpose : 'supply';
+    const typedKind = isAmmunitionResource(cargoKind) ? cargoKind : null;
+    const requestedAmmo = ammoResource ?? typedKind;
+    if ((ammoResource != null && (!isAmmunitionResource(ammoResource) || (typedKind && typedKind !== ammoResource)))
+        || (!shipment && cleanPurpose === 'supply' && cargoKind != null && cargoKind !== 'ammo' && !typedKind)) {
+        return { ok: false, reason: 'invalid_ammunition_resource', error: '未知或不一致的弹药库存类别。' };
+    }
 
     let dstX = targetX == null ? NaN : Number(targetX);
     let dstY = targetY == null ? NaN : Number(targetY);
@@ -600,7 +609,7 @@ export function dispatchSandboxSupplyConvoy(sim, state, factionId, {
     const originTerminal = state.worldSites?.byId?.[originAirbaseSiteId ?? originDockSiteId ?? originSupplySiteId];
     const paidManifest = !shipment && state.pixelSandboxEnabled && (cleanPurpose === 'supply' || cleanPurpose === 'construction');
     const fieldCargo = paidManifest ? planFieldConvoyCargo(
-        state, factionId, originTerminal?.regionId ?? cargoOriginId, cleanPurpose, scale, state.worldSites?.byId?.[targetSiteId], sim, cargoLimit,
+        state, factionId, originTerminal?.regionId ?? cargoOriginId, cleanPurpose, scale, state.worldSites?.byId?.[targetSiteId], sim, cargoLimit, requestedAmmo,
     ) : null;
     if (paidManifest && !fieldCargo) return { ok: false, error: '出发仓库的补给库存不足。' };
 
@@ -664,7 +673,7 @@ export function dispatchSandboxSupplyConvoy(sim, state, factionId, {
         purpose: cleanPurpose,
         ...(fieldCargo ? { fieldCargo } : {}),
         ...(shipment ? { shipment, _shipmentTerrainRevision: state.campaignMap.sandboxTerrainRevision ?? 0 } : {}),
-        cargoKind: cargoKind || (cleanPurpose === 'construction' ? 'materials' : (cleanPurpose === 'transfer' || cleanPurpose === 'distribute' ? 'goods' : 'ammo')),
+        cargoKind: isAmmunitionResource(cargoKind) ? 'ammo' : cargoKind || (cleanPurpose === 'construction' ? 'materials' : (cleanPurpose === 'transfer' || cleanPurpose === 'distribute' ? 'goods' : 'ammo')),
         factionIdx: sim.registerFaction(factionId),
         eraIndex: factionEra,
         mode: resolvedMode,
@@ -695,7 +704,7 @@ export function dispatchSandboxSupplyConvoy(sim, state, factionId, {
             ? 'loading' : initialStatus,
         unloadTimerSec: 0,
         crashAgeSec: 0,
-        ammoPayload: shipment || fieldCargo ? 0 : Math.round(140 * scale),
+        ammoPayload: 0,
         hp: maxAirHp,
         maxHp: maxAirHp,
         // 车队燃油：满油出发，按里程消耗，缺油蠕行并在城区仓库补油。
@@ -704,6 +713,11 @@ export function dispatchSandboxSupplyConvoy(sim, state, factionId, {
         refuelRetrySec: 0,
         createdAtSec: sim.simTimeSec,
     };
+    if (!shipment && !fieldCargo && cleanPurpose === 'supply') {
+        // Non-inventory scenarios may create a starting load; label it once at creation.
+        const units = Math.round(140 * scale);
+        setFieldPayload(convoy, requestedAmmo ? { [requestedAmmo]: units } : divideAmmunitionBudget(units, factionEra, 0));
+    }
     if (fieldCargo) {
         if (Object.isFrozen(state) || Object.isFrozen(state.totalWarSandbox)) {
             convoy.resumeWithPayload = convoy.status;

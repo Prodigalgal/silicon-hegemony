@@ -1,13 +1,13 @@
-import { RESOURCE_TYPES } from '../../economyResourceCatalog.js';
+import { isAmmunitionResource, RESOURCE_TYPES } from '../../economyResourceCatalog.js';
 import { applyWorkerProgressToSite } from '../../sovereignty/worldSites.js';
 import { getConstructionCargoTotal } from '../../sovereignty/siteConstructionProfiles.js';
 import { advanceRailCorridorConstruction } from '../society/societySiteJobs.js';
 import { getSiteWorkCargo, unassignedConstructionBatches, WORK_MATERIAL_UNITS } from '../society/workMaterialLedger.js';
 import { creditSettlementCargo, getSettlementCargoEndpoint, spendSettlementCargo } from './settlementCargo.js';
+import { ammunitionIn, ammunitionTotal, currentFieldPayload, FIELD_UNITS_PER_CRATE,
+    packAmmunition, setFieldPayload } from './fieldAmmunition.js';
 
-const AMMO_ROUNDS_PER_CRATE = 8;
-
-export function planFieldConvoyCargo(state, factionId, territoryId, purpose, scale, workSite = null, sim = null, limit = Infinity) {
+export function planFieldConvoyCargo(state, factionId, territoryId, purpose, scale, workSite = null, sim = null, limit = Infinity, ammoResource = null) {
     const endpoint = getSettlementCargoEndpoint(state, territoryId);
     if (endpoint?.territory.owner !== factionId) return null;
     const storage = endpoint.settlement.storage;
@@ -20,21 +20,31 @@ export function planFieldConvoyCargo(state, factionId, territoryId, purpose, sca
         if (batches < 1) return null;
         return { territoryId, settlementId: endpoint.settlement.id, cargo: getConstructionCargoTotal(recipe, batches), amount: batches * loadSize };
     }
-    const resource = purpose === 'construction' ? RESOURCE_TYPES.INDUSTRIAL_MATERIALS : RESOURCE_TYPES.AMMUNITION;
-    const capacity = purpose === 'construction' ? 12 : 18;
-    const amount = Math.floor(Math.min(storage[resource] ?? 0, capacity * scale, limit));
-    if (amount < (purpose === 'construction' ? WORK_MATERIAL_UNITS : 1)) return null;
+    if (purpose === 'supply') {
+        const cargo = packAmmunition(storage, Math.min(18 * scale, limit), ammoResource);
+        const amount = ammunitionTotal(cargo);
+        return amount > 0 ? { territoryId, settlementId: endpoint.settlement.id, kind: 'field_ammo', cargo, amount } : null;
+    }
+    if (purpose !== 'construction') return null;
+    const resource = RESOURCE_TYPES.INDUSTRIAL_MATERIALS;
+    const amount = Math.floor(Math.min(storage[resource] ?? 0, 12 * scale, limit));
+    if (amount < WORK_MATERIAL_UNITS) return null;
     return { territoryId, settlementId: endpoint.settlement.id, resource, amount };
 }
 
 export function reserveFieldConvoyCargo(state, convoy) {
     const planned = convoy.fieldCargo;
     if (!planned || planned.reserved) return Boolean(planned?.reserved);
+    const fieldAmmo = planned.kind === 'field_ammo';
+    if (convoy.purpose === 'supply' && !fieldAmmo) return false;
+    if (fieldAmmo && (!planned.cargo || !Object.keys(planned.cargo).length || planned.amount !== ammunitionTotal(planned.cargo)
+        || !Object.entries(planned.cargo).every(([key, n]) => isAmmunitionResource(key) && Number.isSafeInteger(n) && n > 0))) return false;
     const endpoint = getSettlementCargoEndpoint(state, planned.territoryId);
     if (endpoint?.territory.owner !== convoy.factionId || endpoint.settlement.id !== planned.settlementId
         || !spendSettlementCargo(state, endpoint, planned.cargo ?? { [planned.resource]: planned.amount })) return false;
     planned.reserved = true;
-    if (planned.resource === RESOURCE_TYPES.AMMUNITION) convoy.ammoPayload = planned.amount * AMMO_ROUNDS_PER_CRATE;
+    if (fieldAmmo) setFieldPayload(convoy, Object.fromEntries(Object.entries(planned.cargo)
+        .map(([kind, units]) => [kind, units * FIELD_UNITS_PER_CRATE])));
     return true;
 }
 
@@ -45,18 +55,19 @@ export function returnFieldCargo(sim, state, convoyId) {
     c.returnCargoPending = false;
     const terminalId = c.mode === 'road' ? c.returnParkingSiteId : c.supplyReturnSiteId;
     const terminal = state.worldSites?.byId?.[terminalId];
-    if (!c.fieldCargo?.reserved || c.status !== 'returning') return;
-    if ((terminalId || c.mode === 'road') && (terminal?.status !== 'operational' || terminal.ownerFactionId !== c.factionId)) {
+    if (!c.fieldCargo?.reserved || c.fieldCargo.kind !== 'field_ammo' || c.status !== 'returning') return;
+    if ((terminalId || c.mode === 'road') && (terminal?.status !== 'operational' || terminal.decommission
+        || (terminal.hp ?? 1) <= 0 || terminal.ownerFactionId !== c.factionId)) {
         c.parkingRetrySec = sim.simTimeSec + 5;
         return;
     }
-    const endpoint = getSettlementCargoEndpoint(state, terminal?.regionId)
-        ?? getSettlementCargoEndpoint(state, c.fieldCargo.territoryId);
+    const endpoint = getSettlementCargoEndpoint(state, terminal ? terminal.regionId : c.fieldCargo.territoryId);
     if (endpoint?.territory.owner === c.factionId) {
-        const resource = RESOURCE_TYPES.AMMUNITION;
-        const amount = Math.min(c.fieldCargo.amount, c.ammoPayload / AMMO_ROUNDS_PER_CRATE);
-        const { remainder } = creditSettlementCargo(state, endpoint, { [resource]: amount });
-        c.ammoPayload = (remainder[resource] ?? 0) * AMMO_ROUNDS_PER_CRATE;
+        const bins = currentFieldPayload(c);
+        const cargo = Object.fromEntries(Object.keys(c.fieldCargo.cargo).filter(isAmmunitionResource).map(resource =>
+            [resource, Math.min(ammunitionIn(c.fieldCargo.cargo, resource), ammunitionIn(bins, resource) / FIELD_UNITS_PER_CRATE)]));
+        const { remainder } = creditSettlementCargo(state, endpoint, cargo);
+        setFieldPayload(c, Object.fromEntries(Object.entries(remainder).map(([kind, amount]) => [kind, amount * FIELD_UNITS_PER_CRATE])));
     }
     if (c.ammoPayload > 1e-8) c.parkingRetrySec = sim.simTimeSec + 5;
     else sim.convoys.splice(i, 1);

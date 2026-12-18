@@ -5,26 +5,27 @@ import { movementDistanceMetres } from '../unitLocomotion.js';
 import { getSettlementCargoEndpoint } from './settlementCargo.js';
 import { atSupplyBay, unitAmmoCost } from './unitFieldSupplies.js';
 import { workRouteMetres } from './workSupplyArea.js';
+import { unitAmmunitionResource } from './fieldAmmunition.js';
 import { mobileSupplyGoal } from './mobileSupply.js';
 
 // Allow several economy updates when a group is sharing small deliveries.
 const PARTIAL_LOAD_WAIT_SEC = 45;
 
-function readStock(state, siteId, owner) {
+function readStock(state, siteId, owner, resource) {
     const site = state.worldSites?.byId?.[siteId];
-    if (site?.ownerFactionId !== owner || site.status !== 'operational' || site.hp <= 0) return null;
+    if (!resource || site?.ownerFactionId !== owner || site.status !== 'operational' || site.decommission || site.hp <= 0) return null;
     const endpoint = getSettlementCargoEndpoint(state, site.regionId);
-    return endpoint?.territory.owner === owner ? endpoint.settlement.storage.ammunition ?? 0 : null;
+    return endpoint?.territory.owner === owner ? endpoint.settlement.storage[resource] ?? 0 : null;
 }
 
-function findBay(sim, state, i, owner, cost, attempt) {
+function findBay(sim, state, i, owner, cost, attempt, resource) {
     const candidates = [];
     const mayWait = sim.ammo[i] === 0 || sim.supplyTrips.get(i)?.siteId;
     const clearance = getGroundUnitDimensions(sim.role[i], sim.unitEra[i]).radius + 0.7 / METRES_PER_WORLD_UNIT;
     for (let s = 0; s < sim._siteCount; s++) {
         if (!sim._siteIsSupplyHub[s] || sim._siteOwnerFIdx[s] !== sim.factionIdx[i]) continue;
         const siteId = sim._siteIds[s];
-        const stock = readStock(state, siteId, owner);
+        const stock = readStock(state, siteId, owner, resource);
         const fp = sim._siteFootprints[s];
         if (stock == null || !fp || (stock < cost && !mayWait)) continue;
         const angle = Math.atan2((sim.y[i] - fp.y) * H, (sim.x[i] - fp.x) * W);
@@ -79,8 +80,10 @@ export function unitSupplyGoal(sim, state, i, spec, engaged) {
         }
     }
     const owner = sim.factionIds[sim.factionIdx[i]];
+    const resource = unitAmmunitionResource(sim.role[i], sim.unitEra[i]);
+    if (!resource) return null;
     const cost = unitAmmoCost(sim.role[i]);
-    let stock = trip?.siteId ? readStock(state, trip.siteId, owner) : null;
+    let stock = trip?.siteId ? readStock(state, trip.siteId, owner, resource) : null;
     let fp = sim._siteIndex.footprintsById.get(trip?.siteId);
     if (fp && stock != null) {
         if (stock >= cost) trip.drySince = null;
@@ -94,7 +97,7 @@ export function unitSupplyGoal(sim, state, i, spec, engaged) {
         && movementDistanceMetres(sim.x[i] - trip.lastX, sim.y[i] - trip.lastY) < 1;
     if (!fp || stock == null || stalled || (stock < cost && now >= trip.checkAt)) {
         const attempt = stalled ? (trip.attempt + 1) % 4 : 0;
-        const bay = findBay(sim, state, i, owner, cost, attempt);
+        const bay = findBay(sim, state, i, owner, cost, attempt, resource);
         if (!bay) {
             sim.supplyTrips.set(i, { uid: sim.unitUid[i], phase: 'search', retryAt: now + 3 + (i % 8) / 8 });
             return null;
@@ -103,7 +106,7 @@ export function unitSupplyGoal(sim, state, i, spec, engaged) {
             drySince: bay.stocked ? null : trip?.drySince ?? now };
         sim.supplyTrips.set(i, trip);
         fp = sim._siteIndex.footprintsById.get(trip.siteId);
-        stock = readStock(state, trip.siteId, owner);
+        stock = readStock(state, trip.siteId, owner, resource);
     }
     if (now >= trip.checkAt) {
         trip.checkAt = now + 5;

@@ -1,3 +1,4 @@
+import { unitAmmunitionResource } from './fieldAmmunition.js';
 import { getEraRoleSpec } from '../../eraCatalog.js';
 import { BATTLEFIELD_ROLES as ROLE, UNIT_ORDER_MODES as ORDER } from '../battlefieldCatalog.js';
 import { PLANE_WIDTH_METRES as WIDTH, PLANE_HEIGHT_METRES as HEIGHT } from '../navigation/planarCourse.js';
@@ -61,6 +62,8 @@ function advanceShares(sim, state) {
             || sim.unitUid[from] !== event.fromUid || sim.unitUid[to] !== event.toUid
             || sim.factionIdx[from] !== faction || sim.factionIdx[to] !== faction
             || stockKind(sim, from) !== kind || stockKind(sim, to) !== kind
+            || !event.resource || unitAmmunitionResource(sim.role[from], sim.unitEra[from]) !== event.resource
+            || unitAmmunitionResource(sim.role[to], sim.unitEra[to]) !== event.resource
             || available(sim, from) < amount || sim.ammo[to] + amount > sim.maxAmmo[to]
             || sim.ammo[to] > sim.maxAmmo[to] * LOW
             || movementDistanceMetres(sim.x[from] - sim.x[to], sim.y[from] - sim.y[to]) > RANGE + 1) continue;
@@ -87,6 +90,8 @@ function cell(sim, i) {
 function offer(sim, state, buckets, to) {
     const faction = sim.factionIdx[to];
     const kind = stockKind(sim, to);
+    const resource = unitAmmunitionResource(sim.role[to], sim.unitEra[to]);
+    if (!resource) return;
     const target = Math.ceil(sim.maxAmmo[to] * 0.30);
     const amount = target - sim.ammo[to];
     const center = cell(sim, to);
@@ -99,7 +104,8 @@ function offer(sim, state, buckets, to) {
             for (const i of local) {
                 if (sim.factionIdx[i] !== faction || sim.supplyShareCooldowns.has(i) || available(sim, i) < amount) continue;
                 const gap = movementDistanceMetres(sim.x[i] - sim.x[to], sim.y[i] - sim.y[to]);
-                if (gap > distance || stockKind(sim, i) !== kind || !clearPath(sim, state, i, to)) continue;
+                if (gap > distance || stockKind(sim, i) !== kind
+                    || unitAmmunitionResource(sim.role[i], sim.unitEra[i]) !== resource || !clearPath(sim, state, i, to)) continue;
                 from = i;
                 distance = gap;
             }
@@ -109,7 +115,7 @@ function offer(sim, state, buckets, to) {
     const startedAt = sim.simTimeSec;
     const duration = 0.35 + 0.25 * distance / RANGE;
     sim.supplyShares.push({
-        from, to, fromUid: sim.unitUid[from], toUid: sim.unitUid[to], kind, faction, amount,
+        from, to, fromUid: sim.unitUid[from], toUid: sim.unitUid[to], kind, resource, faction, amount,
         x0: sim.x[from], y0: sim.y[from], x1: sim.x[to], y1: sim.y[to], startedAt, duration,
     });
     const until = startedAt + duration + COOLDOWN_SEC;

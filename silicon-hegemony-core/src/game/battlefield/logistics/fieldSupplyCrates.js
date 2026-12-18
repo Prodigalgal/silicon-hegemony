@@ -1,3 +1,4 @@
+import { ammunitionIn, ammunitionTotal, splitFieldCrates, unitAmmunitionResource } from './fieldAmmunition.js';
 import { clampToPassablePlanePoint } from '../continuousPathfinding.js';
 import { IMPACT_KINDS, IMPACT_SURFACES } from '../projectilePool.js';
 import { getGroundImpactMaterial } from '../projectiles/projectileContact.js';
@@ -23,14 +24,14 @@ export function spawnAirdropSupplyCrates(sim, state, {
     releaseZ = 0.034,
     cargoScale = 1.0,
     cargoKind = 'ammo',
-    ammoPayload = 140,
+    ammoPayloadByResource = null,
     purpose = 'supply',
 } = {}) {
     if (!sim || !state?.campaignMap || !factionId) return [];
     if (!Array.isArray(sim.supplyCrates)) sim.supplyCrates = [];
-    const rounds = Number.isFinite(ammoPayload) ? Math.max(0, Math.floor(ammoPayload)) : 0;
     const desiredCrates = Math.max(2, Math.min(4, Math.round(1.6 + (Number(cargoScale) || 1.0) * 1.1)));
-    const crateCount = cargoKind === 'ammo' ? Math.min(desiredCrates, rounds) : desiredCrates;
+    const ammoPacks = cargoKind === 'ammo' ? splitFieldCrates(ammoPayloadByResource, desiredCrates) : null;
+    const crateCount = ammoPacks ? ammoPacks.length : desiredCrates;
     const created = [];
 
     for (let k = 0; k < crateCount; k += 1) {
@@ -48,7 +49,8 @@ export function spawnAirdropSupplyCrates(sim, state, {
             factionIdx: Number.isFinite(factionIdx) ? factionIdx : sim.registerFaction(factionId),
             cargoKind: cargoKind || 'ammo',
             purpose: purpose || 'supply',
-            ammoValue: Math.floor(rounds / crateCount) + (k < rounds % crateCount ? 1 : 0),
+            ammoPayloadByResource: ammoPacks?.[k] ?? {},
+            ammoValue: ammunitionTotal(ammoPacks?.[k]),
             healValue: 22,
             moraleValue: 0.28,
             moneyValue: cargoKind === 'materials' || cargoKind === 'goods' ? Math.round(32 * (cargoScale || 1)) : 0,
@@ -159,11 +161,14 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
         }
 
         // 校验当前指派去领取的友军士兵与前来抢夺的敌军士兵是否仍存活且在合理范围内
+        const ammoCrate = cr.cargoKind === 'ammo';
+        const acceptsAmmo = u => sim.maxAmmo[u] - sim.ammo[u] >= 1
+            && ammunitionIn(cr.ammoPayloadByResource, unitAmmunitionResource(sim.role[u], sim.unitEra[u])) >= 1;
         if (cr.claimedByUnitIdx >= 0) {
             const cu = cr.claimedByUnitIdx;
             const cdx = sim.x[cu] - cr.x;
             const cdy = sim.y[cu] - cr.y;
-            if (!sim.alive[cu] || sim.factionIdx[cu] !== cr.factionIdx || (cdx * cdx + cdy * cdy) > 0.0196) {
+            if (!sim.alive[cu] || sim.factionIdx[cu] !== cr.factionIdx || (ammoCrate && !acceptsAmmo(cu)) || (cdx * cdx + cdy * cdy) > 0.0196) {
                 claimedUnits.delete(cu);
                 cr.claimedByUnitIdx = -1;
             }
@@ -172,7 +177,7 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
             const ru = cr.raiderUnitIdx;
             const rdx = sim.x[ru] - cr.x;
             const rdy = sim.y[ru] - cr.y;
-            if (!sim.alive[ru] || ((sim.warMask?.[sim.factionIdx[ru]] || 0) & (1 << cr.factionIdx)) === 0 || (rdx * rdx + rdy * rdy) > 0.0196) {
+            if (!sim.alive[ru] || (ammoCrate && !acceptsAmmo(ru)) || ((sim.warMask?.[sim.factionIdx[ru]] || 0) & (1 << cr.factionIdx)) === 0 || (rdx * rdx + rdy * rdy) > 0.0196) {
                 raiderUnits.delete(ru);
                 cr.raiderUnitIdx = -1;
             }
@@ -189,7 +194,7 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
         const needAssign = assignTick && (cr.claimedByUnitIdx < 0 || cr.raiderUnitIdx < 0);
 
         const evaluateCrateUnit = (u) => {
-            if (!sim.alive[u]) return;
+            if (!sim.alive[u] || (ammoCrate && (!(cr.ammoValue > 0) || !acceptsAmmo(u)))) return;
             const r = sim.role[u];
             if (r === BATTLEFIELD_ROLES.CIVILIAN) return;
             const uFIdx = sim.factionIdx[u];
@@ -297,17 +302,24 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
         if (pickerIdx >= 0) {
             const receiverFIdx = sim.factionIdx[pickerIdx];
             const receiverFid = sim.factionIds[receiverFIdx] || cr.factionId;
-            let remainAmmo = cr.ammoValue ?? 45;
-
-            if (sim.maxAmmo[pickerIdx] > 0 && sim.ammo[pickerIdx] < sim.maxAmmo[pickerIdx]) {
-                const add = Math.min(sim.maxAmmo[pickerIdx] - sim.ammo[pickerIdx], remainAmmo);
-                sim.ammo[pickerIdx] += add;
+            let remainAmmo = ammoCrate ? ammunitionTotal(cr.ammoPayloadByResource) : 0;
+            const issueMatchingStock = u => {
+                const kind = unitAmmunitionResource(sim.role[u], sim.unitEra[u]);
+                const stock = ammunitionIn(cr.ammoPayloadByResource, kind);
+                const add = Math.floor(Math.min(sim.maxAmmo[u] - sim.ammo[u], stock));
+                if (!(add > 0)) return;
+                sim.ammo[u] += add;
+                cr.ammoPayloadByResource[kind] = stock - add;
                 remainAmmo -= add;
+            };
+            if (remainAmmo > 0) issueMatchingStock(pickerIdx);
+            // A partly collected box remains available; the original ancillary pickup benefits occur only once.
+            const grantBenefits = !cr.pickupBenefitsPaid;
+            if (grantBenefits) {
+                cr.pickupBenefitsPaid = true;
+                if (sim.maxHp[pickerIdx] > 0) sim.hp[pickerIdx] = Math.min(sim.maxHp[pickerIdx], sim.hp[pickerIdx] + (cr.healValue || 22));
+                sim.morale[pickerIdx] = Math.min(1, sim.morale[pickerIdx] + (pickerIsFriendly ? (cr.moraleValue || 0.28) : 0.36));
             }
-            if (sim.maxHp[pickerIdx] > 0) {
-                sim.hp[pickerIdx] = Math.min(sim.maxHp[pickerIdx], sim.hp[pickerIdx] + (cr.healValue || 22));
-            }
-            sim.morale[pickerIdx] = Math.min(1.0, sim.morale[pickerIdx] + (pickerIsFriendly ? (cr.moraleValue || 0.28) : 0.36));
 
             // 剩余弹药分摊给拾取者身旁 0.028 内的同阵营班组战友（空间哈希 span=2 替代全扫）
             if (remainAmmo > 0) {
@@ -330,12 +342,8 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
                                     const ddx = sim.x[u] - cr.x;
                                     const ddy = sim.y[u] - cr.y;
                                     if (ddx * ddx + ddy * ddy <= shareR2) {
-                                        if (sim.maxAmmo[u] > 0 && sim.ammo[u] < sim.maxAmmo[u]) {
-                                            const add = Math.min(sim.maxAmmo[u] - sim.ammo[u], remainAmmo);
-                                            sim.ammo[u] += add;
-                                            remainAmmo -= add;
-                                        }
-                                        sim.morale[u] = Math.min(1.0, sim.morale[u] + (pickerIsFriendly ? 0.16 : 0.22));
+                                        issueMatchingStock(u);
+                                        if (grantBenefits) sim.morale[u] = Math.min(1, sim.morale[u] + (pickerIsFriendly ? 0.16 : 0.22));
                                     }
                                 }
                                 u = nextUnit[u];
@@ -349,18 +357,21 @@ export function stepSupplyCrates(sim, state, dt, { deferStateWrites = false } = 
                         const ddx = sim.x[u] - cr.x;
                         const ddy = sim.y[u] - cr.y;
                         if (ddx * ddx + ddy * ddy <= shareR2) {
-                            if (sim.maxAmmo[u] > 0 && sim.ammo[u] < sim.maxAmmo[u]) {
-                                const add = Math.min(sim.maxAmmo[u] - sim.ammo[u], remainAmmo);
-                                sim.ammo[u] += add;
-                                remainAmmo -= add;
-                            }
-                            sim.morale[u] = Math.min(1.0, sim.morale[u] + (pickerIsFriendly ? 0.16 : 0.22));
+                            issueMatchingStock(u);
+                            if (grantBenefits) sim.morale[u] = Math.min(1, sim.morale[u] + (pickerIsFriendly ? 0.16 : 0.22));
                         }
                     }
                 }
             }
 
             // 抢夺敌方空投物资箱：缴获战利品资金奖励（至少 $45）+ 统计 cratesCaptured + 夺箱高光脉冲！
+            // Overflow remains on this same labelled crate. Book collection/reward only once, when empty.
+            if (ammoCrate && remainAmmo > 0) {
+                cr.ammoValue = remainAmmo;
+                cr.claimedByUnitIdx = cr.raiderUnitIdx = -1;
+                sim.summaryRevision++;
+                continue;
+            }
             const rewardMoney = pickerIsFriendly
                 ? (cr.moneyValue || 0)
                 : Math.max(45, cr.moneyValue || 0);

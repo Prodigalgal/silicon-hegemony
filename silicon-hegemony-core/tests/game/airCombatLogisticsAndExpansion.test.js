@@ -666,10 +666,10 @@ test('7. 铁路仅限中心主城互联、由工人实地逐段铺设永不消�
     const supplySim = new BattlefieldSimulation({ seed: 1729, capacity: 32 });
     supplySim.railCorridors.push(corr);
     assert.ok(supplySim.buildTransportVehicle(state, 'faction_1', 'rail', { count: 1, immediate: true, chargeCost: false }).ok);
-    const stock = () => getSettlementCargoEndpoint(state, cap.regionId).settlement.storage.ammunition;
+    const stock = () => getSettlementCargoEndpoint(state, cap.regionId).settlement.storage[RESOURCE_TYPES.BULLET_AMMUNITION];
     const before = stock();
     const supply = dispatchSandboxSupplyConvoy(supplySim, state, 'faction_1', {
-        originX: cap.planeX, originY: cap.planeY, targetX: bx, targetY: by, mode: 'rail', cargoScale: 0.5,
+        originX: cap.planeX, originY: cap.planeY, targetX: bx, targetY: by, mode: 'rail', cargoScale: 0.5, ammoResource: RESOURCE_TYPES.BULLET_AMMUNITION,
     });
     assert.ok(supply.ok, supply.error);
     const train = supply.convoy;
@@ -944,12 +944,12 @@ test('9. 敌方空投物资箱可被交战方武装主动冲锋抢夺缴获（�
         dropX: crateX,
         dropY: crateY,
         cargoScale: 1.0,
-        ammoPayload: 120,
+        ammoPayloadByResource: { [RESOURCE_TYPES.BULLET_AMMUNITION]: 120 },
     });
     assert.ok(crates.length >= 1);
     assert.equal(crates.reduce((sum, item) => sum + item.ammoValue, 0), 120);
     const partial = spawnAirdropSupplyCrates(sim, state, {
-        factionId: 'faction_1', dropX: crateX, dropY: crateY, ammoPayload: 9,
+        factionId: 'faction_1', dropX: crateX, dropY: crateY, ammoPayloadByResource: { [RESOURCE_TYPES.BULLET_AMMUNITION]: 9 },
     });
     assert.equal(partial.reduce((sum, item) => sum + item.ammoValue, 0), 9);
     // 只保留 1 个已落地物资箱，测试我方/敌对武装主动冲锋抢夺

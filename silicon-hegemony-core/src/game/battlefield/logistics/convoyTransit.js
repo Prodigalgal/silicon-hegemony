@@ -12,6 +12,7 @@ import { SANDTABLE_WORLD_H, SANDTABLE_WORLD_W } from '../../sovereignty/worldSit
 import { releaseParatrooperFromPlane } from './airborneDrops.js';
 import { collectFactionCentralAirHubs, findNearestOperationalAirbase } from './logisticsFacilities.js';
 import { recordTransportVehicleDestroyed } from '../transportFleet.js';
+import { currentFieldPayload, setFieldPayload } from './fieldAmmunition.js';
 import { spawnAirdropSupplyCrates } from './fieldSupplyCrates.js';
 import { IMPACT_KINDS } from '../projectilePool.js';
 import { startFerryDisembarkation } from './troopFerry.js';
@@ -306,10 +307,10 @@ export function stepOutboundConvoy(c, sim, state, dt, i, deferStateWrites) {
                     releaseZ: Math.max(0.024, Number.isFinite(c.z) ? c.z : 0.034),
                     cargoScale: c.cargoScale,
                     cargoKind: c.cargoKind,
-                    ammoPayload: c.ammoPayload,
+                    ammoPayloadByResource: currentFieldPayload(c),
                     purpose: c.purpose,
                 });
-                c.ammoPayload = 0;
+                setFieldPayload(c, {});
                 sim.projectiles?.spawnImpact({
                     kind: IMPACT_KINDS.RESUPPLY,
                     factionIdx: c.factionIdx,
