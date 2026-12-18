@@ -8,6 +8,8 @@ import { BATTLEFIELD_ROLES } from '../../src/game/battlefield/battlefieldCatalog
 import { disposeBattlefieldSimulation, getBattlefieldSimulation } from '../../src/game/battlefield/battlefieldRegistry.js';
 import { findContinuousLandPath } from '../../src/game/battlefield/continuousPathfinding.js';
 import { dispatchSettlementSupplyOrder } from '../../src/game/battlefield/logistics/settlementSupplyOrders.js';
+import { planSettlementFreight } from '../../src/game/battlefield/logistics/settlementFreightPlanner.js';
+import { freightLegEtaSec } from '../../src/game/battlefield/logistics/settlementSupplyForecast.js';
 import { getHeldSettlementCargo } from '../../src/game/battlefield/logistics/settlementCargo.js';
 import { queueTransportVehicleBuild } from '../../src/game/battlefield/transportFleet.js';
 import { assignTransportCrew } from '../../src/game/battlefield/logistics/transportCrew.js';
@@ -380,6 +382,39 @@ test('one civilian road circuit makes two physical deliveries with one debit and
     assert.equal(settlement(fixture.state,from).storage.food,85);
     assert.equal(settlement(fixture.state,first).storage.food,9);
     assert.equal(settlement(fixture.state,second).storage.food,6);
+
+    // Cargo ownership stays with the original warehouse, but the stop timer restarts at first.
+    const [later, initial] = receipts();
+    assert.equal(later.originSiteId, trip[0].id);
+    assert.equal(initial.originSiteId, trip[0].id);
+    assert.ok(later.travelSec > 0 && initial.travelSec > 0);
+    fixture.build('road', 1); // An idle truck for quoting after the delivered circuit.
+    fixture.setStock(from, 'fuel', 6);
+    const quote = (originTerritory, targetTerritory) => {
+        const leg = dispatchSettlementSupplyOrder(fixture.sim, fixture.state, OWNER, {
+            originTerritory, targetTerritory, resource: 'food', amount: 1, transportMode: 'road', routeQuote: true,
+        });
+        assert.ok(leg.ok, leg.error);
+        return leg;
+    };
+    const direct = quote(from, second);
+    const toFirst = quote(from, first);
+    const plan = planSettlementFreight(fixture.sim, fixture.state, OWNER, {
+        destinationId: second, resource: 'food', amount: 1, budget: 1, minimumLegs: 1, maximumLegs: 1,
+        excluded: owned.map(site => site.regionId).filter(id => id !== from),
+    });
+    assert.equal(plan?.legs[0].originSiteId, direct.originSiteId);
+    assert.equal(plan.etaSec, direct.etaSec, 'a stop-to-stop duration is not a direct-route sample');
+
+    const withFirstSample = (toFirst.etaSec * 2
+        + Math.max(toFirst.etaSec * 0.75, Math.min(toFirst.etaSec * 6, initial.travelSec))) / 3;
+    assert.equal(freightLegEtaSec(toFirst, receipts()), withFirstSample);
+    const { circuitLeg, ...legacyDirect } = initial;
+    assert.equal(circuitLeg, 0);
+    assert.equal(freightLegEtaSec(toFirst, [legacyDirect]), withFirstSample);
+    assert.equal(freightLegEtaSec(toFirst, [{ ...legacyDirect, relayFinal: true }]), withFirstSample);
+    assert.equal(freightLegEtaSec(direct, [{ ...later, circuitLeg: 2 }]), direct.etaSec);
+    assert.equal(freightLegEtaSec(direct, []), direct.etaSec);
 });
 
 test('civilian second-stop truck finds another driveable curb when an operating workshop blocks its normal berth', t => {
