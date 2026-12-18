@@ -1,3 +1,4 @@
+import { sampleAirFreightDetail } from '../../assets/animation/actionDetails/airFreight.js';
 import { createDetailCursor, resolveDetailActions, sampleActorDetail, readDetailProfile } from '../units/roleActionDetails.js';
 import { buildWeldedRailNetworkGeometries } from './webglRailNetworkGeometry.js';
 import { writeTruckCargoGate, writeTruckMotion } from './webglTruckRig.js';
@@ -336,22 +337,29 @@ export function sync(convoyLayer, {
                 };
             }
 
+            const ramp = c.passengerTransfer?.ramp;
+            const rampOpen = ramp ? (ramp.prevDeployment ?? ramp.deployment)
+                + (ramp.deployment - (ramp.prevDeployment ?? ramp.deployment)) * alpha : 0;
+            const cargoPhase = c.cargoHandling?.phase;
+            const protectingContact = Boolean(c.passengerTransfer || crewDoor > 0 || crew?.accessOpen > 0
+                || gate > 0 || prevGate > 0 || (cargoPhase && cargoPhase !== 'complete') || prevCv.flash > .06);
+            const cursors = convoyLayer._airFreightCursors ??= [];
+            const detail = sampleAirFreightDetail(cursors[planeN] ??= {}, c, battlefieldSim.simTimeSec,
+                pose.altitudeFrac * .036, protectingContact, limitDetails);
+
             dummy.rotation.order = 'YXZ';
             dummy.position.set(wx, pose.altitudeY, wz);
-            dummy.rotation.set(pose.pitchX, cYaw, pose.rollZ);
+            dummy.rotation.set(pose.pitchX + (detail?.pitch ?? 0), cYaw, pose.rollZ + (detail?.roll ?? 0));
             dummy.scale.setScalar(pose.scale);
             dummy.updateMatrix();
             convoyLayer.planeMesh.setMatrixAt(planeN, dummy.matrix);
             convoyLayer.planeTrimMesh.setMatrixAt(planeN, dummy.matrix);
             convoyLayer.planeAccentMesh.setMatrixAt(planeN, dummy.matrix);
-            const ramp = c.passengerTransfer?.ramp;
-            const rampOpen = ramp ? (ramp.prevDeployment ?? ramp.deployment)
-                + (ramp.deployment - (ramp.prevDeployment ?? ramp.deployment)) * alpha : 0;
             writeConvoyParts(convoyLayer, ASSET.CARGO_PLANE, planeN, dummy.matrix, {
                 access: crewDoor,
                 cargoDoor: Math.max(cargoDoor, rampOpen),
-                elevator: -pose.pitchX * 0.74,
-                aileron: pose.rollZ * 0.73,
+                elevator: -pose.pitchX * 0.74 + (detail?.elevator ?? 0),
+                aileron: pose.rollZ * 0.73 + (detail?.aileron ?? 0),
                 gear: Math.max(0, Math.min(1, (pose.altitudeFrac - 0.018) * 8)),
             });
             // 沉稳航空银灰烤漆 + 阵营识别色（坠毁中呈现烈焰焦黑灼烧感！）
