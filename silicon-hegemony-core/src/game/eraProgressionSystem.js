@@ -22,7 +22,7 @@ import {
     normalizeEraId,
     resolveEraIndex,
 } from './eraCatalog.js';
-import { ERA_ADVANCE_PLAN_COUNT, ERA_PLAN_RESEARCH_SPEED_SCALE, getEraResearchEfficiency } from './eraResearchCatalog.js';
+import { ERA_ADVANCE_PLAN_COUNT, ERA_PLAN_RESEARCH_SPEED_SCALE, getEraProjectEfficiency } from './eraResearchCatalog.js';
 import { WORLD_SITE_KINDS } from './sovereignty/worldSiteCatalog.js';
 import { queueWorldEvent } from '../engine/realtime/realtimeWorldEvents.js';
 import { BROADCAST_CATEGORIES, recordBroadcastBubble } from './broadcastBubbles.js';
@@ -44,7 +44,7 @@ function getCompletedPlans(plans, eraIndex) {
     const recorded = new Set();
     for (const id of Array.isArray(plans?.completedIds) ? plans.completedIds : []) {
         const plan = getEraStrategicPlanById(id);
-        if (!plan || !getEraResearchEfficiency(eraIndex, plan.eraIndex)) continue;
+        if (!plan || !getEraProjectEfficiency(eraIndex, plan)) continue;
         const progress = plans.progressById?.[id];
         // 旧存档仅写入完成 ID 时按已经结算处理。
         if (progress == null || (Number.isFinite(progress) && progress >= plan.cost)) {
@@ -77,13 +77,13 @@ function normalizeEraPlans(eraIndex, source, nowMs) {
     const progressById = {};
     for (const [id, progress] of Object.entries(source?.progressById ?? {})) {
         const plan = getEraStrategicPlanById(id);
-        if (plan && progress > 0 && Number.isFinite(progress) && getEraResearchEfficiency(eraIndex, plan.eraIndex)) {
+        if (plan && progress > 0 && Number.isFinite(progress) && getEraProjectEfficiency(eraIndex, plan)) {
             progressById[id] = Math.min(plan.cost, progress);
         }
     }
     for (const id of completed) progressById[id] = getEraStrategicPlanById(id).cost;
     const active = getEraStrategicPlanById(source?.activePlanId);
-    const activePlanId = active && getEraResearchEfficiency(eraIndex, active.eraIndex)
+    const activePlanId = active && getEraProjectEfficiency(eraIndex, active)
         && !completed.has(active.id) && hasPlanPrerequisites(active, completed)
         ? active.id
         : nextCurrentEraPlan(eraIndex, completed);
@@ -117,7 +117,12 @@ export function selectFactionEraPlan(state, factionId, planId) {
     const era = ensureFactionEraState(faction, normalizeEraId(state?.startLocationConfig?.startingEra, ERA_IDS.MODERN), state?.simulationTimeMs || 0);
     const plans = era.plans;
     const target = getEraStrategicPlanById(planId);
-    const efficiency = target ? getEraResearchEfficiency(era.index, target.eraIndex) : 0;
+    const efficiency = target ? getEraProjectEfficiency(era.index, target) : 0;
+    if (target && era.index < (target.minResearchEra ?? 0)) {
+        const required = getEraDefinition(target.minResearchEra);
+        return { ok: false, code: 'research_era_required', error: `需进入${required.zh}才能研发该项目。`,
+            errorEn: `Research starts in the ${required.en}.` };
+    }
     if (!efficiency) return { ok: false, code: 'era_out_of_range', error: '只能选择本时代或下一时代的科研策略' };
     const completed = new Set(plans.completedIds);
     if (completed.has(planId)) return { ok: false, code: 'completed', error: '该科研策略已完成' };
@@ -273,7 +278,7 @@ function advanceFactionEraPlanProgress(state, bfSim, factionId, dtSec) {
             break;
         }
         delete plans.activePlanPhase;
-        const efficiency = getEraResearchEfficiency(eraIdx, activePlan.eraIndex);
+        const efficiency = getEraProjectEfficiency(eraIdx, activePlan);
         const speedBonus = Math.max(0, Math.min(0.65, Number(faction.eraPlanSpeedBonus) || 0));
         const techResearchBonus = Math.max(0, Math.min(0.50, Number(faction.technology?.modifiers?.researchOutput) || 0));
         const { researchShortageMult } = computeFactionShortageEffects(state, factionId);
@@ -515,7 +520,7 @@ export function evaluateFactionEraMilestones(state, bfSim, factionId) {
                 total: planCatalog.length,
                 activePlanId: curPlansState.activePlanId || null,
                 activePlanPct: Math.round(activePlanPartial * 100),
-                activePlanEfficiency: activePlan ? getEraResearchEfficiency(curIndex, activePlan.eraIndex) : 1,
+                activePlanEfficiency: activePlan ? getEraProjectEfficiency(curIndex, activePlan) : 1,
                 ratio: Number(planRatio.toFixed(3)),
                 met: plansMet,
             },

@@ -465,7 +465,11 @@ function InfoPanel({
                                             factionId={overviewFactionId}
                                             language={language}
                                             initialView="tech"
-                                            onSelect={() => {}}
+                                            onSelect={humanFaction?.id === overviewFactionId ? (planId) => dispatch(submitPlayerOperations({
+                                                factionId: humanFaction.id,
+                                                actions: [{ type: ACTION_TYPES.SANDBOX_SELECT_ERA_PLAN, planId, plan_id: planId }],
+                                                metadata: { reason: planId },
+                                            })) : undefined}
                                             onClose={() => {
                                                 tacticalAudio.playPanelToggle(false);
                                                 setShowFullTechOverlay(false);

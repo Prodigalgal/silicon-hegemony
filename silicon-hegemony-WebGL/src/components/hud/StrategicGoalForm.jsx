@@ -4,6 +4,7 @@ import { Button, Checkbox, FormControlLabel, MenuItem, Stack, TextField, Typogra
 import { AUTONOMY_GOAL_KINDS as GOAL } from '@silicon-hegemony/core/game/battlefield/autonomy/autonomyGoalPolicy.js';
 import { STRATEGIC_BUILDING_KINDS, FORTIFICATION_KINDS } from '@silicon-hegemony/core/game/battlefield/autonomy/strategicWorksites.js';
 import { PRODUCTION_WINDOW_CYCLES, STRATEGIC_PRODUCTION_RESOURCES } from '@silicon-hegemony/core/game/battlefield/autonomy/productionObjectives.js';
+import { getUnitProductionPlan, getUnitProductionResearch } from '@silicon-hegemony/core/game/eras/unitProductionResearch.js';
 import { GROUND_EQUIPMENT_PROFILES } from '@silicon-hegemony/core/game/battlefield/logistics/groundEquipmentProduction.js';
 import { MODELED_EQUIPMENT_PROFILES } from '@silicon-hegemony/core/game/battlefield/autonomy/regionalObjectives.js';
 import { getPixelModeledUnitName } from '@silicon-hegemony/core/game/formations/pixelFormationRules.js';
@@ -60,10 +61,14 @@ export function StrategicGoalForm({ factionId, initialTerritoryId, english, onSu
     const currentOutput = history.reduce((total, rows) => total + rows.reduce((sum, row) => sum + (row[resourceType] ?? 0), 0)
         / Math.max(1, rows.length), 0);
     const sites = kind === GOAL.FORTIFY_REGION ? FORTIFICATION_KINDS : STRATEGIC_BUILDING_KINDS;
-    const era = getFactionEraIndex(game?.factions?.[factionId], 0);
+    const faction = game?.factions?.[factionId];
+    const era = getFactionEraIndex(faction, 0);
+    const license = equipment && !TRANSPORT_MODES.includes(equipmentKind) ? getUnitProductionResearch(faction, equipmentKind) : null;
+    const lockReason = license && !license.ok ? (english ? license.errorEn : license.error) : '';
 
     return <Stack component="form" spacing={1.2} onSubmit={event => {
         event.preventDefault();
+        if (lockReason) return;
         onSubmit({
             kind, priority,
             ...(validRegions.length ? { regionIds: validRegions, ...(kind === GOAL.RESTORE_SETTLEMENT ? { territoryId: validRegions[0] } : {}) } : {}),
@@ -98,10 +103,13 @@ export function StrategicGoalForm({ factionId, initialTerritoryId, english, onSu
         {building && <TextField select fullWidth size="small" label={english ? 'Building type' : '建筑类型'} value={siteKind} onChange={e => setSiteKind(e.target.value)}>
             {sites.map(key => <MenuItem key={key} value={key}>{SITE_KIND_LABELS[key]?.[english ? 'en' : 'zh'] ?? key}</MenuItem>)}
         </TextField>}
-        {equipment && <TextField select size="small" label={english ? 'Equipment' : '装备类别'} value={equipmentKind} onChange={e => setEquipmentKind(e.target.value)}>
-            {Object.entries(GROUND_EQUIPMENT_PROFILES).map(([key, profile]) => <MenuItem key={key} value={key}>{profile[english ? 'en' : 'zh']}</MenuItem>)}
+        {equipment && <TextField select size="small" label={english ? 'Equipment' : '装备类别'} value={equipmentKind} helperText={lockReason || undefined} onChange={e => setEquipmentKind(e.target.value)}>
+            {Object.entries(GROUND_EQUIPMENT_PROFILES).map(([key, profile]) => {
+                const project = getUnitProductionPlan(key, era);
+                return <MenuItem key={key} value={key} disabled={!project}>{project?.[english ? 'unitEn' : 'unitZh'] ?? profile[english ? 'en' : 'zh']}</MenuItem>;
+            })}
             {TRANSPORT_MODES.map(key => <MenuItem key={key} value={key}>{getTransportVehicleProfile(key, era)?.[english ? 'labelEn' : 'labelZh'] ?? key}</MenuItem>)}
-            {MODELED_EQUIPMENT_PROFILES.map(profile => <MenuItem key={profile.id} value={profile.id}>
+            {MODELED_EQUIPMENT_PROFILES.map(profile => <MenuItem key={profile.id} value={profile.id} disabled={!getUnitProductionPlan(profile.id, era)}>
                 {getPixelModeledUnitName(profile, english ? 'en' : 'zh')}
             </MenuItem>)}
         </TextField>}
@@ -142,7 +150,7 @@ export function StrategicGoalForm({ factionId, initialTerritoryId, english, onSu
                 <MenuItem value={3}>{english ? 'High' : '高'}</MenuItem>
             </TextField>
         </Stack>
-        <Button type="submit" variant="contained" data-testid="submit-strategic-objective" disabled={busy || (!multiple && validRegions.length !== 1)
+        <Button type="submit" variant="contained" data-testid="submit-strategic-objective" disabled={Boolean(lockReason) || busy || (!multiple && validRegions.length !== 1)
             || (industrial && rateType !== 'absolute' && !hasRate) || (industrial && rate === '')}>
             {english ? 'Assign strategic objective' : '下达战略目标'}
         </Button>
