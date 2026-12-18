@@ -14,7 +14,7 @@ import {
 test('economyResourceCatalog 暴露现代经济资源 profile', () => {
     const profiles = listResourceProfiles();
 
-    assert.equal(profiles.length, 21);
+    assert.equal(profiles.length, 22);
     assert.equal(getResourceProfile(RESOURCE_TYPES.GRAIN).category, 'raw');
     assert.equal(getResourceProfile(RESOURCE_TYPES.ORE).category, 'raw');
     assert.equal(getResourceProfile(RESOURCE_TYPES.MACHINE_PARTS).category, 'industry');
@@ -53,6 +53,11 @@ test('new-era ammunition balances conserve their budget rather than tripling it'
         for (const amount of [0,1,10,63.01]) {
             const bins = divideAmmunitionBudget(amount, era);
             assert.equal(Object.values(bins).reduce((sum, n) => sum + Math.round(n * 100), 0), Math.round(amount * 100));
+            if (era < 2) {
+                assert.equal(bins.early_ammunition, amount);
+                assert.equal(bins.bullet_ammunition, 0);
+                assert.equal(bins.shell_ammunition, 0);
+            } else assert.equal(bins.early_ammunition, 0);
             if (era < 3) assert.equal(bins.missile_ammunition, 0);
         }
     }

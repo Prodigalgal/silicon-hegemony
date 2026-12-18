@@ -24,6 +24,7 @@ export const RESOURCE_TYPES = Object.freeze({
     BULLET_AMMUNITION: 'bullet_ammunition',
     SHELL_AMMUNITION: 'shell_ammunition',
     MISSILE_AMMUNITION: 'missile_ammunition',
+    EARLY_AMMUNITION: 'early_ammunition',
     MEDICINE: 'medicine',
     CHIPS: 'chips',
     COMPUTE: 'compute',
@@ -31,6 +32,7 @@ export const RESOURCE_TYPES = Object.freeze({
 
 export const AMMUNITION_RESOURCE_TYPES = Object.freeze([
     RESOURCE_TYPES.BULLET_AMMUNITION, RESOURCE_TYPES.SHELL_AMMUNITION, RESOURCE_TYPES.MISSILE_AMMUNITION,
+    RESOURCE_TYPES.EARLY_AMMUNITION,
 ]);
 
 export function isAmmunitionResource(resource) {
@@ -40,11 +42,11 @@ export function isAmmunitionResource(resource) {
 // Stock and workshop slots are game-economy budgets, never interchangeable inventory.
 // Separate early budgets keep modern game items out of pre-modern production.
 const AMMO_SHARES = Object.freeze([
-    Object.freeze([1, 0, 0]), Object.freeze([0.7, 0.3, 0]), Object.freeze([0.5, 0.3, 0.2]),
+    Object.freeze([0, 0, 0, 1]), Object.freeze([0.7, 0.3, 0, 0]), Object.freeze([0.5, 0.3, 0.2, 0]),
 ]);
 
 export function ammunitionBudgetShares(eraIndex = 3) {
-    return AMMO_SHARES[eraIndex < 1 ? 0 : eraIndex < 3 ? 1 : 2];
+    return AMMO_SHARES[eraIndex < 2 ? 0 : eraIndex < 3 ? 1 : 2];
 }
 
 // Distribute in integer ledger ticks. Use rounded cumulative boundaries so credits
@@ -53,13 +55,15 @@ export function divideAmmunitionBudget(value, eraIndex = 3, digits = 2) {
     const scale = 10 ** digits;
     const ticks = Math.round(Math.max(0, Number(value) || 0) * scale);
     const shares = ammunitionBudgetShares(eraIndex);
-    const first = Math.round(ticks * shares[0]);
-    const next = Math.round(ticks * (shares[0] + shares[1]));
-    return {
-        [RESOURCE_TYPES.BULLET_AMMUNITION]: first / scale,
-        [RESOURCE_TYPES.SHELL_AMMUNITION]: (next - first) / scale,
-        [RESOURCE_TYPES.MISSILE_AMMUNITION]: (ticks - next) / scale,
-    };
+    let allocated = 0;
+    let fraction = 0;
+    return Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map((resource, i) => {
+        fraction += shares[i];
+        const end = i === shares.length - 1 ? ticks : Math.round(ticks * fraction);
+        const amount = (end - allocated) / scale;
+        allocated = end;
+        return [resource, amount];
+    }));
 }
 
 export const RESOURCE_PROFILES = Object.freeze({
@@ -128,6 +132,10 @@ export const RESOURCE_PROFILES = Object.freeze({
     [RESOURCE_TYPES.MISSILE_AMMUNITION]: Object.freeze({
         id: RESOURCE_TYPES.MISSILE_AMMUNITION, labelKey: 'resources.missile_ammunition', category: 'military',
         defaultStorageCap: 84, shortageThreshold: 0.2,
+    }),
+    [RESOURCE_TYPES.EARLY_AMMUNITION]: Object.freeze({
+        id: RESOURCE_TYPES.EARLY_AMMUNITION, labelKey: 'resources.early_ammunition', category: 'military',
+        defaultStorageCap: 420, shortageThreshold: 0.2,
     }),
     [RESOURCE_TYPES.MEDICINE]: Object.freeze({
         id: RESOURCE_TYPES.MEDICINE,
