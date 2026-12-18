@@ -15,6 +15,16 @@ function validCivilianCrisis(state) {
         && !(Number(crisis.startedAtMs) > (state.simulationTimeMs ?? 0));
 }
 
+// Civilian ownership is refreshed between economy ticks. Both shortage copies can
+// still describe the preceding owner; keep unsigned legacy summaries usable.
+export function isCurrentCivicResearchRow(row, factionId, settlementId, territoryId) {
+    return row == null || (
+        (row.factionId == null || row.factionId === factionId)
+        && (row.settlementId == null || row.settlementId === settlementId)
+        && (row.territoryId == null || row.territoryId === territoryId)
+    );
+}
+
 export function civilResearchPriority(state, faction) {
     if (!state?.pixelSandboxEnabled || !faction?.id || faction.technology?.researching) return null;
     const economy = state.totalWarSandbox?.economy?.bySettlementId ?? {};
@@ -26,8 +36,6 @@ export function civilResearchPriority(state, faction) {
         const town = towns.byId?.[id];
         const territory = state.territories?.[town?.territoryId];
         if (!town || territory?.owner !== faction.id || (town.factionId && town.factionId !== faction.id)) continue;
-        const input = economy[id]?.shortages ?? town.resourceShortages ?? {};
-        const pressure = key => bounded(input[key]?.severity);
         if (isCrisis && Number.isFinite(territory.satisfaction) && !counted.has(town.territoryId)) {
             counted.add(town.territoryId);
             const vulnerability = bounded((60 - territory.satisfaction) / 36);
@@ -35,6 +43,10 @@ export function civilResearchPriority(state, faction) {
             if (vulnerability >= .17) strained++;
             worstWelfare = Math.max(worstWelfare,vulnerability);
         }
+        const row = economy[id];
+        if (!isCurrentCivicResearchRow(row, faction.id, town.id ?? id, town.territoryId)) continue;
+        const input = row?.shortages ?? town.resourceShortages ?? {};
+        const pressure = key => bounded(input[key]?.severity);
         food = Math.max(food, pressure('food'));
         medicine = Math.max(medicine, pressure('medicine'));
         power = Math.max(power, pressure('power'));
