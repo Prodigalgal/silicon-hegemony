@@ -11,6 +11,8 @@ import { ownsRegionPoint } from '../../src/game/battlefield/autonomy/strategicWo
 import { constructWorldSiteAtPoint, findNonOverlappingSiteSpot } from '../../src/game/sovereignty/worldSites.js';
 import { advanceEconomySimulation } from '../../src/game/economyResourceSystem.js';
 import { liveFreightArrivals } from '../../src/game/battlefield/logistics/civicFreightForecast.js';
+import { circuitRoadPath } from '../../src/game/battlefield/logistics/civilianRoadCircuit.js';
+import { shipmentEtaSec } from '../../src/game/battlefield/logistics/settlementSupplyForecast.js';
 
 const owner='faction_1', origin='sector_001', destination='sector_002';
 const amount=8, fuel=60, openingFood=100;
@@ -178,4 +180,129 @@ test('only road ration quotes exclude the disabled receiver, without reserving a
     assert.deepEqual([scene.town(origin).storage.food,scene.town(origin).storage.fuel,scene.town(destination).storage.food],
         [openingFood,fuel,0]);
     assert.equal(scene.sim.convoys.length,convoys);
+});
+
+const secondStop='sector_009';
+function circuit(t,withAlternate) {
+    const scene=fixture(false);
+    t.after(scene.close);
+    const {state,sim,town,site}=scene, old='site:city:'+secondStop;
+    const original=getOperationalSettlementWarehouse(state,old,owner,{territoryId:secondStop});
+    assert.ok(original,'the circuit starts with an enabled second stop');
+    for(const {site} of collectRoadCargoWarehouses(state,owner,{territoryId:secondStop,resource:'food'})){
+        if(site.id!==old)site.decommission=true;
+    }
+    Object.assign(town(secondStop).storage,{food:0,grain:0});
+    let alternate;
+    if(withAlternate){
+        const [x,y]=findNonOverlappingSiteSpot(state,{kind:'granary',factionId:owner,
+            desiredX:site(old).planeX+.021,desiredY:site(old).planeY+.013,existingSites:Object.values(state.worldSites.byId),
+            maxRingWorld:12,acceptSpot:(x,y)=>ownsRegionPoint(state,owner,secondStop,x,y)})??[];
+        assert.ok(Number.isFinite(x)&&Number.isFinite(y),'real second-stop alternative');
+        const result=constructWorldSiteAtPoint(state,{kind:'granary',factionId:owner,planeX:x,planeY:y,
+            chargeCost:false,immediateOperational:true});
+        assert.ok(result.ok,result.error);
+        alternate=result.site.id;
+        assert.ok(getOperationalSettlementWarehouse(state,alternate,owner,{territoryId:secondStop}));
+        assert.ok(circuitRoadPath(state,site(scene.to).planeX,site(scene.to).planeY,result.site));
+    }
+    const result=dispatchSettlementSupplyOrder(sim,state,owner,{originTerritory:origin,targetTerritory:destination,
+        transportMode:'road',resource:'food',amount:9,keepReserve:true,civicFollowUp:{territoryId:secondStop,amount:6}});
+    assert.ok(result.ok,JSON.stringify(result));
+    const truck=result.convoy;
+    assert.equal(truck.shipment.circuitNext?.receivingSiteId,old);
+    assert.equal(truck.shipment.circuitNext?.targetSettlementId,town(secondStop).id);
+    assert.deepEqual(truck.shipment.circuitNext?.cargo,{food:6});
+    assert.deepEqual([town(origin).storage.food,town(destination).storage.food,town(secondStop).storage.food],[85,0,0]);
+    scene.until(()=>truck.status==='enroute',truck);
+    assert.equal(scene.receipts(truck).length,0);
+    const initialLeg=()=>scene.receipts(truck).find(r=>r.circuitLeg===0);
+    const secondLeg=()=>scene.receipts(truck).find(r=>r.circuitLeg===1);
+    return {scene,truck,old,alternate,initialLeg,secondLeg};
+}
+
+function checkActiveSecondLeg(f) {
+    const {scene,truck,alternate,initialLeg}=f;
+    assert.equal(truck.shipment.circuitLeg,1);
+    assert.equal(truck.targetSiteId,alternate);
+    assert.equal(truck.shipment.receivingSiteId,alternate);
+    assert.equal(truck.shipment.originSiteId,scene.from);
+    assert.equal(truck.shipment.targetSettlementId,scene.town(secondStop).id);
+    assert.equal(truck.createdAtSec,initialLeg().settledAtSec,'the second timer starts at the actual first delivery');
+    assert.equal(scene.town(secondStop).storage.food,0,'a routed load is still pending');
+    const pending=liveFreightArrivals(scene.state,truck);
+    assert.deepEqual(pending.map(line=>[line.site.id,line.leg.cargo.food]),[[alternate,6]]);
+    assert.ok(Number.isFinite(pending[0].etaSec)&&pending[0].etaSec>0);
+    assert.equal(pending[0].etaSec,shipmentEtaSec(truck),'ETA follows the new waypoints');
+}
+
+function checkBothLegs(f,secondReceived) {
+    const {scene,truck,alternate,initialLeg,secondLeg}=f;
+    const row1=initialLeg(), row2=secondLeg();
+    assert.ok(row1&&row2);
+    for(let i=0;i<20;i++)scene.tick();
+    assert.deepEqual(scene.receipts(truck),[row2,row1],'no duplicate settlement or fresh dispatch');
+    assert.equal(row1.arrivalSiteId,scene.to);
+    assert.equal(row1.targetTerritory,destination);
+    assert.deepEqual(row1.deliveredCargo,{food:9});
+    assert.deepEqual(row1.returnedCargo,{});
+    assert.deepEqual(row1.lostCargo,{});
+    assert.equal(row2.targetTerritory,secondStop);
+    assert.equal(row2.originSiteId,scene.from);
+    assert.deepEqual(row2.lostCargo,{});
+    if(secondReceived){
+        assert.equal(row2.arrivalSiteId,alternate);
+        assert.equal(row2.status,'delivered');
+        assert.deepEqual(row2.deliveredCargo,{food:6});
+        assert.deepEqual(row2.returnedCargo,{});
+        assert.equal(row2.travelSec,Math.round((row2.settledAtSec-row1.settledAtSec)*10)/10);
+    }else{
+        assert.equal(row2.status,'returned');
+        assert.equal(row2.reason,'civic_circuit_stop_unavailable');
+        assert.equal(row2.arrivalSiteId,scene.from);
+        assert.equal(row2.returnTerritory,origin);
+        assert.deepEqual(row2.deliveredCargo,{});
+        assert.deepEqual(row2.returnedCargo,{food:6});
+    }
+    const balances=[origin,destination,secondStop].map(id=>scene.town(id).storage.food);
+    assert.deepEqual(balances,secondReceived?[85,9,6]:[91,9,0]);
+    assert.deepEqual(liveFreightArrivals(scene.state,truck),[],'delivered or returned cargo is not pending');
+}
+
+test('a disabled planned second stop switches to its reachable enabled granary when the first 9 settle',t=>{
+    const f=circuit(t,true),{scene,truck,old}=f;
+    scene.site(old).disabled=true;
+    const pendingBeforeFirst=liveFreightArrivals(scene.state,truck);
+    assert.deepEqual(pendingBeforeFirst.map(line=>[line.site.id,line.leg.cargo.food]),[[scene.to,9]]);
+    scene.until(()=>Boolean(f.initialLeg()),truck);
+    checkActiveSecondLeg(f);
+    scene.until(()=>Boolean(f.secondLeg()),truck);
+    checkBothLegs(f,true);
+    t.diagnostic(JSON.stringify({first:f.initialLeg().settledAtSec,second:f.secondLeg().settledAtSec,
+        receiptSite:f.secondLeg().arrivalSiteId,delivered:f.secondLeg().deliveredCargo.food}));
+});
+
+test('when both second-city warehouses are closed, the first 9 settle and the remaining 6 return',t=>{
+    const f=circuit(t,true),{scene,truck,old,alternate}=f;
+    scene.site(old).disabled=true;
+    scene.site(alternate).disabled=true;
+    scene.until(()=>Boolean(f.initialLeg()),truck);
+    assert.ok(truck.shipmentRecovery);
+    assert.deepEqual(liveFreightArrivals(scene.state,truck),[]);
+    scene.until(()=>Boolean(f.secondLeg()),truck);
+    checkBothLegs(f,false);
+});
+
+test('closing the second stop while enroute keeps the advertised new receiving site and one real receipt',t=>{
+    const f=circuit(t,true),{scene,truck,old,alternate}=f;
+    scene.until(()=>Boolean(f.initialLeg())&&truck.status==='enroute'&&truck.shipment.circuitLeg===1,truck);
+    assert.deepEqual(liveFreightArrivals(scene.state,truck).map(r=>r.site.id),[old]);
+    const startedAt=truck.createdAtSec;
+    scene.site(old).disabled=true;
+    assert.deepEqual(liveFreightArrivals(scene.state,truck),[],'a shut receiver cannot cover a need before a new path is approved');
+    scene.until(()=>truck.targetSiteId===alternate,truck);
+    assert.equal(truck.createdAtSec,startedAt,'rerouting does not restart the second leg clock');
+    checkActiveSecondLeg(f);
+    scene.until(()=>Boolean(f.secondLeg()),truck);
+    checkBothLegs(f,true);
 });

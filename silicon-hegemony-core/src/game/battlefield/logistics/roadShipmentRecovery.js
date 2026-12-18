@@ -150,6 +150,12 @@ function redirectToSettlementWarehouse(sim, state, convoy) {
     });
     if (!route) return false;
     convoy.targetSiteId = route.site.id;
+    if (shipment.circuitLeg > 0 && isRationCargo(shipment.cargo)) {
+        // A later stop has an explicit receiver used by the in-transit
+        // forecast. Update it with the approved route, not while returning.
+        shipment.receivingSiteId = route.site.id;
+        convoy.hubDestinationSiteId = route.site.id;
+    }
     setRoadShipmentRoute(convoy, route.path);
     convoy.shipmentReplans = (convoy.shipmentReplans ?? 0) + 1;
     sim.summaryRevision += 1;
