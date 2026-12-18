@@ -2,11 +2,13 @@ import { collapseUnfinishedCircuit,continueCivilRoadCircuit } from './civilianRo
 import { areFactionsAllied } from '../../diplomacySystem.js';
 import { normalizeResourceStockpile, RESOURCE_PROFILES, RESOURCE_TYPES, resolveUnreservedStorageCap } from '../../economyResourceCatalog.js';
 import { querySovereigntyAtPlane } from '../../sovereignty/sovereigntyField.js';
+import { WORLD_SITE_KINDS as SITE } from '../../sovereignty/worldSiteCatalog.js';
 import { acceptConstructionShipment } from './constructionReceipt.js';
 import { isActiveAutonomyGoal, recordAutonomyAttempt } from '../autonomy/autonomyGoalPolicy.js';
 
 const SHIPMENT_HISTORY_LIMIT = 48;
 const GOAL_WAREHOUSE_WAIT_SEC = 24;
+const RATION_ROAD_RECEIVERS = new Set([SITE.CITY, SITE.SUPPLY_DEPOT, SITE.GRANARY]);
 
 export function getSettlementCargoEndpoint(state, territoryId) {
     if (!territoryId) return null;
@@ -17,9 +19,16 @@ export function getSettlementCargoEndpoint(state, territoryId) {
     return { territory, settlement };
 }
 
-export function getOperationalSettlementWarehouse(state, siteId, factionId, { territoryId, settlementId } = {}) {
+// Only pure road ration cargo opts into the civilian intake-enabled rule.
+export function isRationCargo(cargo) {
+    const contents = Object.entries(cargo ?? {}).filter(([, amount]) => amount > 0);
+    return contents.length > 0 && contents.every(([resource]) => resource === RESOURCE_TYPES.FOOD || resource === RESOURCE_TYPES.GRAIN);
+}
+
+export function getOperationalSettlementWarehouse(state, siteId, factionId, { territoryId, settlementId, requireEnabled = false } = {}) {
     const site = siteId ? state.worldSites?.byId?.[siteId] : null;
-    if (!site || site.ownerFactionId !== factionId || site.status !== 'operational' || site.decommission || (site.hp ?? 1) <= 0) return null;
+    if (!site || site.ownerFactionId !== factionId || site.status !== 'operational' || site.decommission
+        || (requireEnabled && site.disabled) || (site.hp ?? 1) <= 0) return null;
     const control = querySovereigntyAtPlane(state, site.planeX, site.planeY);
     if (!control.isPassable || control.ownerFactionId !== factionId) return null;
     const regionId = site.regionId ?? control.regionId;
@@ -50,12 +59,26 @@ export function canStoreShipmentCargo({ settlement, territory }, cargo) {
     ));
 }
 
+function alternateRationCircuitReceivers(state, convoy, factionId, next, options) {
+    if (next.targetFactionId !== factionId) return [];
+    const candidates = [];
+    for (const site of Object.values(state.worldSites?.byId ?? {})) {
+        if (!site || site.id === next.receivingSiteId || !RATION_ROAD_RECEIVERS.has(site.kind)
+            || site.ownerFactionId !== factionId || (site.regionId && site.regionId !== options.territoryId)) continue;
+        const warehouse = getOperationalSettlementWarehouse(state, site.id, factionId, options);
+        if (warehouse && canStoreShipmentCargo(warehouse, next.cargo)) candidates.push(warehouse.site);
+    }
+    const distance = site => Math.hypot(site.planeX - convoy.x, site.planeY - convoy.y);
+    return candidates.sort((a, b) => distance(a) - distance(b) || a.id.localeCompare(b.id));
+}
+
 export function holdShipmentForWarehouseSpace(sim, state, convoy, arrivalSiteId, warehouse = null) {
     const { shipment } = convoy;
     const goal = sim.autonomyGoals?.get(shipment.goalId);
     if (shipment.constructionSiteId || convoy.shipmentRecovery || !isActiveAutonomyGoal(goal)) return false;
     const destination = warehouse ?? getOperationalSettlementWarehouse(state, arrivalSiteId, shipment.targetFactionId, {
         territoryId: shipment.targetTerritory, settlementId: shipment.targetSettlementId,
+        requireEnabled: convoy.mode === 'road' && isRationCargo(shipment.cargo),
     });
     if (!destination || canStoreShipmentCargo(destination, shipment.cargo)) {
         if (convoy.shipmentCapacityWait) {
@@ -226,12 +249,14 @@ export function receiveSettlementShipment(sim, state, {
         return;
     }
     const allied = factionId === shipment.targetFactionId || areFactionsAllied(state, factionId, shipment.targetFactionId);
+    const requireEnabled = mode === 'road' && isRationCargo(shipment.cargo);
     const destination = !toSite && action === 'deliver' && allied
         ? getOperationalSettlementWarehouse(state, arrivalSiteId, shipment.targetFactionId, {
             territoryId: shipment.targetTerritory,
             settlementId: shipment.targetSettlementId,
+            requireEnabled,
         }) : null;
-    const recoveredAt = action === 'recover' ? getOperationalSettlementWarehouse(state, arrivalSiteId, factionId) : null;
+    const recoveredAt = action === 'recover' ? getOperationalSettlementWarehouse(state, arrivalSiteId, factionId, { requireEnabled }) : null;
     if (convoy && destination && holdShipmentForWarehouseSpace(sim, state, convoy, arrivalSiteId, destination)) {
         convoy.payloadDelivered = false;
         return;
@@ -317,9 +342,12 @@ export function receiveSettlementShipment(sim, state, {
     };
     if (convoy && delivered && !hasRemainder && shipment.circuitNext && action==='deliver') {
         const next=shipment.circuitNext;
-        const warehouse=getOperationalSettlementWarehouse(state,next.receivingSiteId,factionId,
-            {territoryId:next.targetTerritory,settlementId:next.targetSettlementId});
-        if (!continueCivilRoadCircuit(sim,state,convoy,shipment,warehouse?.site)) {
+        const options={territoryId:next.targetTerritory,settlementId:next.targetSettlementId,requireEnabled:isRationCargo(next.cargo)};
+        const warehouse=getOperationalSettlementWarehouse(state,next.receivingSiteId,factionId,options);
+        // The first load is already settled. Look for a reachable warehouse
+        // of the same remaining settlement before returning only leg two.
+        const alternates=options.requireEnabled ? () => alternateRationCircuitReceivers(state,convoy,factionId,next,options) : null;
+        if (!continueCivilRoadCircuit(sim,state,convoy,shipment,warehouse?.site,alternates)) {
             beginRoadShipmentRecovery(sim,convoy,'civic_circuit_stop_unavailable');
         }
     }

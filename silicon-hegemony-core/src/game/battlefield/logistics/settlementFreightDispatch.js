@@ -180,15 +180,18 @@ export function dispatchSettlementSupplyOrder(sim, state, factionId, {
     const ownCities = operationalCities(state, factionId);
     const destCities = targetFactionId === factionId ? ownCities : operationalCities(state, targetFactionId);
     const anchor = destCities.find((site) => site.regionId === targetId);
+    const roadRations = resource === FOOD || resource === RESOURCE_TYPES.GRAIN;
     const roadDestinations = modes.includes('road') ? collectRoadCargoWarehouses(state, targetFactionId, {
-        territoryId: targetId, settlementId: destination.settlement.id, resource,
+        territoryId: targetId, settlementId: destination.settlement.id, resource, requireEnabled: roadRations,
     }).map(({ site }) => site) : [];
     roadDestinations.sort((a, b) => Number(b.id === anchor?.id) - Number(a.id === anchor?.id));
     const destinationDocks = modes.includes('sea') ? collectOperationalDocks(state, targetFactionId)
         .filter((site) => getOperationalSettlementWarehouse(state, site.id, targetFactionId, { territoryId: targetId })) : [];
     const destinationByMode = { road: roadDestinations, air: anchor ? [anchor] : [], rail: anchor ? [anchor] : [], sea: destinationDocks };
     const destSite = anchor ?? roadDestinations[0] ?? destinationDocks[0];
-    if (!destSite) return { ok: false, reason: 'no_receiving_site', error: '目的地需要可用的接收设施' };
+    if (!destSite || (roadRations && modes.length === 1 && modes[0] === 'road' && !roadDestinations.length)) {
+        return { ok: false, reason: 'no_receiving_site', error: '目的地需要可用的接收设施' };
+    }
 
     const cityOrigins = ownCities.map((site) => ({ ...getSettlementCargoEndpoint(state, site.regionId), site }));
     const roadOrigins = modes.includes('road') ? collectRoadCargoWarehouses(state, factionId, { territoryId: originId, resource })
@@ -284,7 +287,7 @@ export function dispatchSettlementSupplyOrder(sim, state, factionId, {
                 const amount=Math.floor(Math.min(room,Math.max(0,civicFollowUp.amount-promised),
                     availableSettlementFreight(state,source.settlement,FOOD,true,false,admissionHolds.get(source.territory.id))-firstAmount,settlementFreightCapacity('road',FOOD)*scale-firstAmount,8));
                 if(amount>=2) {
-                    const nearby=collectRoadCargoWarehouses(state,factionId,{territoryId:target.territory.id,resource:FOOD})
+                    const nearby=collectRoadCargoWarehouses(state,factionId,{territoryId:target.territory.id,resource:FOOD,requireEnabled:true})
                         .map(row=>row.site).find(site=>circuitRoadPath(state,receiver.planeX,receiver.planeY,site));
                     if(nearby){
                         firstCargo={[FOOD]:firstAmount};

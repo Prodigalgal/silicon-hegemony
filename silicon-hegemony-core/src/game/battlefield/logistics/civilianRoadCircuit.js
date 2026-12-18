@@ -20,20 +20,30 @@ export function collapseUnfinishedCircuit(convoy) {
     convoy.shipment={...shipment,cargo:cargoOnCircuit(shipment),circuitNext:null};
 }
 
-export function continueCivilRoadCircuit(sim,state,convoy,shipment,receiver) {
+export function continueCivilRoadCircuit(sim,state,convoy,shipment,receiver,alternates = null) {
     if (!shipment.circuitNext || convoy.mode!=='road') return false;
     const next=shipment.circuitNext;
-    const waypoints=circuitRoadPath(state,convoy.x,convoy.y,receiver);
+    let waypoints=circuitRoadPath(state,convoy.x,convoy.y,receiver);
+    if (!waypoints && alternates) {
+        for (const candidate of alternates()) {
+            const route=circuitRoadPath(state,convoy.x,convoy.y,candidate);
+            if (!route) continue;
+            receiver=candidate;
+            waypoints=route;
+            break;
+        }
+    }
+    const receivingSiteId=waypoints ? receiver.id : next.receivingSiteId;
     const remaining=Object.values(next.cargo).reduce((n,v)=>n+v,0);
     const prior=Object.values(shipment.cargo).reduce((n,v)=>n+v,0);
-    convoy.shipment={...shipment,...next,circuitNext:null,circuitLeg:(shipment.circuitLeg??0)+1,
+    convoy.shipment={...shipment,...next,receivingSiteId,circuitNext:null,circuitLeg:(shipment.circuitLeg??0)+1,
         dispatchReason:'civic_road_circuit'};
     convoy.cargoScale*=remaining/Math.max(1,prior+remaining);
     convoy.payloadDelivered=false;
     convoy.shipmentSettlementPending=false;
     convoy.status='enroute';
-    convoy.targetSiteId=next.receivingSiteId;
-    convoy.hubDestinationSiteId=next.receivingSiteId;
+    convoy.targetSiteId=receivingSiteId;
+    convoy.hubDestinationSiteId=receivingSiteId;
     convoy.createdAtSec=sim.simTimeSec;
     delete convoy.cargoHandling;
     delete convoy.shipmentUnloadShown;
