@@ -18,6 +18,8 @@ import { getSiteWorkCargo } from '../../src/game/battlefield/logistics/construct
 import { queueTransportVehicleBuild } from '../../src/game/battlefield/transportFleet.js';
 import { dispatchSettlementSupplyOrder } from '../../src/game/battlefield/logistics/settlementSupplyOrders.js';
 
+import { needsRationIntakeRecovery } from '../../src/game/civilianRationIntakePolicy.js';
+
 const approx=(a,b)=>assert.ok(Math.abs(a-b)<.03,JSON.stringify({actual:a,expected:b}));
 
 test('an owned inhabited district with a closed civic intake commissions a real replacement before it can receive a road delivery',t=>{
@@ -122,13 +124,17 @@ test('an owned inhabited district with a closed civic intake commissions a real 
     assert.equal(town(region).storage.grain,0);
     state.realtime.lastEconomyTickMs=6_000_000;
     sim._lastAutoLogisticsSec=sim._lastSocietyConvertSec=sim._lastSettlementSupplyAtSec=6000;
+    const grainAtDispatch=town(region).storage.grain;
+    const harvestAtDispatch=town(region).harvestReceipts?.grain ?? 0;
     let receipt;
     for(let tick=0;tick<5100&&!receipt;tick++){
         state=engine.advanceSimulation(state,50);
         receipt=(sim.settlementShipmentHistory[F]??[]).find(r=>r.convoyId===dispatched.convoy.id);
     }
     assert.deepEqual(receipt?.deliveredCargo,{grain:8},JSON.stringify({receipt,status:dispatched.convoy.status}));
-    approx(town(region).storage.grain,8);
+    const fieldReceipts=(town(region).harvestReceipts?.grain ?? 0)-harvestAtDispatch;
+    t.diagnostic(JSON.stringify({road:receipt.deliveredCargo.grain,fieldReceipts,grainAtDispatch,closing:town(region).storage.grain}));
+    approx(town(region).storage.grain-grainAtDispatch,8+fieldReceipts);
     state.realtime.lastEconomyTickMs=0;
     advanceEconomySimulation(state,{nowMs:30000,battlefield:sim});
     const next=state.totalWarSandbox.economy.bySettlementId[town(region).id];
@@ -200,3 +206,89 @@ test('a carried grain sack may choose its recovering origin district on a route 
     approx(town(region).storage.grain,9);
     t.diagnostic(JSON.stringify({sameSackId:load.id,harvestReceivedLocally:town(region).storage.grain,lost:0}));
 });
+
+test('an owned hungry district losing its last commissioned home can still request a real ration intake', t => {
+    const engine = new RealtimeSimulationEngine();
+    const state = engine.initializeState(buildProceduralCampaignGameState(
+        ['Observer','Harbor','Valley','Heights'].map((name,i) => ({name,isHuman:i===0,aiExecutionMode:'local_rules'})),
+        {pixelSandbox:true,startingEra:'silicon',frontierFounding:false,regionCount:48,
+            archetype:'coastal_rim',mapSeed:'CIVIC-INTAKE-AUDIT-02'}));
+    const sim = getBattlefieldSimulation(state.battlefieldSessionId);
+    t.after(() => disposeBattlefieldSimulation(state.battlefieldSessionId));
+    const faction = 'faction_3', region = 'sector_023';
+    const sites = state.worldSites.byId;
+    const city = sites['site:city:'+region];
+    const settlements = state.totalWarSandbox.settlements;
+    const town = settlements.byId[settlements.byTerritoryId[region]];
+    assert.equal(state.territories[region].owner, faction);
+    for (const id of settlements.byFactionId[faction]) settlements.byId[id].storage.food = 95;
+    Object.assign(town.storage,{food:0,grain:0});
+    Object.assign(city,{status:'ruined',ownerFactionId:null,hp:0});
+    // The actual loss path clears ownerFactionId; both the milling planner
+    // and priority coordinator pass lists filtered by the *current* owner.
+    const home = sites['test-lost-home'] = {
+        id:'test-lost-home',kind:'residential_block',regionId:region,status:'ruined',hp:0,
+        ownerFactionId:null,formerOwnerFactionId:faction,housingOpenedAtMs:10000,housingLostAtMs:31000,
+    };
+    state.worldSites.structureRevision++;
+    state.factions[faction].money = 15000;
+    for (const nowMs of [40000,50000]) {
+        state.simulationTimeMs = nowMs;
+        advanceEconomySimulation(state,{nowMs,battlefield:sim});
+        assert.ok(state.totalWarSandbox.economy.bySettlementId[town.id].civilianProvision.food.unmet > 0);
+    }
+    const recommend = (active=[]) => recommendTownMilling(state,faction,active);
+    const request = recommend();
+    assert.equal(request?.siteKind,'granary','a lost, commissioned home must not disappear from the intake recovery decision');
+    assert.equal(request.territoryId,region);
+    assert.ok(!recommend([{kind:'build_structures',siteKind:'granary',territoryId:region}]));
+    const budget = state.factions[faction].money;
+    state.factions[faction].money = 0;
+    assert.ok(!recommend(),'never bypass construction funding');
+    state.factions[faction].money = budget;
+
+    const row = state.totalWarSandbox.economy.bySettlementId[town.id];
+    const need = () => needsRationIntakeRecovery(state,faction,region,town,row,
+        Object.values(sites).filter(s=>s.ownerFactionId===faction&&!s.decommission));
+    for (const change of [
+        {housingOpenedAtMs:null},{housingOpenedAtMs:32000},{housingLostAtMs:51000},
+        {formerOwnerFactionId:'other'},{regionId:'elsewhere'},{decommission:true},
+    ]) {
+        const saved = {...home};
+        Object.assign(home,change);
+        assert.equal(need(),false,JSON.stringify(change));
+        Object.assign(home,saved);
+        if (!Object.hasOwn(saved,'decommission')) delete home.decommission;
+    }
+    assert.equal(need(),true);
+    const stock = town.storage.food;
+    town.storage.food = row.civilianProvision.food.requested;
+    assert.equal(need(),false,'sufficient stocks shut off emergency intake');
+    town.storage.food = stock;
+    const unmet = row.civilianProvision.food.unmet;
+    row.civilianProvision.food.unmet = 0;
+    assert.equal(need(),false,'old housing history alone is not a food request');
+    row.civilianProvision.food.unmet = unmet;
+    state.territories[region].owner = 'other';
+    assert.equal(need(),false,'new ownership cancels the old district recovery');
+    state.territories[region].owner = faction;
+    const now = state.simulationTimeMs;
+    state.simulationTimeMs = 160000;
+    assert.equal(need(),false,'a long abandoned ruin alone is not a claim on new food infrastructure');
+    const plan = sites['test-timely-intake'] = {
+        id:'test-timely-intake',regionId:region,ownerFactionId:faction,kind:'granary',status:'constructing',hp:40,
+        builtAtMs:60000,civilPlan:{factionId:faction,goalId:'local-intake',builtAtMs:60000},
+    };
+    assert.equal(need(),true,'a qualifying, already commissioned granary may still receive work materials after the window');
+    plan.civilPlan.factionId = 'other';
+    assert.equal(need(),false,'do not inherit an unrelated construction order');
+    plan.civilPlan.factionId = faction;
+    plan.builtAtMs = plan.civilPlan.builtAtMs = 100000;
+    assert.equal(need(),false,'an unrelated late plan cannot revive a stale ruin');
+    delete sites[plan.id];
+    state.simulationTimeMs = now;
+    // A restored, locally controlled intake wins over the historical loss.
+    Object.assign(city,{status:'operational',ownerFactionId:faction,hp:100});
+    assert.equal(need(),false);
+});
+

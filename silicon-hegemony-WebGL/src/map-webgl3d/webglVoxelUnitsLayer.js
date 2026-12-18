@@ -1,3 +1,4 @@
+import { readPresentationProfile } from './ambientPresentation.js';
 /**
  * 批量提交实体、接触道具与临时姿势。动作由仿真时间驱动，
  * 模型、骨架和动作配置由资源注册表提供，拾取与画面共用同一姿势。
@@ -173,7 +174,7 @@ export class WebglVoxelUnitsLayer {
             ? `${Math.round(groundBounds.minPx * 200)}:${Math.round(groundBounds.maxPx * 200)}:${Math.round(groundBounds.minPy * 200)}:${Math.round(groundBounds.maxPy * 200)}`
             : 'all';
         if (isPaused && this._hasSyncedOnce && sampleSurfaceElev === this._terrainSampler && residentialDoors === this._doors) {
-            const staticSig = `${battlefieldSim.stepCount}|${battlefieldSim.summaryRevision}|${battlefieldSim.activeCount}|${this._deathPool.length}|${selectedUnitIdx}|${Math.round((detailScale || 1) * 100)}|${gbKey}|${this.assetRegistry.revision}`;
+            const staticSig = `${battlefieldSim.stepCount}|${battlefieldSim.summaryRevision}|${battlefieldSim.activeCount}|${this._deathPool.length}|${selectedUnitIdx}|${Math.round((detailScale || 1) * 100)}|${gbKey}|${this.assetRegistry.revision}|${+readPresentationProfile().motion}`;
             if (staticSig === this._lastStaticSyncSig) {
                 return this.renderedCount;
             }

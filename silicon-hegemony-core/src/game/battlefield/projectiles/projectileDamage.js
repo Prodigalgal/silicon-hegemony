@@ -11,7 +11,8 @@ import { applyConvoyCombatDamage } from '../sandboxLogistics.js';
 import { classifyVehicleFailure, VEHICLE_FAILURE, VEHICLE_HAZARD_STAGES } from '../simulation/vehicleDamageSeverity.js';
 import { escalateVehicleHazard } from '../simulation/vehicleOccupantSurvival.js';
 import { recordMedicalTrauma, resolveTraumaKnockdownLaunch } from '../simulation/medicalWounds.js';
-import { knockDownUnit } from '../simulation/ragdollEvents.js';
+import { applyArcadeWave, hasArcadeWave } from '../simulation/arcadeShockwave.js';
+import { knockDownUnit, ownsVehicleWaveMotion } from '../simulation/ragdollEvents.js';
 import { stanceDamageMitigation } from '../simulation/infantryStance.js';
 
 export function applyHitDamage(projectiles, projIdx, unitIdx, sim, mult = 1.0, contact = false, options = null) {
@@ -159,7 +160,8 @@ export function applyHitDamage(projectiles, projIdx, unitIdx, sim, mult = 1.0, c
             * (shieldBlocked ? 0.42 : 1.0);
         sim.lastHitIsEnergy[unitIdx] = isEnergyOrd ? 1 : 0;
         // 物理击退冲量（丧尸全武器击退；重炮/巨石/穿甲弹击退普通步兵；重骑兵与主战坦克在 applyUnitKnockback 内免疫击退！）
-        if (typeof sim.applyUnitKnockback === 'function') {
+        // Damage and hit feedback still apply; a pending landing owns movement.
+        if (typeof sim.applyUnitKnockback === 'function' && !ownsVehicleWaveMotion(sim, unitIdx)) {
             if (targetRole === BATTLEFIELD_ROLES.ZOMBIE) {
                 const kbImpulse = isHeavyOrd
                     ? 0.0125 * Math.max(0.55, mult)
@@ -297,6 +299,13 @@ export function detonateSplash(projectiles, projIdx, sim, state, skipUnit = -1, 
     });
 
     if (myWarMask === 0) return;
+    const hasWave = hasArcadeWave(projectiles, projIdx);
+    // Flight already committed the direct hit before this call. Its centre
+    // actor still gets one reaction, never another HP or medical transaction.
+    if (hasWave && skipUnit >= 0 && sim.alive[skipUnit] && (myWarMask & (1 << sim.factionIdx[skipUnit])) !== 0) {
+        applyArcadeWave(sim, skipUnit, 0, sim.x[skipUnit] - px, sim.y[skipUnit] - py,
+            projectiles.vx[projIdx], projectiles.vy[projIdx]);
+    }
     // 炮弹/空地导弹/巨石范围溅射同步毁伤敌方地面补给车、铁路专列与跨岛轮渡（可击毁敌方运力资产！）
     if (Array.isArray(sim.convoys) && sim.convoys.length > 0) {
         const cSplashRad = rad + 0.011;
@@ -360,7 +369,9 @@ export function detonateSplash(projectiles, projIdx, sim, state, skipUnit = -1, 
                         const falloff = Math.max(0.25, 1.0 - (d / rad) * 0.72);
                         projectiles._applyHitDamage(projIdx, u, sim, falloff);
                         // 炮弹爆炸物理击退冲击波（更克制细腻）
-                        if (sim.alive[u] && d > 1e-4) {
+                        if (hasWave) {
+                            applyArcadeWave(sim, u, d / rad, ddx, ddy, projectiles.vx[projIdx], projectiles.vy[projIdx]);
+                        } else if (sim.alive[u] && d > 1e-4 && !ownsVehicleWaveMotion(sim, u)) {
                             const kb = (isArt ? 0.013 : 0.0055) * falloff;
                             sim.vx[u] += (ddx / d) * kb;
                             sim.vy[u] += (ddy / d) * kb;
@@ -383,7 +394,7 @@ export function detonateSplash(projectiles, projIdx, sim, state, skipUnit = -1, 
                             if (sim.suppression[u] >= 0.55) {
                                 sim.emitIntent?.(u, UNIT_INTENT_KINDS.SUPPRESSED, 1.6);
                             }
-                            if (d > 1e-4) {
+                            if (d > 1e-4 && !ownsVehicleWaveMotion(sim, u)) {
                                 const scatterPush = (isArt ? 0.0045 : 0.0022) * sFall;
                                 sim.vx[u] += (ddx / d) * scatterPush;
                                 sim.vy[u] += (ddy / d) * scatterPush;

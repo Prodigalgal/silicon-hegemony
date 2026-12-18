@@ -12,6 +12,25 @@ import { buildSavePayload, buildSaveSummary } from '../../silicon-hegemony-core/
 const url = new URL(process.env.BASE_URL ?? 'http://127.0.0.1:5268/silicon-hegemony');
 assert.ok(['127.0.0.1','localhost'].includes(url.hostname));
 const out = resolve(process.argv[2] ?? '.codex/p8-civic-navigation-1217');
+// P8_CASE keeps the original language filter; P8_VIEWPORT selects a layout independently.
+const languages=['zh','en'];
+const layouts=[
+    {layout:'desktop',viewport:{width:1440,height:900},mobile:false},
+    {layout:'compact',viewport:{width:390,height:844},mobile:true},
+];
+const requestedLanguage=process.env.P8_CASE;
+const requestedLayout=process.env.P8_VIEWPORT;
+assert.ok(!requestedLanguage || languages.includes(requestedLanguage),
+    'P8_CASE must be zh or en');
+assert.ok(!requestedLayout || layouts.some(item=>item.layout===requestedLayout),
+    'P8_VIEWPORT must be desktop or compact');
+const cases=languages.filter(lang=>!requestedLanguage || requestedLanguage===lang)
+    .flatMap(lang=>layouts.filter(item=>!requestedLayout || requestedLayout===item.layout)
+        .map(item=>({lang,...item,caseId:lang+'-'+item.layout})));
+assert.ok(cases.length>0,'No P8 navigation cases selected');
+const early=process.env.P8_EARLY_PASS==='1';
+const suite=early?'p8-early-navigation':'p8-civic-navigation';
+const summaryName=[suite,requestedLanguage,requestedLayout].filter(Boolean).join('-')+'.json';
 const FACTION='faction_1';
 const state=new RealtimeSimulationEngine().initializeState(createInitialGameState(
     [{name:'Harbor',isHuman:true},{name:'Hill',isHuman:false}],{
@@ -38,14 +57,15 @@ const browser=await chromium.launch({headless:true,...(chrome?{executablePath:ch
 await mkdir(out,{recursive:true});
 
 
-const cases=[['zh',{width:1440,height:900},false],['en',{width:390,height:844},true]];
 const evidence=[];
 try {
-    for(const [lang,viewport,mobile] of cases.filter(([lang])=>!process.env.P8_CASE || process.env.P8_CASE===lang)) {
+    for(const {lang,layout,viewport,mobile,caseId} of cases) {
+        const caseOut=resolve(out,suite,caseId);
+        await mkdir(caseOut,{recursive:true});
         const context=await browser.newContext({viewport,hasTouch:mobile,serviceWorkers:'block',reducedMotion:'reduce'});
         const errors=[];
         const page=await context.newPage();
-        const snap=name=>page.screenshot({path:resolve(out,lang+'-'+name+'.png')});
+        const snap=name=>page.screenshot({path:resolve(caseOut,name+'.png')});
         try {
             await context.route('**/*',route=>{
                 const destination=new URL(route.request().url());
@@ -67,7 +87,7 @@ try {
             await page.addInitScript(()=>{window.__siliconHegemonySuspendAiSchedulerForTest=true;});
             await page.goto(url.href);
             await page.getByTestId('load-operation-btn').click({timeout:45000});
-            await page.getByTestId('save-slot-slot_1').getByRole('button',{name:/读取|载入|加载|Load/i}).click();
+            await page.getByTestId('save-slot-slot_1').getByRole('button',{name:lang==='en'?/Load/i:/读取|载入|加载/}).click();
             await page.waitForFunction(()=>window.__siliconHegemonyMapSandboxTools?.read()?.localSimulation?.ready,null,{timeout:35000});
             if(await page.getByTestId('right-command-drawer').getAttribute('aria-hidden')==='false') await page.getByTestId('right-drawer-collapse-btn').click();
             
@@ -116,7 +136,7 @@ try {
             await ledger.waitFor({timeout:45000});
             await withinViewport(ledger);
             const food=ledger.getByTestId('resource-ledger-toggle-food');
-            if(process.env.P8_EARLY_PASS!=='1') {
+            if(!early) {
                 assert.equal(await food.getAttribute('aria-expanded'),'false');
                 const detailsId=await food.getAttribute('aria-controls');
                 await food.focus();
@@ -168,7 +188,7 @@ try {
             await page.waitForFunction(()=>document.activeElement?.id==='settings-ai-heading');
             await withinViewport(ai);
             assert.ok(await ai.locator('input[type="checkbox"], [role="switch"]').count()>=3);
-            if(process.env.P8_EARLY_PASS!=='1') {
+            if(!early) {
                 const aiState=ai.getByTestId('ai-autonomy-settings');
                 await aiState.locator('[data-autonomy-mode="planning_off"]').waitFor();
                 const local=aiState.getByTestId('ai-control-localFactionPlannerEnabled');
@@ -191,7 +211,7 @@ try {
                 assert.equal(await world.isChecked(),false);
                 assert.equal(await external.isChecked(),false);
             }
-            proofs.settings={actions:2,anchored:true,independentControls:process.env.P8_EARLY_PASS!=='1'};
+            proofs.settings={actions:2,anchored:true,independentControls:!early};
             await snap('ai-settings');
             if(mobile) await click(settings.getByRole('button',{name:/close|关闭/i}).first());
             else await page.keyboard.press('Escape');
@@ -226,12 +246,16 @@ try {
                 proofs.commandShortcutK=true;
             }
             assert.deepEqual(errors,[]);
-            evidence.push({lang,mobile,viewport,proofs,errors});
+            evidence.push({caseId,lang,layout,mobile,viewport,proofs,errors,passed:true});
         } catch(error) {
             await snap('error').catch(()=>{});
-            throw error;
+            evidence.push({caseId,lang,layout,mobile,viewport,errors,passed:false,failure:String(error.stack??error)});
         } finally {await context.close();}
+        await writeFile(resolve(caseOut,'result.json'),JSON.stringify(evidence.at(-1),null,2));
     }
-    await writeFile(resolve(out,process.env.P8_EARLY_PASS==='1'?'p8-early-navigation.json':'p8-civic-navigation.json'),JSON.stringify(evidence,null,2));
+    await writeFile(resolve(out,summaryName),JSON.stringify(evidence,null,2));
     console.log(JSON.stringify(evidence,null,2));
+    assert.deepEqual(evidence.map(item=>item.caseId),cases.map(item=>item.caseId));
+    assert.deepEqual(evidence.filter(item=>!item.passed).map(item=>item.caseId),[],
+        'One or more P8 cases failed. See the case-specific result.json and screenshots.');
 } finally {await browser.close();}
