@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ANIM_ACTION_MODES, LIMB_IDS, MAX_ANIM_ACTION_MODE, MAX_LIMB_ID } from './rig/rigConstants.js';
 import { evaluateDraftHarness, evaluateDraftLeg } from './rig/draftHorse.js';
-import { mountedPoint, RIDER_SPINE } from './rig/mountedRig.js';
+import { mountedPoint, RIDER_SPINE, DRAFT_HEAD } from './rig/mountedRig.js';
 import { evaluateVehicleJoint } from './rig/vehicleJoints.js';
 import { evaluateBipedJoint, refineBipedPose } from './rig/bipedJoints.js';
 import { evaluateReachingArm } from './rig/armReach.js';
@@ -153,6 +153,9 @@ export function evaluateVoxelLimbTransform(pos, pivot, meta, animState, timeSec 
     const py = pivot[1] || 0;
     const pz = pivot[2] || 0;
     let limbId = meta[0] || 0;
+    // Missing/legacy palettes use the original neck pose. Cheeks and picking consume this same row.
+    if (mount?.length >= (DRAFT_HEAD+1)*16 && limbId === LIMB_IDS.HORSE_HEAD)
+        pos = mountedPoint(pos, mount, DRAFT_HEAD);
     if (mount && limbId >= LIMB_IDS.HORSE_FL && limbId <= LIMB_IDS.HORSE_BR) {
         const section = joint[3] === 2 ? 2 : meta[3] > 0 ? 1 : 0;
         return mountedPoint(pos, mount, (limbId - LIMB_IDS.HORSE_FL) * 3 + section);

@@ -5,7 +5,7 @@ import { BIPED_FOOT_GLSL } from './bipedFootIK.js';
 import { RAGDOLL_GLSL } from './ragdollRig.js';
 import { ANIM_ACTION_MODES, LIMB_IDS } from './rigConstants.js';
 import { DRAFT_LEG_GLSL } from './draftHorse.js';
-import { MOUNT_GLSL, RIDER_SPINE } from './mountedRig.js';
+import { MOUNT_GLSL, RIDER_SPINE, DRAFT_HEAD } from './mountedRig.js';
 import { VEHICLE_JOINT_GLSL } from './vehicleJoints.js';
 import { ARM_REACH_GLSL } from './armReach.js';
 
@@ -336,6 +336,9 @@ void applyVoxelLimbToPosAndNormal(inout vec3 p, inout vec3 n) {
     }
 #ifdef VOXEL_MOUNT
     bool mounted = gl_InstanceID < uMountCount;
+    if (mounted && limbId == ${LIMB_IDS.HORSE_HEAD}.0) {
+        transformMount(p, n, ${DRAFT_HEAD});
+    }
     if (mounted && limbId < 0.5 && aLimbJoint.w == 5.0) {
         transformMount(p, n, int(aLimbJoint.x));
         return;
