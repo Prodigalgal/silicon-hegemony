@@ -1,3 +1,4 @@
+import { hasUnitProductionResearch } from '../../eras/unitProductionResearch.js';
 import { RESOURCE_TYPES as RESOURCE } from '../../economyResourceCatalog.js';
 import { getFactionEraIndex } from '../../eraCatalog.js';
 import { BATTLEFIELD_ROLES as ROLE, CARRY_KINDS, ROLE_SPEC_BY_CODE, SOCIETY_TASK_STATES as TASK, UNIT_INTENT_KINDS, UNIT_ORDER_MODES } from '../battlefieldCatalog.js';
@@ -13,12 +14,12 @@ const training = {
 
 function trainingSupplies(state, factionId, siteId, rule) {
     const faction = state.factions?.[factionId];
-    if (!faction || (Number(faction.money) || 0) - (Number(faction.reservedMoney) || 0) < rule.cost) return null;
+    if (!faction || (rule.to === ROLE.PIONEER && !hasUnitProductionResearch(faction, ROLE.PIONEER)) || (Number(faction.money) || 0) - (Number(faction.reservedMoney) || 0) < rule.cost) return null;
     const endpoint = getOperationalSettlementWarehouse(state, siteId, factionId);
     const era = getFactionEraIndex(faction, 3);
     const toolMaterial = era < 2 ? RESOURCE.WOOD : RESOURCE.INDUSTRIAL_MATERIALS;
     const cargo = { [toolMaterial]: 1 };
-    if (rule.to === ROLE.PIONEER) Object.assign(cargo, getMilitiaEquipment(era));
+    if (rule.to === ROLE.PIONEER) Object.assign(cargo, getMilitiaEquipment(era, rule.to));
     return canSpendSettlementCargo(endpoint, cargo) ? { faction, endpoint, cargo } : null;
 }
 
@@ -35,6 +36,8 @@ export function completeWorkforceTraining(sim, state, { unitIndex: i, unitUid, f
 
     sim.taskState[i] = TASK.IDLE;
     sim.taskTargetSiteId[i] = null;
+    const era = getFactionEraIndex(state.factions?.[factionId], 3);
+    if (rule.to === ROLE.PIONEER && sim.unitEraLocked?.[i] && sim.unitEra[i] !== era) return false;
     const supplies = trainingSupplies(state, factionId, siteId, rule);
     if (!supplies || !spendSettlementCargo(state, supplies.endpoint, supplies.cargo)) return false;
     const { faction } = supplies;
@@ -47,7 +50,10 @@ export function completeWorkforceTraining(sim, state, { unitIndex: i, unitUid, f
     sim.role[i] = rule.to;
     sim.hp[i] = sim.maxHp[i] = spec.hp;
     sim.ammo[i] = sim.maxAmmo[i] = spec.maxAmmo;
-    if (rule.to === ROLE.PIONEER) sim.morale[i] = 1;
+    if (rule.to === ROLE.PIONEER) {
+        sim.morale[i] = 1;
+        if (sim.unitEra && !sim.unitEraLocked?.[i]) sim.unitEra[i] = era;
+    }
     sim.corpsId[i] = -1;
     sim.orderMode[i] = UNIT_ORDER_MODES.LOOSE_PATROL;
     sim.carryKind[i] = CARRY_KINDS.NONE;

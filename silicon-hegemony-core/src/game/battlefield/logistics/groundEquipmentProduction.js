@@ -1,3 +1,4 @@
+import { getUnitProductionResearch } from '../../eras/unitProductionResearch.js';
 import { RESOURCE_TYPES as R } from '../../economyResourceCatalog.js';
 import { getFactionEraIndex } from '../../eraCatalog.js';
 import { getIndustryResearchStatus, INDUSTRY_SITE_KINDS as INDUSTRY } from '../../industryCatalog.js';
@@ -8,27 +9,43 @@ import { isPassablePlanePoint } from '../continuousPathfinding.js';
 import { attachGroundEquipmentCrew } from '../simulation/equipmentCrew.js';
 import { canSpendSettlementCargo, getSettlementCargoEndpoint, spendSettlementCargo } from './settlementCargo.js';
 import { findOperationalFactory } from './equipmentFactoryRules.js';
+import { unitAmmunitionResource } from './fieldAmmunition.js';
 import { recordEquipmentObjectiveResult } from '../autonomy/autonomyGoalPolicy.js';
 
 const equipmentProfiles = [
-    ['tank', '坦克', 'Tank', ROLE.TANK, INDUSTRY.TANK_FACTORY, 2, 260, 26, { [R.METAL]: 18, [R.MACHINE_PARTS]: 3, [R.INDUSTRIAL_MATERIALS]: 9, [R.FUEL]: 8, [R.AMMUNITION]: 6 }],
+    ['tank', '坦克', 'Tank', ROLE.TANK, INDUSTRY.TANK_FACTORY, 2, 260, 26, { [R.METAL]: 18, [R.MACHINE_PARTS]: 3, [R.INDUSTRIAL_MATERIALS]: 9, [R.FUEL]: 8 }, 6],
     ['chariot', '战车', 'Chariot', ROLE.CHARIOT, INDUSTRY.VEHICLE_FACTORY, 0, 100, 14, { [R.WOOD]: 10, [R.METAL]: 2, [R.FOOD]: 2 }],
-    ['artillery', '火炮', 'Artillery', ROLE.ARTILLERY, INDUSTRY.ARTILLERY_FACTORY, 1, 200, 23, { [R.METAL]: 10, [R.WOOD]: 5, [R.INDUSTRIAL_MATERIALS]: 6, [R.AMMUNITION]: 5 }],
-    ['anti_tank_gun', '反坦克炮', 'Anti-tank gun', ROLE.ANTI_TANK_GUN, INDUSTRY.ARTILLERY_FACTORY, 2, 168, 19, { [R.METAL]: 9, [R.MACHINE_PARTS]: 1, [R.INDUSTRIAL_MATERIALS]: 5, [R.AMMUNITION]: 6 }],
-    ['howitzer', '牵引榴弹炮', 'Towed howitzer', ROLE.HOWITZER, INDUSTRY.ARTILLERY_FACTORY, 2, 235, 27, { [R.METAL]: 13, [R.MACHINE_PARTS]: 2, [R.INDUSTRIAL_MATERIALS]: 7, [R.AMMUNITION]: 8 }],
-    ['aa_vehicle', '防空车', 'AA Vehicle', ROLE.AA_VEHICLE, INDUSTRY.ARTILLERY_FACTORY, 2, 226, 26, { [R.METAL]: 13, [R.MACHINE_PARTS]: 2, [R.INDUSTRIAL_MATERIALS]: 7, [R.FUEL]: 5, [R.AMMUNITION]: 5 }],
-    ['sam_vehicle', '防空导弹车', 'SAM Vehicle', ROLE.SAM_VEHICLE, INDUSTRY.MISSILE_FACTORY, 3, 275, 29, { [R.METAL]: 17, [R.MACHINE_PARTS]: 3, [R.INDUSTRIAL_MATERIALS]: 9, [R.FUEL]: 6, [R.AMMUNITION]: 7 }],
+    ['artillery', '火炮', 'Artillery', ROLE.ARTILLERY, INDUSTRY.ARTILLERY_FACTORY, 1, 200, 23, { [R.METAL]: 10, [R.WOOD]: 5, [R.INDUSTRIAL_MATERIALS]: 6 }, 5],
+    ['anti_tank_gun', '反坦克炮', 'Anti-tank gun', ROLE.ANTI_TANK_GUN, INDUSTRY.ARTILLERY_FACTORY, 2, 168, 19, { [R.METAL]: 9, [R.MACHINE_PARTS]: 1, [R.INDUSTRIAL_MATERIALS]: 5 }, 6],
+    ['howitzer', '牵引榴弹炮', 'Towed howitzer', ROLE.HOWITZER, INDUSTRY.ARTILLERY_FACTORY, 2, 235, 27, { [R.METAL]: 13, [R.MACHINE_PARTS]: 2, [R.INDUSTRIAL_MATERIALS]: 7 }, 8],
+    ['aa_vehicle', '防空车', 'AA Vehicle', ROLE.AA_VEHICLE, INDUSTRY.ARTILLERY_FACTORY, 2, 226, 26, { [R.METAL]: 13, [R.MACHINE_PARTS]: 2, [R.INDUSTRIAL_MATERIALS]: 7, [R.FUEL]: 5 }, 5],
+    ['sam_vehicle', '防空导弹车', 'SAM Vehicle', ROLE.SAM_VEHICLE, INDUSTRY.MISSILE_FACTORY, 3, 275, 29, { [R.METAL]: 17, [R.MACHINE_PARTS]: 3, [R.INDUSTRIAL_MATERIALS]: 9, [R.FUEL]: 6 }, 7],
 ];
 
 export const GROUND_EQUIPMENT_PROFILES = Object.freeze(Object.fromEntries(equipmentProfiles.map(
-    ([mode, zh, en, role, kind, minEra, money, duration, materials]) => [mode, Object.freeze({ zh, en, role, kind, minEra, money, duration, materials: Object.freeze(materials) })],
+    ([mode, zh, en, role, kind, minEra, money, duration, materials, ammoCost = 0]) => [mode, Object.freeze({
+        zh, en, role, kind, minEra, money, duration, materials: Object.freeze(materials), ammoCost,
+    })],
 )));
 
+function getGroundEquipmentBaseMaterials(mode, era, profile) {
+    if (mode === 'artillery' && era >= 3) return { ...profile.materials, [R.FUEL]: 4, [R.MACHINE_PARTS]: 1 };
+    if (mode === 'chariot' && era >= 2) return { [R.METAL]: 10, [R.MACHINE_PARTS]: 2, [R.INDUSTRIAL_MATERIALS]: 5, [R.FUEL]: 6 };
+    return profile.materials;
+}
+
+function getGroundEquipmentAmmoCost(mode, era, profile) {
+    return mode === 'chariot' && era >= 2 ? 6 : profile.ammoCost;
+}
+
 export function getGroundEquipmentMaterials(mode, era) {
-    const materials = GROUND_EQUIPMENT_PROFILES[mode]?.materials;
-    if (mode === 'artillery' && era >= 3) return { ...materials, [R.FUEL]: 4, [R.MACHINE_PARTS]: 1 };
-    if (mode === 'chariot' && era >= 2) return { [R.METAL]: 10, [R.MACHINE_PARTS]: 2, [R.INDUSTRIAL_MATERIALS]: 5, [R.FUEL]: 6, [R.AMMUNITION]: 6 };
-    return materials;
+    const profile = GROUND_EQUIPMENT_PROFILES[mode];
+    if (!profile) return null;
+    const materials = getGroundEquipmentBaseMaterials(mode, era, profile);
+    const ammoCost = getGroundEquipmentAmmoCost(mode, era, profile);
+    if (!ammoCost) return materials;
+    const ammoResource = unitAmmunitionResource(profile.role, era);
+    return ammoResource ? { ...materials, [ammoResource]: ammoCost } : null;
 }
 
 export function queueGroundEquipmentProduction(sim, state, factionId, mode, count, siteId = null, goalId = null) {
@@ -37,6 +54,8 @@ export function queueGroundEquipmentProduction(sim, state, factionId, mode, coun
     const faction = state.factions?.[factionId];
     const era = getFactionEraIndex(faction, 3);
     if (!faction || era < profile.minEra) return { ok: false, error: `当前时代尚未解锁${profile.zh}。` };
+    const authorization = getUnitProductionResearch(faction, mode);
+    if (!authorization.ok) return authorization;
     const license = getIndustryResearchStatus(faction, profile.kind, era);
     if (!license.unlocked) return { ok: false, error: `尚未完成${profile.zh}制造科研。` };
     const site = findOperationalFactory(state, factionId, profile.kind, { siteId });
@@ -47,7 +66,9 @@ export function queueGroundEquipmentProduction(sim, state, factionId, mode, coun
     }
     const endpoint = getSettlementCargoEndpoint(state, site.regionId);
     const cost = profile.money * amount;
-    const kit = Object.fromEntries(Object.entries(getGroundEquipmentMaterials(mode, era)).map(([key, value]) => [key, value * amount]));
+    const materials = getGroundEquipmentMaterials(mode, era);
+    if (!materials) return { ok: false, reason: 'unit_production_inventory_unconfigured', error: '该装配方案未配置对应的库存类别。' };
+    const kit = Object.fromEntries(Object.entries(materials).map(([key, value]) => [key, value * amount]));
     if (endpoint?.territory.owner !== factionId || !canSpendSettlementCargo(endpoint, kit)) {
         return { ok: false, error: `工厂仓库的${profile.zh}制造材料不足。` };
     }
@@ -103,9 +124,10 @@ export function stepGroundEquipmentProduction(sim, state, dt) {
                 });
                 if (index >= 0) {
                     attachGroundEquipmentCrew(sim, index, site.id);
-                    const materials = getGroundEquipmentMaterials(order.mode, order.eraIndex);
+                    const materials = getGroundEquipmentBaseMaterials(order.mode, order.eraIndex, profile);
+                    const provision = getGroundEquipmentAmmoCost(order.mode, order.eraIndex, profile) || materials[R.WOOD] || 0;
                     sim.unitFuel[index] = materials[R.FUEL] ?? 0;
-                    sim.ammo[index] = Math.min(sim.maxAmmo[index], (materials[R.AMMUNITION] ?? materials[R.WOOD] ?? 0) * 2);
+                    sim.ammo[index] = Math.min(sim.maxAmmo[index], provision * 2);
                     recordEquipmentObjectiveResult(sim, order.goalId, true);
                     sim.summaryRevision += 1;
                     continue;

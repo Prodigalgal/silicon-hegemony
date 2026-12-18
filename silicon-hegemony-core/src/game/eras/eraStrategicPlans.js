@@ -1,8 +1,9 @@
 import { buildEraResearchPlans, SILICON_ERA_RESEARCH } from '../eraResearchCatalog.js';
+import { listUnitProductionPlans } from './unitProductionResearch.js';
 import { resolveEraIndex } from './eraIndex.js';
 
 // 原有计划 ID、成本和奖励保留，以承接旧存档里的完成记录与部分进度。
-export const ERA_STRATEGIC_PLANS = Object.freeze({
+const originalPlans = {
     0: buildEraResearchPlans(0, [
         {
             id: 'prim_bronze_hearth',
@@ -172,7 +173,12 @@ export const ERA_STRATEGIC_PLANS = Object.freeze({
         },
     ]),
     4: SILICON_ERA_RESEARCH,
-});
+};
+
+// Keep the first original projects and their save IDs intact. Introduce the
+// unit licenses early enough for the shared automatic researcher to reach them.
+export const ERA_STRATEGIC_PLANS = Object.freeze(Object.fromEntries(Object.entries(originalPlans).map(([era, plans]) =>
+    [era, Object.freeze([...plans.slice(0, 4), ...listUnitProductionPlans(Number(era)), ...plans.slice(4)])])));
 
 const ERA_STRATEGIC_PLAN_BY_ID = new Map(
     Object.values(ERA_STRATEGIC_PLANS).flat().map((plan) => [plan.id, plan]),

@@ -7,7 +7,8 @@ import { getBattlefieldSimulation } from '../../src/game/battlefield/battlefield
 import { BATTLEFIELD_ROLES } from '../../src/game/battlefield/battlefieldCatalog.js';
 import { hasOperationalStrategicCrew } from '../../src/game/battlefield/simulation/strategicEquipmentCrew.js';
 import { advanceEconomySimulation } from '../../src/game/economyResourceSystem.js';
-import { RESOURCE_TYPES } from '../../src/game/economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES } from '../../src/game/economyResourceCatalog.js';
+import { getUnitProductionPlan } from '../../src/game/eras/unitProductionResearch.js';
 import { ERA_IDS } from '../../src/game/eraCatalog.js';
 import { getSiteConstructionDuration } from '../../src/game/sovereignty/siteConstructionWork.js';
 import { metresToWorld } from '../../src/game/physicalScale.js';
@@ -42,7 +43,7 @@ function setupCampaign(startingEra = ERA_IDS.MODERN, pixelSandbox = true, sessio
     for (const settlement of Object.values(state.totalWarSandbox.settlements.byId)) {
         if (settlement.factionId === PLAYER) {
             settlement.storage[RESOURCE_TYPES.INDUSTRIAL_MATERIALS] = 10_000;
-            settlement.storage[RESOURCE_TYPES.AMMUNITION] = 10_000;
+            for (const resource of AMMUNITION_RESOURCE_TYPES) settlement.storage[resource] = 10_000;
             settlement.storage[RESOURCE_TYPES.FUEL] = 10_000;
             settlement.storage[RESOURCE_TYPES.METAL] = 10_000;
             settlement.storage[RESOURCE_TYPES.MACHINE_PARTS] = 10_000;
@@ -117,8 +118,10 @@ test('专用兵种按时代、设施和真实队列生产，并从对应设施�
     const lockedSilo = engine.submitPlayerOperations(state, PLAYER, [{ type: ACTION_TYPES.DEPLOY_ENTITY, entity_type: BUILDING_ENTITY_TYPES.MISSILE_SILO, territory_id: city.regionId }]);
     assert.equal(lockedSilo.playerOperationFeedback.accepted, 0);
     assert.match(lockedSilo.playerOperationFeedback.rejectedReasons.join(' '), /战略目标/);
+    assert.equal(quote(DESTROYER).reason, 'unit_research_required');
+    state.factions[PLAYER].industryResearchIds = ['mod_unit_destroyer'];
     assert.match(quote(DESTROYER).error, /造船厂/);
-    state.factions[PLAYER].industryResearchIds = ['mod_container_manifests', 'mod_uav_airlift', 'mod_layered_sam'];
+    state.factions[PLAYER].industryResearchIds.push('mod_container_manifests', 'mod_uav_airlift', 'mod_layered_sam', 'mod_unit_missile_brigade');
     const factory = buildFactory(state, city, WORLD_SITE_KINDS.MISSILE_FACTORY);
     const aircraftFactory = buildFactory(state, airbase, WORLD_SITE_KINDS.AIRCRAFT_FACTORY);
     const shipyard = buildFactory(state, harbor, WORLD_SITE_KINDS.SHIPYARD);
@@ -136,6 +139,12 @@ test('专用兵种按时代、设施和真实队列生产，并从对应设施�
     ];
     for (const [branch, type, site] of cases) {
         if (branch === STRATEGIC_SHIP) state.factions[PLAYER].era.index = 4;
+        // The preceding factory licenses do not license a different model.
+        const project = getUnitProductionPlan(branch, state.factions[PLAYER].era.index);
+        if (!state.factions[PLAYER].industryResearchIds.includes(project.id)) {
+            assert.equal(quote(branch, site).reason, 'unit_research_required');
+            state.factions[PLAYER].industryResearchIds.push(project.id);
+        }
         assert.equal(quote(branch, site).ok, true, quote(branch, site).error);
         const entitiesBefore = Object.keys(state.totalWarSandbox.entities.byId);
         if (branch === HELICOPTER_WING) {
@@ -183,7 +192,7 @@ test('专用兵种按时代、设施和真实队列生产，并从对应设施�
 test('轰炸机出厂后优先调往同省有足够跑道的机场组装乘员', () => {
     const { state: initial, engine, airbase } = setupCampaign();
     assert.ok(airbase?.runway && airbase.runway.length <= metresToWorld(240));
-    initial.factions[PLAYER].industryResearchIds = ['mod_uav_airlift'];
+    initial.factions[PLAYER].industryResearchIds = ['mod_uav_airlift', 'mod_unit_strike_wing'];
     finishSite(initial, buildFactory(initial, airbase, WORLD_SITE_KINDS.AIRCRAFT_FACTORY));
     const longField = { ...airbase, id: 'site:airbase:long-runway', runway: { ...airbase.runway, length: metresToWorld(420) } };
     initial.worldSites.byId[longField.id] = longField;

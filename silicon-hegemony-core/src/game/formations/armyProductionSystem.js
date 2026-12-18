@@ -7,6 +7,8 @@
  *                 及 AI 自主按经济实力排产扩军。
  */
 
+import { getStrategicProductionAmmunitionResource, isStrategicProductionAmmunitionProfile } from './formationAmmunitionResource.js';
+import { getUnitProductionResearch, hasUnitProductionResearch } from '../eras/unitProductionResearch.js';
 import { RESOURCE_TYPES, normalizeResourceStockpile } from '../economyResourceCatalog.js';
 import {
     FORMATION_BRANCHES,
@@ -173,6 +175,10 @@ export function getFormationProductionQuote(state, factionId, territoryId, branc
         const en = state.pixelSandboxEnabled ? getPixelModeledUnitName(profile, 'en') : profile.enTitle;
         return { ok: false, profile, error: `${zh}需达到${era.zh}。`, errorEn: `${en} requires the ${era.en}.` };
     }
+    if (isPixelFormationProfile(profile)) {
+        const authorization = getUnitProductionResearch(faction, profile.id);
+        if (!authorization.ok) return { ...authorization, profile };
+    }
     const isNaval = profile.domain === 'naval';
     const isAir = profile.domain === 'air';
     const reg = state?.campaignMap?.regionsById?.[territoryId];
@@ -218,7 +224,13 @@ export function getFormationProductionQuote(state, factionId, territoryId, branc
         : Math.max(800, Math.round(Number(profile.manpowerCost) || Math.round((profile.baseStrength || 5000) * 0.78)));
     const materialsCost = Math.max(10, Math.round((Number(profile.materialsCost) || 32) * (econMods.buildCostMult ?? 1.0)));
     const fuelCost = Math.max(0, Math.round(Number(profile.fuelCost) || 0));
-    const ammoCost = Math.max(0, Math.round(Number(profile.ammoCost) || 0));
+    const listedAmmo = Math.max(0, Math.round(Number(profile.ammoCost) || 0));
+    const ammoResource = listedAmmo > 0 ? getStrategicProductionAmmunitionResource(profile, eraIndex) : null;
+    if (listedAmmo > 0 && !ammoResource && !isStrategicProductionAmmunitionProfile(profile)) {
+        return { ok: false, profile, reason: 'unit_production_inventory_unconfigured',
+            error: '该装配方案未配置对应的库存类别。', errorEn: 'This production recipe has no matching inventory category.' };
+    }
+    const ammoCost = ammoResource ? listedAmmo : 0;
     const cargoCost = factory ? getStrategicMaterialCost(profile, eraIndex, { materials: materialsCost, fuel: fuelCost, ammunition: ammoCost }) : null;
 
     // 军工工厂每级提速 +20%（最高 +100%）、地形重工/都市提速、空/海军基地对口加速 +25%
@@ -228,7 +240,7 @@ export function getFormationProductionQuote(state, factionId, territoryId, branc
         : ((isNaval && navalBaseLv > 0) ? (1 + Math.min(0.45, navalBaseLv * 0.25)) : 1.0);
     const settlement = resolveSettlementForTerritory(state.totalWarSandbox, territoryId);
     const localFuel = Number(settlement?.storage?.[RESOURCE_TYPES.FUEL]) || 0;
-    const localAmmo = Number(settlement?.storage?.[RESOURCE_TYPES.AMMUNITION]) || 0;
+    const localAmmo = ammoResource ? Number(settlement?.storage?.[ammoResource]) || 0 : 0;
     const lacksFuelOrAmmo = (fuelCost > 0 && localFuel < fuelCost) || (ammoCost > 0 && localAmmo < ammoCost);
     const supplyDelayMult = lacksFuelOrAmmo ? 1.25 : 1.0;
 
@@ -270,6 +282,7 @@ export function getFormationProductionQuote(state, factionId, territoryId, branc
         materialsCost,
         fuelCost,
         ammoCost,
+        ammoResource,
         cargoCost,
         factorySiteId: factory?.id ?? null,
         durationMs,
@@ -334,8 +347,9 @@ export function enqueueArmyProduction(state, factionId, {
         if (!quote.cargoCost && quote.fuelCost > 0) {
             nextStorage[RESOURCE_TYPES.FUEL] = Math.max(0, Number(((nextStorage[RESOURCE_TYPES.FUEL] || 0) - Math.min(nextStorage[RESOURCE_TYPES.FUEL] || 0, quote.fuelCost)).toFixed(2)));
         }
-        if (!quote.cargoCost && quote.ammoCost > 0) {
-            nextStorage[RESOURCE_TYPES.AMMUNITION] = Math.max(0, Number(((nextStorage[RESOURCE_TYPES.AMMUNITION] || 0) - Math.min(nextStorage[RESOURCE_TYPES.AMMUNITION] || 0, quote.ammoCost)).toFixed(2)));
+        if (!quote.cargoCost && quote.ammoResource) {
+            const stock = nextStorage[quote.ammoResource] ?? 0;
+            nextStorage[quote.ammoResource] = Math.max(0, Number((stock - quote.ammoCost).toFixed(2)));
         }
         sandbox.settlements = {
             ...sandbox.settlements,
@@ -585,9 +599,11 @@ function maybeAutoTrainAiArmies(state, nowMs) {
             chosenBranch = FORMATION_BRANCHES.ARMORED_DIVISION;
         } else if (!state.pixelSandboxEnabled && availMoney >= 640 && artyCount < Math.max(1, Math.floor(liveFormations.length / 4))) {
             chosenBranch = FORMATION_BRANCHES.ARTILLERY_BRIGADE;
-        } else if (eraIndex >= 3 && availMoney >= 720 && airCount < 1 && getProductionFacilityLevel(state, home, 'airbase') > 0) {
+        } else if (eraIndex >= 3 && availMoney >= 720 && airCount < 1
+            && hasUnitProductionResearch(faction, FORMATION_BRANCHES.FIGHTER_WING) && getProductionFacilityLevel(state, home, 'airbase') > 0) {
             chosenBranch = FORMATION_BRANCHES.FIGHTER_WING;
         } else if (availMoney >= 860 && navalCount < 2
+            && hasUnitProductionResearch(faction, FORMATION_BRANCHES.DESTROYER)
             && isFormationUnlockedInEra(getFormationProfile(FORMATION_BRANCHES.DESTROYER), eraIndex)) {
             const port = rankedProvinces.find((province) => province.isCoast && getProductionFacilityLevel(state, province, 'navalBase') > 0);
             if (port) {

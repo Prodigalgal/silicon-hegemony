@@ -342,3 +342,8 @@ export function getEraResearchEfficiency(currentEraIndex, planEraIndex) {
     if (gap === 0) return 1;
     return gap === 1 ? ERA_AHEAD_RESEARCH_EFFICIENCY : 0;
 }
+
+/** Most next-era projects can be previewed/researched; exceptional projects can set a lower bound. */
+export function getEraProjectEfficiency(currentEra, project) {
+    return !project || currentEra < (project.minResearchEra ?? 0) ? 0 : getEraResearchEfficiency(currentEra, project.eraIndex);
+}
