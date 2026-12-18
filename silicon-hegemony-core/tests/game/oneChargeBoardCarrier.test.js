@@ -11,7 +11,7 @@ import { stepStrategicWorldObjectives } from '../../src/game/battlefield/autonom
 import { normalizeTotalWarSandboxState } from '../../src/game/totalWarSandboxSchema.js';
 import { getFormationProductionQuote, advanceArmyProductionQueues } from '../../src/game/formations/armyProductionSystem.js';
 import {
-    boardPieceCharge, boardPieceChargeVersion, getBoardPieceResupplyQuote, BOARD_PIECE_RESUPPLY_AMMUNITION,
+    boardPieceCharge, boardPieceChargeVersion, getBoardPieceResupplyQuote, BOARD_PIECE_RESUPPLY_COST,
 } from '../../src/game/formations/boardPieceCharge.js';
 import reducer, { gameLoadedFromSave } from '../../src/store/gameSlice.js';
 import { areGameMapViewModelsEqual, selectDisplayedGameMapViewModel } from '../../src/store/renderSnapshotSelectors.js';
@@ -36,7 +36,7 @@ function open() {
         faction.era.plans.completedIds.push(id);
     }
     const settlementId = state.totalWarSandbox.settlements.byTerritoryId[site.regionId];
-    for (const key of [R.INDUSTRIAL_MATERIALS, R.FUEL, R.METAL, R.MACHINE_PARTS, R.AMMUNITION]) {
+    for (const key of [R.INDUSTRIAL_MATERIALS, R.FUEL, R.METAL, R.MACHINE_PARTS]) {
         state.totalWarSandbox.settlements.byId[settlementId].storage[key] = 5_000;
     }
     return { engine, state, regionId: site.regionId, factory, faction };
@@ -155,28 +155,40 @@ test('normal reducer cold loads show the right marker when two save forks have i
 });
 
 
-test('one-slot resupply uses pooled local ammunition only once and rejects stale requests across loads', () => {
+test('one-slot resupply spends only local missile stock and rejects stale requests across current saves', () => {
+    const missile = R.MISSILE_AMMUNITION;
+    assert.equal(missile, 'missile_ammunition', 'the typed resource catalog must be present');
+    assert.equal(R.BULLET_AMMUNITION, 'bullet_ammunition');
+    assert.equal(R.SHELL_AMMUNITION, 'shell_ammunition');
+    // Supply a literal old bin only as an adversarial inventory, not as a migrated save.
+    const unsuitable = [R.BULLET_AMMUNITION, R.SHELL_AMMUNITION, 'ammunition', R.MACHINE_PARTS];
+    const buckets = [missile, ...unsuitable];
+    const zero = Object.fromEntries(buckets.map(key => [key, 0]));
     const { engine, state: initial, regionId, factoryId, first, second } = manufactureTwo();
     let state = initial;
     const submit = (...actions) => {
         state = engine.submitPlayerOperations(state, player, actions);
         return state.playerOperationFeedback;
     };
-    const stock = () => {
-        const { settlements } = state.totalWarSandbox;
-        return settlements.byId[settlements.byTerritoryId[regionId]].storage;
+    const settlementId = state.totalWarSandbox.settlements.byTerritoryId[regionId];
+    const stock = () => state.totalWarSandbox.settlements.byId[settlementId].storage;
+    const readStocks = (storage = stock()) => Object.fromEntries(buckets.map(key => [key, storage[key] ?? 0]));
+    const setStocks = (values) => {
+        const current = state.totalWarSandbox.settlements;
+        state = { ...state, totalWarSandbox: { ...state.totalWarSandbox, settlements: { ...current, byId: {
+            ...current.byId, [settlementId]: { ...current.byId[settlementId], storage: { ...stock(), ...values } },
+        } } } };
     };
     const entity = (id = first) => state.totalWarSandbox.entities.byId[id];
     const versioned = (type, chargeVersion = boardPieceChargeVersion(entity())) => ({
         type, unit_id: first, territory_id: regionId, produced_at_ms: entity().metadata.producedAtMs, charge_version: chargeVersion,
     });
-    const trackedStocks = () => [stock()[R.AMMUNITION], stock()[R.MACHINE_PARTS]];
     const rejected = (expected, ...actions) => {
-        const before = trackedStocks();
+        const before = readStocks();
         const feedback = submit(...actions);
         assert.equal(feedback.accepted, 0);
         assert.match(feedback.rejectedReasons.join(' '), expected);
-        assert.deepEqual(trackedStocks(), before, 'rejected actions must not debit either resource');
+        assert.deepEqual(readStocks(), before, 'rejected refill must not debit any tested stock');
     };
     const resupply = A.RESUPPLY_BOARD_PIECE_CHARGE, use = A.USE_BOARD_PIECE_CHARGE;
     const oldUse = versioned(use, 0);
@@ -188,13 +200,13 @@ test('one-slot resupply uses pooled local ammunition only once and rejects stale
 
     const saved = coldLoad(state);
     state = saved.game;
-    assert.equal(boardPieceCharge(entity()), 0, 'loading does not resupply');
+    assert.equal(boardPieceCharge(entity()), 0, 'loading a current save does not resupply');
     assert.equal(boardPieceChargeVersion(entity()), 1);
     const args = { unitId: first, territoryId: regionId, producedAtMs: entity().metadata.producedAtMs, chargeVersion: 1 };
-    assert.deepEqual(getBoardPieceResupplyQuote(state, player, args), { ok: true });
-    const [ammoBefore, partsBefore] = trackedStocks();
-    assert.ok(ammoBefore > 0 && partsBefore > 0);
     const currentRefill = versioned(resupply);
+    const available = { ...zero, [missile]: BOARD_PIECE_RESUPPLY_COST };
+    setStocks(available);
+    assert.deepEqual(getBoardPieceResupplyQuote(state, player, args), { ok: true });
 
     const setFactory = (status) => { state = { ...state, worldSites: { ...state.worldSites, byId: { ...state.worldSites.byId,
         [factoryId]: { ...state.worldSites.byId[factoryId], status },
@@ -203,35 +215,27 @@ test('one-slot resupply uses pooled local ammunition only once and rejects stale
     assert.equal(getBoardPieceResupplyQuote(state, player, args).reason, 'no_factory');
     rejected(/车辆工厂/, currentRefill);
     setFactory('operational');
-    const withStock = state;
-    const { settlements } = state.totalWarSandbox;
-    const settlementId = settlements.byTerritoryId[regionId];
-    const setStock = (resource, amount) => {
-        const current = state.totalWarSandbox.settlements;
-        state = { ...state, totalWarSandbox: { ...state.totalWarSandbox, settlements: { ...current, byId: {
-            ...current.byId, [settlementId]: { ...current.byId[settlementId], storage: { ...stock(), [resource]: amount } },
-        } } } };
-    };
-    setStock(R.AMMUNITION, 0);
-    assert.deepEqual(trackedStocks(), [0, partsBefore]);
-    assert.equal(getBoardPieceResupplyQuote(state, player, args).reason, 'no_ammunition');
-    rejected(/弹药库存不足/, currentRefill);
-    assert.equal(boardPieceCharge(entity()), 0);
-    state = withStock;
-    setStock(R.MACHINE_PARTS, 0);
-    assert.deepEqual(trackedStocks(), [ammoBefore, 0]);
+    for (const resource of unsuitable) {
+        const otherStock = { ...zero, [resource]: 8 };
+        setStocks(otherStock);
+        assert.deepEqual(readStocks(), otherStock);
+        assert.equal(getBoardPieceResupplyQuote(state, player, args).reason, 'no_missile_ammunition', resource);
+        rejected(/导弹库存不足/, currentRefill);
+        assert.equal(boardPieceCharge(entity()), 0, resource + ' cannot fill the game counter');
+    }
+
+    setStocks(available);
+    assert.deepEqual(readStocks(), available, 'only the missile bucket contains stock');
     assert.deepEqual(getBoardPieceResupplyQuote(state, player, args), { ok: true });
     const forbidden = engine.submitPlayerOperations(state, 'faction_2', [currentRefill]);
     assert.equal(forbidden.playerOperationFeedback.accepted, 0);
-    const foreignStock = forbidden.totalWarSandbox.settlements.byId[settlementId].storage;
-    assert.deepEqual([foreignStock[R.AMMUNITION], foreignStock[R.MACHINE_PARTS]], [ammoBefore, 0]);
+    assert.deepEqual(readStocks(forbidden.totalWarSandbox.settlements.byId[settlementId].storage), available);
     rejected(/有效载具/, { ...currentRefill, territory_id: 'invalid' });
     rejected(/有效载具/, { ...currentRefill, produced_at_ms: currentRefill.produced_at_ms + 1 });
     const double = submit(currentRefill, currentRefill);
     assert.equal(double.accepted, 1);
     assert.equal(double.rejected, 1);
-    assert.deepEqual(trackedStocks(), [ammoBefore - BOARD_PIECE_RESUPPLY_AMMUNITION, 0],
-        'the single successful refill debits only ammunition and never parts');
+    assert.deepEqual(readStocks(), zero, 'exactly one unit of missile stock was debited');
     assert.equal(boardPieceCharge(entity()), 1);
     assert.equal(boardPieceCharge(entity(second)), 1);
     assert.equal(boardPieceChargeVersion(entity()), 2);
@@ -247,4 +251,5 @@ test('one-slot resupply uses pooled local ammunition only once and rejects stale
     assert.equal(boardPieceChargeVersion(entity()), 3);
     assert.equal(state.worldEvents.filter(e => e.sourceSystem === 'board_piece_activation').length, 2);
     rejected(/有效载具/, currentRefill);
+    rejected(/导弹库存不足/, versioned(resupply));
 });
