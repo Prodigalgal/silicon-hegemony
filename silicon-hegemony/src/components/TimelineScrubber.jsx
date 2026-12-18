@@ -5,21 +5,25 @@
  */
 import React from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { setViewingTurn, selectHistory } from '../store/historySlice';
+import { setViewingTurn } from '@silicon-hegemony/core/store/historySlice.js';
+import { areTimelineViewModelsEqual, selectTimelineViewModel } from '@silicon-hegemony/core/store/historyUiSelectors.js';
 import { useI18n } from '../i18n/I18nContext.jsx';
 import { Box, Typography, Slider, Button } from '@mui/material';
 
 function TimelineScrubber() {
     const dispatch = useDispatch();
     const { t } = useI18n();
-    const { snapshots, viewingTurn } = useSelector(selectHistory);
+    const {
+        hasTimeline,
+        maxTurnIndex,
+        sliderValue,
+        turnNumbers,
+        viewingTurn,
+    } = useSelector(selectTimelineViewModel, areTimelineViewModelsEqual);
 
-    if (snapshots.length < 2) {
+    if (!hasTimeline) {
         return null;
     }
-
-    const maxTurnIndex = snapshots.length - 1;
-    const sliderValue = viewingTurn === -1 ? maxTurnIndex : viewingTurn;
 
     const handleSliderChange = (e, newValue) => {
         console.log(`[日志][TimelineScrubber] 滑块值改变，正在查看回合索引: ${newValue}`);
@@ -31,8 +35,7 @@ function TimelineScrubber() {
         dispatch(setViewingTurn(-1));
     };
 
-    // [核心修复] 健壮地获取要显示的回合数
-    const getTurnNumber = (index) => snapshots[index]?.turn?.number ?? snapshots[index]?.turn ?? 0;
+    const getTurnNumber = (index) => turnNumbers[index] ?? 0;
 
     const displayedTurnNumber = viewingTurn === -1
         ? getTurnNumber(maxTurnIndex)
@@ -55,7 +58,7 @@ function TimelineScrubber() {
                 marks
                 valueLabelDisplay="auto"
                 valueLabelFormat={(value) => `T${getTurnNumber(value)}`}
-                disabled={snapshots.length === 0}
+                disabled={!hasTimeline}
             />
             <Button
                 variant="outlined"

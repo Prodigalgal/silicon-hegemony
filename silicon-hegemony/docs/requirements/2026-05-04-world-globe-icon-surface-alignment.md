@@ -64,4 +64,4 @@
 - 如果后续仍希望 WORLD 全球地图在极端斜视角完全无透视漂移，需要单独推进“全球 screen-space icon overlay + zoom 聚合”，而不是继续提高 3D point sprite 高度。
 - 当前修复已先把高悬浮导致的主要视差压低，保留 GPU 图标层性能优势。
 - 建议后续单独更新或移除旧 `playwright:action` 玩家回合脚本，改为实时 operation 动画队列验证。
-- 已创建后续 backlog：`tasks/backlog/2026-05-04-realtime-operation-animation-smoke.md`。
+- 已创建后续 backlog：`tasks/done/2026-05-04-realtime-operation-animation-smoke.md`。

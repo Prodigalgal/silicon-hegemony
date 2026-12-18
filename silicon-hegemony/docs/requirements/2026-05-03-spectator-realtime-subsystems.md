@@ -5,7 +5,7 @@
 - 当前状态：设计中
 - 创建日期：2026-05-03
 - 关联总需求：`docs/requirements/2026-05-02-realtime-simulation-transition.md`
-- 关联任务：`tasks/in-progress/2026-05-03-spectator-realtime-subsystems-design.md`
+- 关联任务：`tasks/done/2026-05-03-spectator-realtime-subsystems-design.md`
 
 ## 背景
 

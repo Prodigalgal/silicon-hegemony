@@ -5,8 +5,8 @@
 - 当前状态：已登记，待分阶段实施
 - 创建日期：2026-05-01
 - 关联任务：
-  - `tasks/backlog/2026-05-01-enhance-game-audio.md`
-  - `tasks/backlog/2026-05-01-enhance-vfx-animation.md`
+  - `tasks/in-progress/2026-05-01-enhance-game-audio.md`
+  - `tasks/in-progress/2026-05-01-enhance-vfx-animation.md`
 
 ## 背景
 

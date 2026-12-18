@@ -4,7 +4,7 @@
 
 - 当前状态：已完成
 - 创建日期：2026-05-03
-- 关联任务：`tasks/in-progress/2026-05-03-default-ai-provider-config.md`
+- 关联任务：`tasks/done/2026-05-03-default-ai-provider-config.md`
 
 ## 背景
 

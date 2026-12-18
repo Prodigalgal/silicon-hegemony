@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { buildTerritoryCatalog } from '../src/game/territoryCatalog.js';
+import { buildTerritoryCatalog } from '@silicon-hegemony/core/game/territoryCatalog.js';
 import { buildGpuGlobeGeometry } from '../src/three/globeGeometry.js';
 import { buildStableGlobeFillGeometry } from '../src/three/globeFillPreprocess.js';
 import {

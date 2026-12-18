@@ -8,24 +8,57 @@ import React from 'react';
 import { Box, Chip, Stack, Typography } from '@mui/material';
 import { useI18n } from '../i18n/I18nContext.jsx';
 import BattleReportLog from './BattleReportLog';
+import { resolveEventLogCount, shouldShowEventLogEmptyState } from './eventLogHelpers.js';
 
 function EventLogPanel({ log, factions, turn, worldEvents = [] }) {
     const { t } = useI18n();
     const structuredEvents = Array.isArray(worldEvents) ? worldEvents : [];
     const shouldRenderStructuredEvents = structuredEvents.length > 0;
+    // 摘要行显示的条目数。逻辑抽到 eventLogHelpers 以便单测
+    // （组件是 JSX，Node 端不渲染；项目既有约定见 setupScreenConfigHelpers）。
+    const eventCount = resolveEventLogCount(worldEvents, log);
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-            <Typography variant="h6" component="h2" gutterBottom>
-                {t('log.title', { turn })}
+        <Box className="game-event-log" sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+            {/* 原先用 h6 重复显示「回合: N - 事件日志」，而面板头部已有
+                「COMMS LOG // T{n}」—— 两个回合号叠在一起。
+                改为一行紧凑摘要：保留回合信息，同时补上条目计数（新信息）。 */}
+            <Typography
+                className="game-event-log-summary"
+                component="h2"
+                variant="caption"
+                sx={{
+                    alignItems: 'baseline',
+                    color: 'text.secondary',
+                    display: 'flex',
+                    flexShrink: 0,
+                    gap: 1,
+                    letterSpacing: '0.03em',
+                    mb: 0.75,
+                }}
+            >
+                <Box component="span">{t('log.title', { turn })}</Box>
+                <Box
+                    component="span"
+                    data-testid="event-log-count"
+                    sx={{ color: 'primary.light', fontWeight: 700 }}
+                >
+                    {eventCount}
+                </Box>
             </Typography>
-            <Box sx={{
+            <Box className="game-event-log-stream" sx={{
                 flexGrow: 1,
                 overflowY: 'auto',
-                bgcolor: 'background.default',
-                p: {xs: 1, md: 2},
+                // 用透明底 + 极淡内描边，让日志区与面板融为一体。
+                // 原先用 background.default（近黑实色），开局只有寥寥几条时
+                // 会呈现一大块"空黑洞"，看起来像渲染失败。
+                bgcolor: 'transparent',
+                border: '1px solid rgba(191, 234, 255, 0.10)',
+                p: {xs: 1, md: 1.25},
                 fontSize: '0.9em',
-                borderRadius: 2,
+                // 空态需要居中提示，所以容器用列向 flex
+                display: 'flex',
+                flexDirection: 'column',
             }}>
                 {shouldRenderStructuredEvents && structuredEvents.map((event) => {
                     const factionId = event.factionIds?.[0];
@@ -34,6 +67,7 @@ function EventLogPanel({ log, factions, turn, worldEvents = [] }) {
                     return (
                         <Box
                             key={event.id}
+                            className="game-event-log-entry"
                             sx={{
                                 borderLeft: 3,
                                 borderColor: factionColor,
@@ -68,8 +102,18 @@ function EventLogPanel({ log, factions, turn, worldEvents = [] }) {
                         </Box>
                     );
                 })}
-                {(!shouldRenderStructuredEvents && (!log || log.length === 0)) && (
-                    <Typography sx={{ color: 'text.secondary', textAlign: 'center', p: 2 }}>
+                {shouldShowEventLogEmptyState(worldEvents, log) && (
+                    <Typography
+                        data-testid="event-log-empty"
+                        sx={{
+                            color: 'text.secondary',
+                            textAlign: 'center',
+                            // 容器是 flex column：用 margin auto 让提示落在正中，
+                            // 避免一大片空白顶部只贴一行小字
+                            margin: 'auto',
+                            opacity: 0.7,
+                        }}
+                    >
                         {t('log.empty')}
                     </Typography>
                 )}
@@ -100,7 +144,7 @@ function EventLogPanel({ log, factions, turn, worldEvents = [] }) {
                     const messagePrefix = entry.factionId ? `[${factionName}]` : '';
 
                     return (
-                        <Typography key={uniqueKey} component="p" sx={{ color: factionColor, mb: 1, lineHeight: 1.4, wordBreak: 'break-word', borderLeft: 3, borderColor: factionColor, pl: 1.5 }}>
+                        <Typography key={uniqueKey} className="game-event-log-line" component="p" sx={{ color: factionColor, mb: 1, lineHeight: 1.4, wordBreak: 'break-word', borderLeft: 3, borderColor: factionColor, pl: 1.5 }}>
                             <Typography component="span" sx={{ fontWeight: 'bold', color: 'text.secondary', mr: 1 }}>
                                 T{turnNumber}
                             </Typography>

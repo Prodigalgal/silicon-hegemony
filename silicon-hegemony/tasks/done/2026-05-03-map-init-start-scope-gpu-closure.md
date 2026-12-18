@@ -85,5 +85,5 @@
 
 ## 后续建议
 
-- 推进 `tasks/backlog/2026-05-03-gpu-fill-lod-picking-cache.md`。
+- 推进 `tasks/done/2026-05-03-gpu-fill-lod-picking-cache.md`。
 - 需要真正平面国家地图时，单独设计“国家战区投影模式”，不要混入 GPU globe scoped map。

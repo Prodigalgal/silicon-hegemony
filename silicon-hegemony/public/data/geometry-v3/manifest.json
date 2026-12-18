@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-14T14:13:27.563Z",
+  "projection": "equirectangular-plane",
+  "planeWidth": 4,
+  "planeHeight": 2,
+  "simplifyToleranceDegrees": 0.02,
+  "boundaryTierEdgeCounts": {
+    "coast": 411247,
+    "nation": 67721,
+    "province": 364008
+  },
+  "boundaryTierEdgeTotal": 842976,
+  "boundaryLods": [
+    {
+      "key": "outline",
+      "minZoomPercent": 0,
+      "tiers": [
+        "coast",
+        "nation"
+      ],
+      "toleranceDegrees": 0.25,
+      "segmentCount": 12179,
+      "tierCounts": {
+        "coast": 7913,
+        "nation": 4266,
+        "province": 0
+      }
+    },
+    {
+      "key": "admin",
+      "minZoomPercent": 18,
+      "tiers": [
+        "coast",
+        "nation",
+        "province"
+      ],
+      "toleranceDegrees": 0.06,
+      "segmentCount": 97039,
+      "tierCounts": {
+        "coast": 35919,
+        "nation": 11551,
+        "province": 49569
+      }
+    },
+    {
+      "key": "detail",
+      "minZoomPercent": 40,
+      "tiers": [
+        "coast",
+        "nation",
+        "province"
+      ],
+      "toleranceDegrees": 0.02,
+      "segmentCount": 233069,
+      "tierCounts": {
+        "coast": 90373,
+        "nation": 26303,
+        "province": 116393
+      }
+    }
+  ],
+  "territoryCount": 4561,
+  "polygonCount": 8353,
+  "skippedPolygonCount": 0,
+  "collapsedRingCount": 767,
+  "fallbackTerritoryCount": 0,
+  "ringVertexCountBefore": 1283108,
+  "ringVertexCountAfter": 236273,
+  "triangleCount": 219461,
+  "fillVertexCount": 658383,
+  "unclassifiedEdgeCount": 0,
+  "assets": {
+    "fillPositions": {
+      "file": "fill-positions.f32.bin",
+      "itemSize": 2,
+      "byteLength": 5267064,
+      "count": 658383
+    },
+    "fillTerritoryIndexes": {
+      "file": "fill-territory-indexes.u32.bin",
+      "itemSize": 1,
+      "byteLength": 877844,
+      "count": 219461
+    },
+    "territoryIds": {
+      "file": "territory-ids.json",
+      "type": "json",
+      "count": 4561
+    },
+    "boundary:outline": {
+      "boundaryPositions": {
+        "file": "boundary-positions-outline.f32.bin",
+        "itemSize": 4,
+        "byteLength": 194864,
+        "count": 12179
+      },
+      "boundaryTerritoryIndexes": {
+        "file": "boundary-territory-indexes-outline.u32.bin",
+        "itemSize": 1,
+        "byteLength": 48716,
+        "count": 12179
+      },
+      "segmentCount": 12179
+    },
+    "boundary:admin": {
+      "boundaryPositions": {
+        "file": "boundary-positions-admin.f32.bin",
+        "itemSize": 4,
+        "byteLength": 1552624,
+        "count": 97039
+      },
+      "boundaryTerritoryIndexes": {
+        "file": "boundary-territory-indexes-admin.u32.bin",
+        "itemSize": 1,
+        "byteLength": 388156,
+        "count": 97039
+      },
+      "segmentCount": 97039
+    },
+    "boundary:detail": {
+      "boundaryPositions": {
+        "file": "boundary-positions-detail.f32.bin",
+        "itemSize": 4,
+        "byteLength": 3729104,
+        "count": 233069
+      },
+      "boundaryTerritoryIndexes": {
+        "file": "boundary-territory-indexes-detail.u32.bin",
+        "itemSize": 1,
+        "byteLength": 932276,
+        "count": 233069
+      },
+      "segmentCount": 233069
+    }
+  }
+}

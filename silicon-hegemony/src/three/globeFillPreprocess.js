@@ -77,18 +77,31 @@ export function buildStableFillColorBuffer(territoryIdsByTriangle, territories, 
 
 export function writeFillColorBuffer(target, territoryIdsByTriangle, territories, factions, mapMode, selectedTerritoryId) {
     const color = new Color();
+    const colorsByTerritoryId = new Map();
 
-    territoryIdsByTriangle.forEach((territoryId, triangleIndex) => {
-        const territory = territories?.[territoryId];
-        const owner = territory?.owner ? factions?.[territory.owner] : null;
-        const isSelected = selectedTerritoryId === territoryId;
-        color.setHex(resolveTerritoryColor(territory, owner, mapMode, isSelected));
+    for (let triangleIndex = 0; triangleIndex < territoryIdsByTriangle.length; triangleIndex += 1) {
+        const territoryId = territoryIdsByTriangle[triangleIndex];
+        let territoryColor = colorsByTerritoryId.get(territoryId);
+        if (!territoryColor) {
+            const territory = territories?.[territoryId];
+            const owner = territory?.owner ? factions?.[territory.owner] : null;
+            const isSelected = selectedTerritoryId === territoryId;
+            color.setHex(resolveTerritoryColor(territory, owner, mapMode, isSelected));
+            territoryColor = [color.r, color.g, color.b];
+            colorsByTerritoryId.set(territoryId, territoryColor);
+        }
 
         const offset = triangleIndex * 9;
-        color.toArray(target, offset);
-        color.toArray(target, offset + 3);
-        color.toArray(target, offset + 6);
-    });
+        target[offset] = territoryColor[0];
+        target[offset + 1] = territoryColor[1];
+        target[offset + 2] = territoryColor[2];
+        target[offset + 3] = territoryColor[0];
+        target[offset + 4] = territoryColor[1];
+        target[offset + 5] = territoryColor[2];
+        target[offset + 6] = territoryColor[0];
+        target[offset + 7] = territoryColor[1];
+        target[offset + 8] = territoryColor[2];
+    }
 }
 
 function buildTriangulatedFillPolygon(rawPolygon) {

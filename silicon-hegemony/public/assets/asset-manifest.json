@@ -8,6 +8,19 @@
   },
   "assets": [
     {
+      "id": "map-v3-entity-spritesheet",
+      "status": "generated",
+      "path": "/assets/map-v3/entities/map-v3-entity-spritesheet.png",
+      "metadataPath": "/assets/map-v3/entities/map-v3-entity-spritesheet.json",
+      "type": "map-v3-entity-spritesheet",
+      "usage": "V3 地图现代像素小兵、载具、无人机、防空和导弹单位的八方向动作帧 atlas",
+      "actualSize": "512x1024",
+      "tileSize": 16,
+      "columns": 32,
+      "rows": 64,
+      "source": "scripts/generate-map-v3-entity-spritesheet.mjs"
+    },
+    {
       "id": "vfx-impact-ring",
       "status": "planned",
       "path": "/assets/vfx/impact-ring.png",

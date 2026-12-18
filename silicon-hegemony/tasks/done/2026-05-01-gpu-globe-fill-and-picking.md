@@ -78,8 +78,8 @@
 - [ ] GPU 行动动画层。
 - [ ] 构建期 LOD / 本地地图数据管线。
 - [ ] 更严谨的球面 polygon triangulation。
-- [ ] 音效增强长期需求，见 `tasks/backlog/2026-05-01-enhance-game-audio.md`。
-- [ ] 特效动画增强长期需求，见 `tasks/backlog/2026-05-01-enhance-vfx-animation.md`。
+- [ ] 音效增强长期需求，见 `tasks/in-progress/2026-05-01-enhance-game-audio.md`。
+- [ ] 特效动画增强长期需求，见 `tasks/in-progress/2026-05-01-enhance-vfx-animation.md`。
 
 ## 实现结果
 

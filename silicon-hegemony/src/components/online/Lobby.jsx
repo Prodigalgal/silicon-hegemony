@@ -4,10 +4,10 @@
  */
 import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { selectRoom } from '../../store/roomSlice';
-import { selectUser } from '../../store/userSlice';
+import { selectRoom } from '@silicon-hegemony/core/store/roomSlice.js';
+import { selectUser } from '@silicon-hegemony/core/store/userSlice.js';
 import { useGameClient } from '../../hooks/useGameClient';
-import { showSnackbar } from '../../store/uiSlice';
+import { showSnackbar } from '@silicon-hegemony/core/store/uiSlice.js';
 import SetupScreen from '../SetupScreen';
 import { Box, Button, Chip, Container, Grid, List, ListItem, ListItemIcon, ListItemText, Paper, Stack, Typography, Tooltip, IconButton, CircularProgress } from '@mui/material';
 import { useI18n } from '../../i18n/I18nContext.jsx';

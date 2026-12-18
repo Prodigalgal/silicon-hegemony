@@ -1,10 +1,15 @@
 /* src/context/TerritoryGeometryContext.jsx */
 import React, { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { buildTerritoryCatalog, buildTerritoryCatalogFromCache, setTerritoryCatalog } from '../game/territoryCatalog';
-import { getAdminRegionDataUrls } from '../game/mapDataSources.js';
-import { loadMapGeometryCache } from '../game/mapGeometryCache.js';
+import { buildTerritoryCatalog, buildTerritoryCatalogFromCache, getTerritoryCatalog, setTerritoryCatalog } from '@silicon-hegemony/core/game/territoryCatalog.js';
+import { getAdminRegionDataUrls } from '@silicon-hegemony/core/game/mapDataSources.js';
+import {
+    loadMapGeometryCatalogCache,
+    loadMapGeometryOutlineCacheFromCatalog,
+    loadMapGeometryRenderCacheFromCatalog,
+} from '@silicon-hegemony/core/game/mapGeometryCache.js';
 
 const TerritoryGeometryContext = createContext(null);
+const ROTATION_REACT_COMMIT_IDLE_MS = 420;
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const useTerritoryGeometryContext = () => {
@@ -16,15 +21,27 @@ export const useTerritoryGeometryContext = () => {
 export const TerritoryGeometryProvider = ({ children }) => {
     const [adminRegionDataState, setAdminRegionDataState] = useState({
         geometryCache: null,
-        geometryCacheLoading: true,
+        geometryCacheLoading: false,
+        geometryCatalogCache: null,
+        geometryCatalogCacheLoading: true,
+        geometryOutlineCache: null,
+        geometryOutlineCacheLoading: false,
         featureCollection10m: null,
         loading: true,
         error: null,
     });
+    const [shouldLoadGeometryCache, setShouldLoadGeometryCache] = useState(false);
+    const [shouldLoadGeometryOutlineCache, setShouldLoadGeometryOutlineCache] = useState(false);
     const [rotation, setRotation] = useState([100, -25, 0]);
     const [isInteracting, setIsInteracting] = useState(false);
     const rotationRef = useRef(rotation);
+    const committedRotationRef = useRef(rotation);
+    const rotationListenersRef = useRef(new Set());
     const animationFrameRef = useRef(null);
+    const outlineCacheRequestRef = useRef(null);
+    const renderCacheRequestRef = useRef(null);
+    const isInteractingRef = useRef(false);
+    const pointerInteractionRef = useRef(false);
     const interactionTimeoutRef = useRef(null);
 
     useEffect(() => {
@@ -32,22 +49,22 @@ export const TerritoryGeometryProvider = ({ children }) => {
 
         const loadData = async () => {
             const [localAdminRegionsUrl, remoteAdminRegionsUrl] = getAdminRegionDataUrls();
-            loadMapGeometryCache().then((geometryCache) => {
+            loadMapGeometryCatalogCache().then((geometryCatalogCache) => {
                 if (cancelled) {
                     return;
                 }
 
                 setAdminRegionDataState((currentState) => ({
                     ...currentState,
-                    geometryCache,
-                    geometryCacheLoading: false,
+                    geometryCatalogCache,
+                    geometryCatalogCacheLoading: false,
                 }));
             }).catch((error) => {
-                console.warn(`Map geometry cache unavailable, falling back to runtime build: ${error.message}`);
+                console.warn(`Map geometry catalog cache unavailable, falling back to runtime build: ${error.message}`);
                 if (!cancelled) {
                     setAdminRegionDataState((currentState) => ({
                         ...currentState,
-                        geometryCacheLoading: false,
+                        geometryCatalogCacheLoading: false,
                     }));
                 }
             });
@@ -76,6 +93,10 @@ export const TerritoryGeometryProvider = ({ children }) => {
                 setAdminRegionDataState({
                     geometryCache: null,
                     geometryCacheLoading: false,
+                    geometryCatalogCache: null,
+                    geometryCatalogCacheLoading: false,
+                    geometryOutlineCache: null,
+                    geometryOutlineCacheLoading: false,
                     featureCollection10m: null,
                     loading: false,
                     error,
@@ -90,23 +111,203 @@ export const TerritoryGeometryProvider = ({ children }) => {
         };
     }, []);
 
+    const requestGeometryRenderCache = useCallback(({ legacyHeavyRenderCache = false } = {}) => {
+        // Legacy globe-only: this loads dense fill and high-boundary render assets.
+        if (!legacyHeavyRenderCache) {
+            throw new Error('requestGeometryRenderCache is legacy-only; pass legacyHeavyRenderCache: true from the legacy globe path.');
+        }
+        setShouldLoadGeometryOutlineCache(true);
+        setShouldLoadGeometryCache(true);
+    }, []);
+    const requestGeometryOutlineCache = useCallback(() => {
+        setShouldLoadGeometryOutlineCache(true);
+    }, []);
+
+    useEffect(() => {
+        const geometryCatalogCache = adminRegionDataState.geometryCatalogCache;
+        if (
+            !shouldLoadGeometryOutlineCache
+            || !geometryCatalogCache
+            || adminRegionDataState.geometryCache
+            || adminRegionDataState.geometryOutlineCache
+            || outlineCacheRequestRef.current
+        ) {
+            return undefined;
+        }
+
+        let cancelled = false;
+        const outlineCacheRequest = loadMapGeometryOutlineCacheFromCatalog(geometryCatalogCache)
+            .then((geometryOutlineCache) => {
+                if (cancelled) {
+                    return;
+                }
+
+                setAdminRegionDataState((currentState) => ({
+                    ...currentState,
+                    geometryOutlineCache,
+                    geometryOutlineCacheLoading: false,
+                }));
+            })
+            .catch((error) => {
+                console.warn(`Map geometry outline cache unavailable, falling back to runtime build: ${error.message}`);
+                if (!cancelled) {
+                    setAdminRegionDataState((currentState) => ({
+                        ...currentState,
+                        geometryOutlineCacheLoading: false,
+                    }));
+                }
+            })
+            .finally(() => {
+                if (outlineCacheRequestRef.current === outlineCacheRequest) {
+                    outlineCacheRequestRef.current = null;
+                }
+            });
+
+        outlineCacheRequestRef.current = outlineCacheRequest;
+        setAdminRegionDataState((currentState) => ({
+            ...currentState,
+            geometryOutlineCacheLoading: true,
+        }));
+
+        return () => {
+            cancelled = true;
+        };
+    }, [
+        adminRegionDataState.geometryCache,
+        adminRegionDataState.geometryCatalogCache,
+        adminRegionDataState.geometryOutlineCache,
+        shouldLoadGeometryOutlineCache,
+    ]);
+
+    useEffect(() => {
+        const geometryCatalogCache = adminRegionDataState.geometryCatalogCache;
+        if (
+            !shouldLoadGeometryCache
+            || !geometryCatalogCache
+            || adminRegionDataState.geometryCache
+            || renderCacheRequestRef.current
+        ) {
+            return undefined;
+        }
+
+        let cancelled = false;
+        const renderCacheRequest = loadMapGeometryRenderCacheFromCatalog(geometryCatalogCache, {
+            legacyHeavyRenderCache: true,
+        })
+            .then((geometryCache) => {
+                if (cancelled) {
+                    return;
+                }
+
+                setAdminRegionDataState((currentState) => ({
+                    ...currentState,
+                    geometryCache,
+                    geometryCacheLoading: false,
+                    geometryOutlineCache: null,
+                    geometryOutlineCacheLoading: false,
+                }));
+            })
+            .catch((error) => {
+                console.warn(`Map geometry render cache unavailable, falling back to runtime build: ${error.message}`);
+                if (!cancelled) {
+                    setAdminRegionDataState((currentState) => ({
+                        ...currentState,
+                        geometryCacheLoading: false,
+                    }));
+                }
+            })
+            .finally(() => {
+                if (renderCacheRequestRef.current === renderCacheRequest) {
+                    renderCacheRequestRef.current = null;
+                }
+            });
+
+        renderCacheRequestRef.current = renderCacheRequest;
+        setAdminRegionDataState((currentState) => ({
+            ...currentState,
+            geometryCacheLoading: true,
+        }));
+
+        return () => {
+            cancelled = true;
+        };
+    }, [
+        adminRegionDataState.geometryCache,
+        adminRegionDataState.geometryCatalogCache,
+        shouldLoadGeometryCache,
+    ]);
+
     useEffect(() => {
         rotationRef.current = rotation;
+        committedRotationRef.current = rotation;
     }, [rotation]);
+
+    const notifyRotationListeners = useCallback((nextRotation) => {
+        rotationListenersRef.current.forEach((listener) => {
+            listener(nextRotation);
+        });
+    }, []);
+
+    const scheduleRotationFrame = useCallback(() => {
+        if (animationFrameRef.current !== null) {
+            return;
+        }
+
+        animationFrameRef.current = window.requestAnimationFrame(() => {
+            animationFrameRef.current = null;
+            notifyRotationListeners(rotationRef.current);
+        });
+    }, [notifyRotationListeners]);
+
+    const commitRotationToReact = useCallback(() => {
+        if (interactionTimeoutRef.current !== null) {
+            window.clearTimeout(interactionTimeoutRef.current);
+            interactionTimeoutRef.current = null;
+        }
+
+        pointerInteractionRef.current = false;
+        isInteractingRef.current = false;
+        setIsInteracting(false);
+
+        const settledRotation = [...rotationRef.current];
+        if (areRotationsEqual(committedRotationRef.current, settledRotation)) {
+            return;
+        }
+
+        startTransition(() => {
+            setRotation(settledRotation);
+        });
+    }, []);
+
+    const beginRotationInteraction = useCallback(() => {
+        pointerInteractionRef.current = true;
+
+        if (interactionTimeoutRef.current !== null) {
+            window.clearTimeout(interactionTimeoutRef.current);
+            interactionTimeoutRef.current = null;
+        }
+
+        if (!isInteractingRef.current) {
+            isInteractingRef.current = true;
+            setIsInteracting(true);
+        }
+    }, []);
 
     const territoryCatalog = useMemo(() => {
         if (!adminRegionDataState.featureCollection10m) {
             return null;
         }
 
-        if (adminRegionDataState.geometryCache?.catalog) {
+        const cachedCatalog = adminRegionDataState.geometryCache?.catalog
+            || adminRegionDataState.geometryCatalogCache?.catalog;
+        if (cachedCatalog) {
             return buildTerritoryCatalogFromCache(
                 adminRegionDataState.featureCollection10m,
-                adminRegionDataState.geometryCache.catalog,
+                cachedCatalog,
             );
         }
 
-        if (adminRegionDataState.geometryCacheLoading) {
+        if (adminRegionDataState.geometryCatalogCacheLoading) {
             return null;
         }
 
@@ -114,11 +315,12 @@ export const TerritoryGeometryProvider = ({ children }) => {
     }, [
         adminRegionDataState.featureCollection10m,
         adminRegionDataState.geometryCache,
-        adminRegionDataState.geometryCacheLoading,
+        adminRegionDataState.geometryCatalogCache,
+        adminRegionDataState.geometryCatalogCacheLoading,
     ]);
 
     useEffect(() => {
-        if (territoryCatalog) {
+        if (territoryCatalog && !getTerritoryCatalog()?.isCampaignCatalog) {
             setTerritoryCatalog(territoryCatalog);
         }
     }, [territoryCatalog]);
@@ -131,31 +333,21 @@ export const TerritoryGeometryProvider = ({ children }) => {
             gamma,
         ];
 
-        if (!isInteracting) {
+        if (!isInteractingRef.current) {
+            isInteractingRef.current = true;
             setIsInteracting(true);
         }
 
-        if (interactionTimeoutRef.current !== null) {
-            window.clearTimeout(interactionTimeoutRef.current);
+        if (!pointerInteractionRef.current) {
+            if (interactionTimeoutRef.current !== null) {
+                window.clearTimeout(interactionTimeoutRef.current);
+            }
+
+            interactionTimeoutRef.current = window.setTimeout(commitRotationToReact, ROTATION_REACT_COMMIT_IDLE_MS);
         }
 
-        interactionTimeoutRef.current = window.setTimeout(() => {
-            interactionTimeoutRef.current = null;
-            setIsInteracting(false);
-        }, 140);
-
-        if (animationFrameRef.current !== null) {
-            return;
-        }
-
-        animationFrameRef.current = window.requestAnimationFrame(() => {
-            animationFrameRef.current = null;
-            const nextRotation = rotationRef.current;
-            startTransition(() => {
-                setRotation(nextRotation);
-            });
-        });
-    }, [isInteracting]);
+        scheduleRotationFrame();
+    }, [commitRotationToReact, scheduleRotationFrame]);
 
     const focusOnLonLat = useCallback((longitude, latitude) => {
         if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
@@ -169,10 +361,23 @@ export const TerritoryGeometryProvider = ({ children }) => {
         ];
 
         rotationRef.current = nextRotation;
+        notifyRotationListeners(nextRotation);
+        isInteractingRef.current = false;
         setIsInteracting(false);
         startTransition(() => {
             setRotation(nextRotation);
         });
+    }, [notifyRotationListeners]);
+
+    const getRotation = useCallback(() => rotationRef.current, []);
+
+    const subscribeRotation = useCallback((listener) => {
+        rotationListenersRef.current.add(listener);
+        listener(rotationRef.current);
+
+        return () => {
+            rotationListenersRef.current.delete(listener);
+        };
     }, []);
 
     useEffect(() => () => {
@@ -188,12 +393,22 @@ export const TerritoryGeometryProvider = ({ children }) => {
     return (
         <TerritoryGeometryContext.Provider value={{
             error: adminRegionDataState.error,
+            beginRotationInteraction,
             focusOnLonLat,
             geometryCache: adminRegionDataState.geometryCache,
+            geometryCacheLoading: adminRegionDataState.geometryCacheLoading,
+            geometryCatalogCache: adminRegionDataState.geometryCatalogCache,
+            geometryOutlineCache: adminRegionDataState.geometryOutlineCache,
+            geometryOutlineCacheLoading: adminRegionDataState.geometryOutlineCacheLoading,
+            getRotation,
             isInteracting,
             loading: adminRegionDataState.loading || !territoryCatalog,
+            requestGeometryOutlineCache,
+            requestGeometryRenderCache,
+            finishRotationInteraction: commitRotationToReact,
             rotateBy,
             rotation,
+            subscribeRotation,
             territoryCatalog,
         }}>
             {children}
@@ -240,4 +455,9 @@ function normalizeLongitude(value) {
     if (normalized < -180) normalized += 360;
 
     return normalized;
+}
+
+function areRotationsEqual(left = [], right = []) {
+    return left.length === right.length
+        && left.every((value, index) => Math.abs(value - right[index]) < 0.0001);
 }

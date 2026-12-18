@@ -1,6 +1,6 @@
 import {
     DEFAULT_AI_TIMEOUT_SEC,
-    SERVER_DEFAULT_CREDENTIAL_SENTINEL,
+    hasExplicitAiCredential,
     openAIEndpointUrl,
 } from './aiProviders.js';
 import {
@@ -12,7 +12,6 @@ import {
 
 export const GENERATION_TIMEOUT_MS = DEFAULT_AI_TIMEOUT_SEC * 1000;
 
-const LEGACY_SERVER_DEFAULT_SENTINEL = '__SERVER_DEFAULT__';
 const PROXY_FALLBACK_TTL_MS = 60 * 60 * 1000;
 const proxyFallbackUntilByOrigin = new Map();
 
@@ -34,11 +33,7 @@ function resolveExplicitAuthToken(body = {}) {
     const candidates = [body?.gatewayClientKey, body?.apiKey];
     for (const candidate of candidates) {
         const clean = `${candidate || ''}`.trim();
-        if (
-            clean
-            && clean !== SERVER_DEFAULT_CREDENTIAL_SENTINEL
-            && clean !== LEGACY_SERVER_DEFAULT_SENTINEL
-        ) {
+        if (hasExplicitAiCredential(clean)) {
             return clean;
         }
     }

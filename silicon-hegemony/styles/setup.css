@@ -1,0 +1,86 @@
+.sh-backdrop-stage {
+    position: relative;
+    min-height: 100vh;
+    width: 100%;
+    overflow-x: hidden;
+    background:
+        radial-gradient(ellipse 80% 55% at 50% -10%, rgba(56, 189, 248, 0.16), transparent 70%),
+        radial-gradient(ellipse 55% 40% at 85% 95%, rgba(245, 158, 11, 0.10), transparent 70%),
+        linear-gradient(180deg, #060b14 0%, #050810 100%);
+}
+
+.sh-backdrop-grid {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(circle at 50% 42%, rgba(0, 0, 0, 0.85), transparent 82%);
+}
+
+.sh-hero-card {
+    position: relative;
+    background: linear-gradient(180deg, rgba(14, 22, 38, 0.90) 0%, rgba(8, 13, 24, 0.94) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 18px;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(20px);
+}
+
+.sh-mode-card {
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    background: rgba(15, 23, 42, 0.62);
+    transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.sh-mode-card:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(18, 30, 52, 0.84);
+    box-shadow: 0 12px 30px rgba(56, 189, 248, 0.16);
+}
+
+.sh-setup-step-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: rgba(15, 23, 42, 0.48);
+    transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.sh-setup-step-pill.is-active {
+    border-color: rgba(56, 189, 248, 0.58);
+    background: rgba(56, 189, 248, 0.12);
+}
+
+.sh-setup-step-pill.is-done {
+    border-color: rgba(16, 185, 129, 0.42);
+    background: rgba(16, 185, 129, 0.08);
+}
+
+.sh-faction-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    background: rgba(13, 20, 34, 0.78);
+    transition: border-color 160ms ease;
+}
+
+.sh-faction-card:hover {
+    border-color: rgba(56, 189, 248, 0.38);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sh-mode-card,
+    .sh-setup-step-pill {
+        transition: none !important;
+        transform: none !important;
+    }
+}

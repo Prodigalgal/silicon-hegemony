@@ -160,12 +160,23 @@ try {
     await playerPanel.getByRole('button', { name: 'Add to Plan' }).click();
     const beforePlayerSubmit = await page.evaluate(() => JSON.parse(window.render_game_to_text()));
     const beforeActiveOperationCount = beforePlayerSubmit.operationCounts.running + beforePlayerSubmit.operationCounts.queued;
+    const beforeActiveMissionCount = beforePlayerSubmit.missionCounts?.active ?? 0;
     await page.getByTestId('player-submit-operations').click();
-    await page.waitForFunction((previousCount) => {
+    await page.waitForFunction(({ previousOperationCount, previousMissionCount }) => {
         const state = JSON.parse(window.render_game_to_text());
-        return state.operationCounts.running + state.operationCounts.queued > previousCount
-            && state.playerOperationFeedback?.accepted > 0;
-    }, beforeActiveOperationCount, { timeout: 10000 });
+        const activeOperationCount = state.operationCounts.running + state.operationCounts.queued;
+        const activeMissionCount = state.missionCounts?.active ?? 0;
+        const acceptedMissionCount = state.playerOperationFeedback?.acceptedMissionIds?.length ?? 0;
+        return state.playerOperationFeedback?.accepted > 0
+            && (
+                activeOperationCount > previousOperationCount
+                || activeMissionCount > previousMissionCount
+                || acceptedMissionCount > 0
+            );
+    }, {
+        previousOperationCount: beforeActiveOperationCount,
+        previousMissionCount: beforeActiveMissionCount,
+    }, { timeout: 10000 });
     const afterPlayerSubmit = await page.evaluate(() => JSON.parse(window.render_game_to_text()));
     if ((afterPlayerSubmit.playerOperationFeedback?.accepted ?? 0) < 1) {
         throw new Error('Player realtime operation submission was not accepted');

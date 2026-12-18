@@ -20,7 +20,7 @@ function getServerDefaultApiKey() {
 
 export function resolveServerApiKey(apiKey) {
     const normalizedApiKey = `${apiKey || ''}`.trim();
-    if (normalizedApiKey && normalizedApiKey !== SERVER_DEFAULT_CREDENTIAL_SENTINEL) {
+    if (hasExplicitAiCredential(normalizedApiKey)) {
         return normalizedApiKey;
     }
 
@@ -33,7 +33,7 @@ function looksLikeGatewayToken(token) {
 
 export function resolveProxyAuthToken(apiKey, gatewayClientKey) {
     const normalizedGatewayClientKey = `${gatewayClientKey || ''}`.trim();
-    if (normalizedGatewayClientKey) {
+    if (hasExplicitAiCredential(normalizedGatewayClientKey)) {
         return normalizedGatewayClientKey;
     }
 

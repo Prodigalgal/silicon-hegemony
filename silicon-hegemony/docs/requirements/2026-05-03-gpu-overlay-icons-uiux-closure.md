@@ -6,9 +6,9 @@
 - 创建日期：2026-05-03
 - 关联路线图：`docs/requirements/2026-05-02-gpu-gameplay-visual-ux-roadmap.md`
 - 关联任务：
-  - `tasks/in-progress/2026-05-02-gpu-map-gameplay-layers.md`
-  - `tasks/backlog/2026-05-02-gpu-gameplay-overlay-events.md`
-  - `tasks/backlog/2026-05-02-hud-uiux-polish.md`
+  - `tasks/done/2026-05-02-gpu-map-gameplay-layers.md`
+  - `tasks/done/2026-05-02-gpu-gameplay-overlay-events.md`
+  - `tasks/done/2026-05-02-hud-uiux-polish.md`
   - `tasks/done/2026-05-03-gpu-overlay-icons-uiux-closure.md`
 
 ## 背景

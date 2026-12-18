@@ -5,7 +5,7 @@
 - 迁移日期：2026-05-01
 - 来源平台：Notion、Linear 检索结果
 - 本地需求记录：`docs/requirements/2026-05-01-online-docs-migration-map-render-optimization.md`
-- 本地任务记录：`tasks/in-progress/2026-05-01-online-docs-migration-map-render-optimization.md`
+- 本地任务记录：`tasks/done/2026-05-01-online-docs-migration-map-render-optimization.md`
 - 页面归档：`docs/migrations/2026-05-01-notion-pages-archive.md`
 - Backlog 归档：`docs/migrations/2026-05-01-notion-backlog-archive.md`
 

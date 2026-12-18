@@ -5,24 +5,24 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
-import { selectGameData, selectHasHumanPlayer } from '../store/selectors';
-import { togglePause } from '../store/gameSlice';
+import { togglePause } from '@silicon-hegemony/core/store/gameSlice.js';
 import { useGameClient } from '../hooks/useGameClient.js';
 import { useI18n } from '../i18n/I18nContext.jsx';
-import { selectHistory } from '../store/historySlice';
+import { areInfoPanelViewModelsEqual, selectInfoPanelViewModel } from '@silicon-hegemony/core/store/hudSnapshotSelectors.js';
 import TimelineScrubber from './TimelineScrubber';
 import FactionDetails from './FactionDetails';
 import PlayerActionPanel from './PlayerActionPanel';
 import SaveLoadDialog from './SaveLoadDialog.jsx';
-import { writeSaveSlot } from '../services/saveGameStorage.js';
-import { Box, Button, Divider, FormControl, InputLabel, MenuItem, Select, Typography, Tabs, Tab, Stack, CircularProgress, Chip } from '@mui/material';
+import { writeSaveSlot } from '@silicon-hegemony/core/services/saveGameStorage.js';
+import { Box, Button, Divider, FormControl, InputLabel, MenuItem, Select, Typography, Tabs, Tab, Stack, CircularProgress, Chip, LinearProgress } from '@mui/material';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import PauseIcon from '@mui/icons-material/Pause';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import SaveIcon from '@mui/icons-material/Save';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 import ExitToAppIcon from '@mui/icons-material/ExitToApp';
-import { showSnackbar } from '../store/uiSlice.js';
+import { showSnackbar } from '@silicon-hegemony/core/store/uiSlice.js';
+import AiControlSwitches from './AiControlSwitches.jsx';
 
 // 懒加载 HistoryChart 组件
 const HistoryChart = React.lazy(() => import('./HistoryChart'));
@@ -51,19 +51,20 @@ function InfoPanel({ liveGameStatus }) {
     const dispatch = useDispatch(); // [新增]
     const store = useStore();
     const { t, language } = useI18n();
-    const { snapshots } = useSelector(selectHistory);
-    const gameData = useSelector(selectGameData);
-    const hasHumanPlayer = useSelector(selectHasHumanPlayer);
+    const infoViewModel = useSelector(selectInfoPanelViewModel, areInfoPanelViewModelsEqual);
     const {
+        aiStateList,
         factions = {},
         gameStatus,
-        simulationTimeMs = 0,
-        operations = {},
-        aiStates = {},
-        aiDecisionRecords = {},
+        hasHumanPlayer,
         hotspots = [],
+        diplomacy = { relations: [], activeWarGoals: [], atWarWith: [] },
+        latestDecisionRecords,
+        operationList,
+        recentBattleReports = [],
+        simulationDay,
         worldEvents = [],
-    } = gameData || {};
+    } = infoViewModel;
     const isPaused = useSelector(state => state.game.isPaused); // [新增]
     const playerActionDraft = useSelector(state => state.game.view.playerActionDraft);
 
@@ -71,15 +72,6 @@ function InfoPanel({ liveGameStatus }) {
     const [activeTab, setActiveTab] = useState('global');
     const [saveDialogMode, setSaveDialogMode] = useState(null);
     const displayedActiveTab = hasHumanPlayer || activeTab !== 'command' ? activeTab : 'global';
-    const operationList = Object.values(operations)
-        .filter((operation) => operation.status === 'running' || operation.status === 'queued')
-        .slice(0, 8);
-    const aiStateList = Object.values(aiStates)
-        .filter((aiState) => !factions[aiState.factionId]?.isHuman)
-        .slice(0, 8);
-    const latestDecisionRecords = Object.values(aiDecisionRecords)
-        .sort((left, right) => (right.createdAtMs ?? 0) - (left.createdAtMs ?? 0))
-        .slice(0, 4);
 
     useEffect(() => {
         const factionList = Object.values(factions || {});
@@ -109,8 +101,8 @@ function InfoPanel({ liveGameStatus }) {
         gameClient?.resetGame();
     };
 
-    const handleSaveSlot = (slotId, name) => {
-        const slot = writeSaveSlot({
+    const handleSaveSlot = async (slotId, name) => {
+        const slot = await writeSaveSlot({
             slotId,
             name,
             state: store.getState(),
@@ -121,13 +113,13 @@ function InfoPanel({ liveGameStatus }) {
         return slot;
     };
 
-    const handleLoadSlot = (slotId) => {
-        gameClient?.loadSavedGame(slotId);
+    const handleLoadSlot = async (slotId) => {
+        await gameClient?.loadSavedGame(slotId);
         dispatch(showSnackbar({ message: t('save.loaded'), severity: 'success' }));
     };
 
-    const handleSaveAndExit = (slotId, name) => {
-        handleSaveSlot(slotId, name);
+    const handleSaveAndExit = async (slotId, name) => {
+        await handleSaveSlot(slotId, name);
         gameClient?.exitToMainMenu();
     };
 
@@ -143,16 +135,17 @@ function InfoPanel({ liveGameStatus }) {
                     ) : null}
                     <Tab label={t('info.tabs.chart')} value="chart" id="info-tab-chart" />
                     <Tab label={t('info.tabs.faction')} value="faction" id="info-tab-faction" />
+                    <Tab label={t('info.tabs.diplomacy')} value="diplomacy" id="info-tab-diplomacy" />
                 </Tabs>
             </Box>
 
             <TabPanel value={displayedActiveTab} index="global">
-                <Stack spacing={3}>
+                <Stack spacing={2}>
                     <Box className="game-command-module">
                         <Typography variant="h6" gutterBottom>{t('info.gameControls')}</Typography>
                         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                             {t('info.realtimeStatus', {
-                                day: Math.floor(simulationTimeMs / 60000) + 1,
+                                day: simulationDay,
                                 status: gameStatus,
                             })}
                         </Typography>
@@ -211,27 +204,38 @@ function InfoPanel({ liveGameStatus }) {
                         />
                     </Box>
                     <Divider />
+                    <AiControlSwitches />
+                    <Divider />
                     <Box>
                         <Typography variant="h6" gutterBottom>{t('info.aiStates')}</Typography>
                         <Stack spacing={1}>
                             {aiStateList.map((aiState) => (
                                 <Box key={aiState.factionId} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-                                    <Typography variant="body2" noWrap>{factions[aiState.factionId]?.name ?? aiState.factionId}</Typography>
+                                    <Typography variant="body2" noWrap>{aiState.factionName ?? factions[aiState.factionId]?.name ?? aiState.factionId}</Typography>
                                     <Chip size="small" label={aiState.status} color={aiState.status === 'thinking' ? 'secondary' : aiState.status === 'ready' ? 'info' : 'default'} />
                                 </Box>
                             ))}
                         </Stack>
                     </Box>
                     <Divider />
-                    <Box>
-                        <Typography variant="h6" gutterBottom>{t('info.aiDecisions')}</Typography>
-                        <Stack spacing={1}>
-                            {latestDecisionRecords.length === 0 ? (
-                                <Typography variant="body2" color="text.secondary">{t('info.noAiDecisions')}</Typography>
-                            ) : latestDecisionRecords.map((record) => (
+                                        {/* 空态收成一行：标题与占位文字同行。
+                        实测原本每个空区块占 107px，4 个合计 428px（占面板内容 31%），
+                        开局时用户要白滚大半个屏幕才能看到有用信息。 */}
+                    {latestDecisionRecords.length === 0 ? (
+                        <Typography variant="h6">
+                            {t('info.aiDecisions')}
+                            <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1, fontWeight: 400 }}>
+                                {t('info.noAiDecisions')}
+                            </Typography>
+                        </Typography>
+                    ) : (
+                        <Box>
+                            <Typography variant="h6" gutterBottom>{t('info.aiDecisions')}</Typography>
+                            <Stack spacing={1}>
+                                {latestDecisionRecords.map((record) => (
                                 <Box key={record.id} sx={{ border: '1px solid rgba(125,248,255,0.14)', borderRadius: 1, p: 1 }}>
                                     <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
-                                        <Typography variant="body2" noWrap>{factions[record.factionId]?.name ?? record.factionName ?? record.factionId}</Typography>
+                                        <Typography variant="body2" noWrap>{record.factionName ?? factions[record.factionId]?.name ?? record.factionId}</Typography>
                                         <Chip size="small" label={record.status} />
                                     </Stack>
                                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
@@ -239,22 +243,32 @@ function InfoPanel({ liveGameStatus }) {
                                     </Typography>
                                     <Typography variant="caption" color="primary.light" sx={{ display: 'block', mt: 0.5 }}>
                                         {t('info.admissionSummary', {
-                                            accepted: record.accepted?.length ?? 0,
-                                            deferred: record.deferred?.length ?? 0,
-                                            rejected: record.rejected?.length ?? 0,
+                                            accepted: record.acceptedCount ?? 0,
+                                            deferred: record.deferredCount ?? 0,
+                                            rejected: record.rejectedCount ?? 0,
                                         })}
                                     </Typography>
                                 </Box>
                             ))}
-                        </Stack>
-                    </Box>
+                            </Stack>
+                        </Box>
+                    )}
                     <Divider />
-                    <Box>
-                        <Typography variant="h6" gutterBottom>{t('info.hotspots')}</Typography>
-                        <Stack spacing={1}>
-                            {hotspots.length === 0 ? (
-                                <Typography variant="body2" color="text.secondary">{t('info.noHotspots')}</Typography>
-                            ) : hotspots.slice(0, 6).map((hotspot) => (
+                                        {/* 空态收成一行：标题与占位文字同行。
+                        实测原本每个空区块占 107px，4 个合计 428px（占面板内容 31%），
+                        开局时用户要白滚大半个屏幕才能看到有用信息。 */}
+                    {hotspots.length === 0 ? (
+                        <Typography variant="h6">
+                            {t('info.hotspots')}
+                            <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1, fontWeight: 400 }}>
+                                {t('info.noHotspots')}
+                            </Typography>
+                        </Typography>
+                    ) : (
+                        <Box>
+                            <Typography variant="h6" gutterBottom>{t('info.hotspots')}</Typography>
+                            <Stack spacing={1}>
+                                {hotspots.slice(0, 6).map((hotspot) => (
                                 <Box key={hotspot.id} sx={{ borderLeft: '3px solid rgba(255,213,79,0.76)', pl: 1 }}>
                                     <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
                                         <Typography variant="body2" noWrap>{hotspot.title}</Typography>
@@ -265,22 +279,32 @@ function InfoPanel({ liveGameStatus }) {
                                     </Typography>
                                 </Box>
                             ))}
-                        </Stack>
-                    </Box>
+                            </Stack>
+                        </Box>
+                    )}
                     <Divider />
-                    <Box>
-                        <Typography variant="h6" gutterBottom>{t('info.operations')}</Typography>
-                        <Stack spacing={1}>
-                            {operationList.length === 0 ? (
-                                <Typography variant="body2" color="text.secondary">{t('info.noOperations')}</Typography>
-                            ) : operationList.map((operation) => (
+                                        {/* 空态收成一行：标题与占位文字同行。
+                        实测原本每个空区块占 107px，4 个合计 428px（占面板内容 31%），
+                        开局时用户要白滚大半个屏幕才能看到有用信息。 */}
+                    {operationList.length === 0 ? (
+                        <Typography variant="h6">
+                            {t('info.operations')}
+                            <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1, fontWeight: 400 }}>
+                                {t('info.noOperations')}
+                            </Typography>
+                        </Typography>
+                    ) : (
+                        <Box>
+                            <Typography variant="h6" gutterBottom>{t('info.operations')}</Typography>
+                            <Stack spacing={1}>
+                                {operationList.map((operation) => (
                                 <Box key={operation.id} sx={{ border: '1px solid rgba(255,255,255,0.12)', borderRadius: 1, p: 1 }}>
                                     <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
                                         <Typography variant="body2" noWrap>{operation.type}</Typography>
                                         <Chip size="small" label={operation.status} />
                                     </Stack>
                                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                                        {operation.objective || factions[operation.factionId]?.name || operation.factionId}
+                                        {operation.objective || operation.factionName || factions[operation.factionId]?.name || operation.factionId}
                                     </Typography>
                                     {operation.riskSummary ? (
                                         <Typography variant="caption" color="warning.light" sx={{ display: 'block' }}>
@@ -289,8 +313,53 @@ function InfoPanel({ liveGameStatus }) {
                                     ) : null}
                                 </Box>
                             ))}
-                        </Stack>
-                    </Box>
+                            </Stack>
+                        </Box>
+                    )}
+                    <Divider />
+                                        {/* 空态收成一行：标题与占位文字同行。
+                        实测原本每个空区块占 107px，4 个合计 428px（占面板内容 31%），
+                        开局时用户要白滚大半个屏幕才能看到有用信息。 */}
+                    {recentBattleReports.length === 0 ? (
+                        <Typography variant="h6">
+                            {t('info.battleReports')}
+                            <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1, fontWeight: 400 }}>
+                                {t('info.noBattleReports')}
+                            </Typography>
+                        </Typography>
+                    ) : (
+                        <Box>
+                            <Typography variant="h6" gutterBottom>{t('info.battleReports')}</Typography>
+                            <Stack spacing={1}>
+                                {recentBattleReports.map((report) => (
+                                <Box key={report.eventId} sx={{ border: '1px solid rgba(255,255,255,0.12)', borderRadius: 1, p: 1 }}>
+                                    <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                                        <Typography variant="body2" noWrap>{report.title}</Typography>
+                                        <Chip
+                                            color={report.captured ? 'success' : report.retreated ? 'warning' : 'default'}
+                                            label={report.captured ? t('info.battleCaptured') : report.retreated ? t('info.battleRetreated') : t('info.battleEngaged')}
+                                            size="small"
+                                        />
+                                    </Stack>
+                                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                                        {t('info.battleStats', {
+                                            damageDealt: report.damageDealt,
+                                            damageTaken: report.damageTaken,
+                                            hits: report.hits,
+                                            misses: report.misses,
+                                            shots: report.shotsFired,
+                                        })}
+                                    </Typography>
+                                    {report.summary ? (
+                                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                                            {report.summary}
+                                        </Typography>
+                                    ) : null}
+                                </Box>
+                            ))}
+                            </Stack>
+                        </Box>
+                    )}
                     <Divider />
                     <Box>
                         <Typography variant="h6" gutterBottom>{t('info.worldEvents')}</Typography>
@@ -319,8 +388,66 @@ function InfoPanel({ liveGameStatus }) {
 
             <TabPanel value={displayedActiveTab} index="chart">
                 <Suspense fallback={<Box sx={{display: 'flex', justifyContent: 'center', p: 4}}><CircularProgress /><Typography sx={{ml: 2}}>{t('info.loadingChart')}</Typography></Box>}>
-                    <HistoryChart snapshots={snapshots} />
+                    <HistoryChart />
                 </Suspense>
+            </TabPanel>
+
+            <TabPanel value={displayedActiveTab} index="diplomacy">
+                <Stack spacing={2}>
+                    <Box>
+                        <Typography variant="h6" gutterBottom>{t('diplomacy.relations')}</Typography>
+                        {diplomacy.relations.length === 0 ? (
+                            <Typography variant="body2" color="text.secondary">{t('diplomacy.noRelations')}</Typography>
+                        ) : diplomacy.relations.map((relation) => (
+                            <Box key={relation.factionId} sx={{ mb: 1 }}>
+                                <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                                    <Typography variant="body2" noWrap>{relation.factionName}</Typography>
+                                    <Chip
+                                        size="small"
+                                        label={t(`diplomacy.state.${relation.state}`)}
+                                        color={relation.atWar ? 'error' : relation.state === 'ceasefire' ? 'info' : 'default'}
+                                    />
+                                </Stack>
+                                {/* 紧张度条：让"离战争有多近"一眼可见 */}
+                                <LinearProgress
+                                    variant="determinate"
+                                    value={relation.tension}
+                                    color={relation.tension >= 45 ? 'error' : relation.tension >= 20 ? 'warning' : 'primary'}
+                                    sx={{ height: 4, borderRadius: 1, mt: 0.5 }}
+                                />
+                            </Box>
+                        ))}
+                    </Box>
+                    <Divider />
+                    <Box>
+                        <Typography variant="h6" gutterBottom>{t('diplomacy.warGoals')}</Typography>
+                        {diplomacy.activeWarGoals.length === 0 ? (
+                            <Typography variant="body2" color="text.secondary">{t('diplomacy.noWarGoals')}</Typography>
+                        ) : diplomacy.activeWarGoals.map((goal) => (
+                            <Box key={goal.id} sx={{ border: '1px solid rgba(125,248,255,0.14)', borderRadius: 1, p: 1, mb: 1 }}>
+                                <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                                    <Typography variant="body2">
+                                        {t(`diplomacy.goalType.${goal.type}`)}{goal.opponentName ? ` · ${goal.opponentName}` : ''}
+                                    </Typography>
+                                    <Chip
+                                        size="small"
+                                        label={t(`diplomacy.role.${goal.role}`)}
+                                        color={goal.role === 'attacker' ? 'warning' : 'info'}
+                                    />
+                                </Stack>
+                                <LinearProgress
+                                    variant="determinate"
+                                    value={goal.progress}
+                                    color={goal.satisfied ? 'success' : 'primary'}
+                                    sx={{ height: 6, borderRadius: 1, mt: 0.5 }}
+                                />
+                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                                    {t('diplomacy.goalProgress', { controlled: goal.controlledCount, total: goal.targetCount, percent: goal.progress })}
+                                </Typography>
+                            </Box>
+                        ))}
+                    </Box>
+                </Stack>
             </TabPanel>
 
             <TabPanel value={displayedActiveTab} index="faction">

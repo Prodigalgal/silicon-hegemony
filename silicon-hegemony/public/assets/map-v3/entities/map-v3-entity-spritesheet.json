@@ -1,0 +1,975 @@
+{
+  "actionCount": 6,
+  "actionFrameStyle": "octant-action-frame-shader-v1",
+  "actions": [
+    {
+      "key": "idle",
+      "label": "Idle / breathing",
+      "code": 0,
+      "frames": 2,
+      "fps": 5,
+      "maxFrames": 4,
+      "rowStart": 0
+    },
+    {
+      "key": "walk",
+      "label": "Move / walk",
+      "code": 1,
+      "frames": 4,
+      "fps": 10,
+      "maxFrames": 4,
+      "rowStart": 8
+    },
+    {
+      "key": "attack",
+      "label": "Fire / attack",
+      "code": 2,
+      "frames": 4,
+      "fps": 12,
+      "maxFrames": 4,
+      "rowStart": 16
+    },
+    {
+      "key": "work",
+      "label": "Build / work",
+      "code": 3,
+      "frames": 3,
+      "fps": 7,
+      "maxFrames": 4,
+      "rowStart": 24
+    },
+    {
+      "key": "disabled",
+      "label": "Disabled / wrecked",
+      "code": 4,
+      "frames": 1,
+      "fps": 0,
+      "maxFrames": 4,
+      "rowStart": 32
+    },
+    {
+      "key": "death",
+      "label": "Death / fall future contract",
+      "code": 5,
+      "frames": 1,
+      "fps": 0,
+      "maxFrames": 4,
+      "rowStart": 40
+    }
+  ],
+  "columns": 32,
+  "directionCount": 8,
+  "directionStyle": "mission-target-octant-v1",
+  "directions": [
+    {
+      "key": "E",
+      "label": "East",
+      "octant": 0,
+      "rowOffset": 0
+    },
+    {
+      "key": "NE",
+      "label": "Northeast",
+      "octant": 1,
+      "rowOffset": 1
+    },
+    {
+      "key": "N",
+      "label": "North",
+      "octant": 2,
+      "rowOffset": 2
+    },
+    {
+      "key": "NW",
+      "label": "Northwest",
+      "octant": 3,
+      "rowOffset": 3
+    },
+    {
+      "key": "W",
+      "label": "West",
+      "octant": 4,
+      "rowOffset": 4
+    },
+    {
+      "key": "SW",
+      "label": "Southwest",
+      "octant": 5,
+      "rowOffset": 5
+    },
+    {
+      "key": "S",
+      "label": "South",
+      "octant": 6,
+      "rowOffset": 6
+    },
+    {
+      "key": "SE",
+      "label": "Southeast",
+      "octant": 7,
+      "rowOffset": 7
+    }
+  ],
+  "frameHeight": 32,
+  "frameWidth": 32,
+  "framesComputedInShader": true,
+  "generation": {
+    "generator": "scripts/generate-map-v3-entity-spritesheet.mjs",
+    "method": "layered tactical RGBA + companion faction/emissive mask",
+    "palette": {
+      "outline": [
+        9,
+        14,
+        24,
+        255
+      ],
+      "shadow": [
+        4,
+        8,
+        16,
+        92
+      ],
+      "steelHi": [
+        204,
+        218,
+        234,
+        255
+      ],
+      "steelMid": [
+        134,
+        150,
+        172,
+        255
+      ],
+      "steelDark": [
+        74,
+        88,
+        110,
+        255
+      ],
+      "steelDeep": [
+        40,
+        50,
+        68,
+        255
+      ],
+      "clothHi": [
+        176,
+        192,
+        210,
+        255
+      ],
+      "clothMid": [
+        116,
+        132,
+        152,
+        255
+      ],
+      "clothDark": [
+        66,
+        78,
+        96,
+        255
+      ],
+      "tire": [
+        34,
+        42,
+        54,
+        255
+      ],
+      "tireHi": [
+        66,
+        76,
+        92,
+        255
+      ],
+      "gunmetal": [
+        58,
+        68,
+        84,
+        255
+      ],
+      "gunHi": [
+        148,
+        164,
+        184,
+        255
+      ],
+      "factionHi": [
+        248,
+        252,
+        255,
+        255
+      ],
+      "factionMid": [
+        214,
+        224,
+        236,
+        255
+      ],
+      "factionDark": [
+        152,
+        164,
+        182,
+        255
+      ],
+      "visor": [
+        110,
+        238,
+        255,
+        255
+      ],
+      "emerald": [
+        64,
+        224,
+        160,
+        255
+      ],
+      "amber": [
+        255,
+        204,
+        72,
+        255
+      ],
+      "fireHot": [
+        255,
+        244,
+        184,
+        255
+      ],
+      "fireMid": [
+        255,
+        148,
+        56,
+        255
+      ],
+      "fireRed": [
+        244,
+        68,
+        92,
+        255
+      ],
+      "wreckChar": [
+        52,
+        58,
+        68,
+        255
+      ],
+      "wreckRust": [
+        98,
+        72,
+        66,
+        255
+      ],
+      "smokeLight": [
+        156,
+        168,
+        184,
+        148
+      ],
+      "smokeMid": [
+        108,
+        118,
+        134,
+        168
+      ]
+    }
+  },
+  "glyphFeatureSchema": "modern-unit-signature-features-v1",
+  "glyphCount": 8,
+  "glyphs": [
+    {
+      "key": "unit",
+      "label": "Infantry / militia",
+      "signatureFeatures": [
+        "rifle-muzzle-flash",
+        "walk-leg-cycle",
+        "faction-chest-mask"
+      ],
+      "featureRects": {
+        "bodySilhouette": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            8,
+            8,
+            16,
+            18
+          ]
+        },
+        "factionChestMask": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            13,
+            12,
+            6,
+            5
+          ]
+        },
+        "rifleMuzzleFlash": {
+          "action": "attack",
+          "direction": "E",
+          "frame": 2,
+          "rect": [
+            23,
+            11,
+            9,
+            8
+          ]
+        },
+        "walkLegCycle": {
+          "action": "walk",
+          "direction": "E",
+          "frame": 1,
+          "rect": [
+            9,
+            20,
+            14,
+            7
+          ]
+        }
+      },
+      "frameTags": {
+        "idle": [
+          "breathing-frame-0",
+          "breathing-frame-1"
+        ],
+        "walk": [
+          "contact-a",
+          "pass-a",
+          "contact-b",
+          "pass-b"
+        ],
+        "work": [
+          "wind-up",
+          "spark",
+          "recover"
+        ],
+        "disabled": [
+          "wrecked-hold"
+        ],
+        "death": [
+          "collapse-hold"
+        ],
+        "attack": [
+          "aim",
+          "trigger",
+          "rifle-muzzle-flash",
+          "recover"
+        ]
+      },
+      "columnStart": 0,
+      "index": 0
+    },
+    {
+      "key": "specialist",
+      "label": "Engineer / recon",
+      "signatureFeatures": [
+        "tool-spark",
+        "sensor-pack",
+        "faction-chest-mask"
+      ],
+      "featureRects": {
+        "bodySilhouette": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            8,
+            8,
+            16,
+            18
+          ]
+        },
+        "sensorPack": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            5,
+            3,
+            6,
+            16
+          ]
+        },
+        "toolSpark": {
+          "action": "work",
+          "direction": "E",
+          "frame": 1,
+          "rect": [
+            19,
+            6,
+            8,
+            8
+          ]
+        }
+      },
+      "frameTags": {
+        "idle": [
+          "breathing-frame-0",
+          "breathing-frame-1"
+        ],
+        "walk": [
+          "contact-a",
+          "pass-a",
+          "contact-b",
+          "pass-b"
+        ],
+        "work": [
+          "wind-up",
+          "spark",
+          "recover"
+        ],
+        "disabled": [
+          "wrecked-hold"
+        ],
+        "death": [
+          "collapse-hold"
+        ],
+        "attack": [
+          "aim-tool",
+          "charge",
+          "tool-flash",
+          "recover"
+        ]
+      },
+      "columnStart": 4,
+      "index": 1
+    },
+    {
+      "key": "armor",
+      "label": "Tank / armored car",
+      "signatureFeatures": [
+        "cannon-muzzle-flash",
+        "track-tread-cycle",
+        "turret-recoil"
+      ],
+      "featureRects": {
+        "bodySilhouette": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            8,
+            8,
+            16,
+            18
+          ]
+        },
+        "cannonMuzzleFlash": {
+          "action": "attack",
+          "direction": "E",
+          "frame": 2,
+          "rect": [
+            24,
+            8,
+            8,
+            8
+          ]
+        },
+        "trackTreadCycle": {
+          "action": "walk",
+          "direction": "E",
+          "frame": 1,
+          "rect": [
+            4,
+            21,
+            21,
+            5
+          ]
+        },
+        "turretRecoil": {
+          "action": "attack",
+          "direction": "E",
+          "frame": 2,
+          "rect": [
+            16,
+            10,
+            12,
+            4
+          ]
+        }
+      },
+      "frameTags": {
+        "idle": [
+          "breathing-frame-0",
+          "breathing-frame-1"
+        ],
+        "walk": [
+          "contact-a",
+          "pass-a",
+          "contact-b",
+          "pass-b"
+        ],
+        "work": [
+          "wind-up",
+          "spark",
+          "recover"
+        ],
+        "disabled": [
+          "wrecked-hold"
+        ],
+        "death": [
+          "collapse-hold"
+        ],
+        "attack": [
+          "aim",
+          "recoil-start",
+          "cannon-flash",
+          "recoil-recover"
+        ]
+      },
+      "columnStart": 8,
+      "index": 2
+    },
+    {
+      "key": "supply",
+      "label": "Supply truck",
+      "signatureFeatures": [
+        "cargo-panel",
+        "wheel-roll-cycle",
+        "repair-crate"
+      ],
+      "featureRects": {
+        "bodySilhouette": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            8,
+            8,
+            16,
+            18
+          ]
+        },
+        "cargoPanel": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            4,
+            11,
+            16,
+            11
+          ]
+        },
+        "repairCrate": {
+          "action": "work",
+          "direction": "E",
+          "frame": 1,
+          "rect": [
+            19,
+            6,
+            8,
+            8
+          ]
+        },
+        "wheelRollCycle": {
+          "action": "walk",
+          "direction": "E",
+          "frame": 1,
+          "rect": [
+            6,
+            22,
+            19,
+            4
+          ]
+        }
+      },
+      "frameTags": {
+        "idle": [
+          "breathing-frame-0",
+          "breathing-frame-1"
+        ],
+        "walk": [
+          "contact-a",
+          "pass-a",
+          "contact-b",
+          "pass-b"
+        ],
+        "work": [
+          "wind-up",
+          "spark",
+          "recover"
+        ],
+        "disabled": [
+          "wrecked-hold"
+        ],
+        "death": [
+          "collapse-hold"
+        ],
+        "attack": [
+          "brace",
+          "repair-arm",
+          "repair-pulse",
+          "recover"
+        ]
+      },
+      "columnStart": 12,
+      "index": 3
+    },
+    {
+      "key": "drone",
+      "label": "Drone",
+      "signatureFeatures": [
+        "rotor-spin-cycle",
+        "recon-cross",
+        "belly-strike-flash"
+      ],
+      "featureRects": {
+        "bodySilhouette": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            8,
+            8,
+            16,
+            18
+          ]
+        },
+        "bellyStrikeFlash": {
+          "action": "attack",
+          "direction": "E",
+          "frame": 2,
+          "rect": [
+            12,
+            19,
+            8,
+            8
+          ]
+        },
+        "reconCross": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            6,
+            7,
+            20,
+            16
+          ]
+        },
+        "rotorSpinCycle": {
+          "action": "walk",
+          "direction": "E",
+          "frame": 1,
+          "rect": [
+            3,
+            4,
+            26,
+            22
+          ]
+        }
+      },
+      "frameTags": {
+        "idle": [
+          "breathing-frame-0",
+          "breathing-frame-1"
+        ],
+        "walk": [
+          "contact-a",
+          "pass-a",
+          "contact-b",
+          "pass-b"
+        ],
+        "work": [
+          "wind-up",
+          "spark",
+          "recover"
+        ],
+        "disabled": [
+          "wrecked-hold"
+        ],
+        "death": [
+          "collapse-hold"
+        ],
+        "attack": [
+          "track",
+          "rotor-strike",
+          "belly-flash",
+          "recover"
+        ]
+      },
+      "columnStart": 16,
+      "index": 4
+    },
+    {
+      "key": "missile",
+      "label": "Missile launcher / silo",
+      "signatureFeatures": [
+        "launcher-rail",
+        "rocket-exhaust",
+        "missile-ready-light"
+      ],
+      "featureRects": {
+        "bodySilhouette": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            8,
+            8,
+            16,
+            18
+          ]
+        },
+        "launcherRail": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            8,
+            7,
+            13,
+            8
+          ]
+        },
+        "missileReadyLight": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            17,
+            8,
+            5,
+            5
+          ]
+        },
+        "rocketExhaust": {
+          "action": "attack",
+          "direction": "E",
+          "frame": 2,
+          "rect": [
+            1,
+            5,
+            8,
+            8
+          ]
+        }
+      },
+      "frameTags": {
+        "idle": [
+          "breathing-frame-0",
+          "breathing-frame-1"
+        ],
+        "walk": [
+          "contact-a",
+          "pass-a",
+          "contact-b",
+          "pass-b"
+        ],
+        "work": [
+          "wind-up",
+          "spark",
+          "recover"
+        ],
+        "disabled": [
+          "wrecked-hold"
+        ],
+        "death": [
+          "collapse-hold"
+        ],
+        "attack": [
+          "raise-rail",
+          "ignite",
+          "rocket-exhaust",
+          "rail-recover"
+        ]
+      },
+      "columnStart": 20,
+      "index": 5
+    },
+    {
+      "key": "building",
+      "label": "Building / factory",
+      "signatureFeatures": [
+        "window-pulse",
+        "factory-work-spark",
+        "static-footprint"
+      ],
+      "featureRects": {
+        "bodySilhouette": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            8,
+            8,
+            16,
+            18
+          ]
+        },
+        "factoryWorkSpark": {
+          "action": "work",
+          "direction": "E",
+          "frame": 1,
+          "rect": [
+            19,
+            6,
+            8,
+            8
+          ]
+        },
+        "staticFootprint": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            4,
+            6,
+            24,
+            20
+          ]
+        },
+        "windowPulse": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            8,
+            14,
+            16,
+            5
+          ]
+        }
+      },
+      "frameTags": {
+        "idle": [
+          "breathing-frame-0",
+          "breathing-frame-1"
+        ],
+        "walk": [
+          "contact-a",
+          "pass-a",
+          "contact-b",
+          "pass-b"
+        ],
+        "work": [
+          "wind-up",
+          "spark",
+          "recover"
+        ],
+        "disabled": [
+          "wrecked-hold"
+        ],
+        "death": [
+          "collapse-hold"
+        ],
+        "attack": [
+          "monitor",
+          "lockdown",
+          "alarm-pulse",
+          "recover"
+        ]
+      },
+      "columnStart": 24,
+      "index": 6
+    },
+    {
+      "key": "defense",
+      "label": "Air defense / server",
+      "signatureFeatures": [
+        "radar-sweep",
+        "interceptor-flash",
+        "sensor-nodes"
+      ],
+      "featureRects": {
+        "bodySilhouette": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            8,
+            8,
+            16,
+            18
+          ]
+        },
+        "interceptorFlash": {
+          "action": "attack",
+          "direction": "E",
+          "frame": 2,
+          "rect": [
+            19,
+            7,
+            9,
+            9
+          ]
+        },
+        "radarSweep": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 1,
+          "rect": [
+            10,
+            3,
+            14,
+            9
+          ]
+        },
+        "sensorNodes": {
+          "action": "idle",
+          "direction": "E",
+          "frame": 0,
+          "rect": [
+            9,
+            7,
+            14,
+            6
+          ]
+        }
+      },
+      "frameTags": {
+        "idle": [
+          "breathing-frame-0",
+          "breathing-frame-1"
+        ],
+        "walk": [
+          "contact-a",
+          "pass-a",
+          "contact-b",
+          "pass-b"
+        ],
+        "work": [
+          "wind-up",
+          "spark",
+          "recover"
+        ],
+        "disabled": [
+          "wrecked-hold"
+        ],
+        "death": [
+          "collapse-hold"
+        ],
+        "attack": [
+          "radar-lock",
+          "interceptor-arm",
+          "interceptor-flash",
+          "cooldown"
+        ]
+      },
+      "columnStart": 28,
+      "index": 7
+    }
+  ],
+  "height": 2048,
+  "id": "map-v3-entity-spritesheet",
+  "image": "/assets/map-v3/entities/map-v3-entity-spritesheet.png",
+  "imagePath": "/assets/map-v3/entities/map-v3-entity-spritesheet.png",
+  "layout": "glyph-frame-columns/action-direction-rows-v1",
+  "maskImagePath": "/assets/map-v3/entities/map-v3-entity-spritesheet-mask.png",
+  "maxFrames": 4,
+  "metadataPath": "/assets/map-v3/entities/map-v3-entity-spritesheet.json",
+  "powerOfTwo": true,
+  "rows": 64,
+  "source": "asset",
+  "tileSize": 32,
+  "textureLoaded": true,
+  "usedRows": 48,
+  "version": 2,
+  "width": 1024
+}

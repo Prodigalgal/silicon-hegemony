@@ -5,9 +5,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useGameClient } from '../../hooks/useGameClient.js';
 import { useSelector, useDispatch } from 'react-redux';
-import { selectUser } from '../../store/userSlice';
-import { showSnackbar } from '../../store/uiSlice';
-import { SERVER_URL } from '../../game/constants';
+import { selectUser } from '@silicon-hegemony/core/store/userSlice.js';
+import { showSnackbar } from '@silicon-hegemony/core/store/uiSlice.js';
+import { SERVER_URL } from '@silicon-hegemony/core/game/constants.js';
 import { useI18n } from '../../i18n/I18nContext.jsx';
 import {
     Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button, CircularProgress, Box, Typography, IconButton, Tooltip

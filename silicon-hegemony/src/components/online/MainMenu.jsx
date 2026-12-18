@@ -6,12 +6,12 @@
 import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useGameClient } from '../../hooks/useGameClient.js';
-import { selectRoom } from '../../store/roomSlice';
-import { selectUser, setName } from '../../store/userSlice';
+import { selectRoom } from '@silicon-hegemony/core/store/roomSlice.js';
+import { selectUser, setName } from '@silicon-hegemony/core/store/userSlice.js';
 import Lobby from './Lobby';
 import RoomList from './RoomList';
 import { Box, Button, Container, Paper, Stack, TextField, Typography, Divider, CircularProgress } from '@mui/material';
-import { showSnackbar } from '../../store/uiSlice.js';
+import { showSnackbar } from '@silicon-hegemony/core/store/uiSlice.js';
 import { useI18n } from '../../i18n/I18nContext.jsx';
 import LanguageSwitcher from '../LanguageSwitcher.jsx';
 

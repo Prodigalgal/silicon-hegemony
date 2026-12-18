@@ -25,7 +25,7 @@ import {
 import DeleteIcon from '@mui/icons-material/Delete';
 import LoginIcon from '@mui/icons-material/Login';
 import SaveIcon from '@mui/icons-material/Save';
-import { deleteSaveSlot, readSaveSlots } from '../services/saveGameStorage.js';
+import { deleteSaveSlot, readSaveSlots } from '@silicon-hegemony/core/services/saveGameStorage.js';
 import { useI18n } from '../i18n/I18nContext.jsx';
 
 function formatSavedAt(value, language) {
@@ -50,9 +50,10 @@ export default function SaveLoadDialog({
     onSave,
 }) {
     const { t, language } = useI18n();
-    const [slots, setSlots] = useState(() => readSaveSlots());
+    const [slots, setSlots] = useState({});
     const [slotName, setSlotName] = useState('');
     const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
 
     const isSaveMode = mode === 'save' || mode === 'exit';
     const title = mode === 'exit'
@@ -63,52 +64,63 @@ export default function SaveLoadDialog({
 
     const slotList = useMemo(() => Object.values(slots), [slots]);
 
-    const refreshSlots = () => {
-        setSlots(readSaveSlots());
-    };
-
     useEffect(() => {
-        if (open) {
-            setError('');
-            setSlotName('');
-            refreshSlots();
-        }
+        if (!open) return undefined;
+        let cancelled = false;
+        setError('');
+        setSlotName('');
+        setSlots({});
+        Promise.resolve().then(() => readSaveSlots()).then((nextSlots) => {
+            if (!cancelled) setSlots(nextSlots);
+        }).catch((readError) => {
+            if (!cancelled) setError(readError.message || String(readError));
+        });
+        return () => { cancelled = true; };
     }, [open]);
 
     const handleSave = async (slotId) => {
+        setBusy(true);
         try {
             setError('');
             await onSave?.(slotId, slotName);
-            refreshSlots();
             onClose?.();
         } catch (saveError) {
             setError(saveError.message || String(saveError));
+        } finally {
+            setBusy(false);
         }
     };
 
     const handleLoad = async (slotId) => {
+        setBusy(true);
         try {
             setError('');
             await onLoad?.(slotId);
             onClose?.();
         } catch (loadError) {
             setError(loadError.message || String(loadError));
+        } finally {
+            setBusy(false);
         }
     };
 
-    const handleDelete = (slotId) => {
+    const handleDelete = async (slotId) => {
+        setBusy(true);
         try {
-            deleteSaveSlot(slotId);
-            refreshSlots();
+            setError('');
+            const emptySlot = await deleteSaveSlot(slotId);
+            setSlots((current) => ({ ...current, [slotId]: emptySlot }));
         } catch (deleteError) {
             setError(deleteError.message || String(deleteError));
+        } finally {
+            setBusy(false);
         }
     };
 
     return (
         <Dialog
             open={open}
-            onClose={onClose}
+            onClose={busy ? undefined : onClose}
             maxWidth="sm"
             fullWidth
             PaperProps={{
@@ -163,6 +175,7 @@ export default function SaveLoadDialog({
                                                         size="small"
                                                         variant="contained"
                                                         startIcon={<SaveIcon />}
+                                                        disabled={busy}
                                                         onClick={() => handleSave(slot.id)}
                                                     >
                                                         {hasPayload ? t('save.overwrite') : t('common.save')}
@@ -172,7 +185,7 @@ export default function SaveLoadDialog({
                                                         size="small"
                                                         variant="contained"
                                                         startIcon={<LoginIcon />}
-                                                        disabled={!hasPayload}
+                                                        disabled={busy || !hasPayload}
                                                         onClick={() => handleLoad(slot.id)}
                                                     >
                                                         {t('save.load')}
@@ -182,7 +195,7 @@ export default function SaveLoadDialog({
                                                     edge="end"
                                                     size="small"
                                                     aria-label={t('save.deleteSlot')}
-                                                    disabled={!hasPayload}
+                                                    disabled={busy || !hasPayload}
                                                     onClick={() => handleDelete(slot.id)}
                                                 >
                                                     <DeleteIcon fontSize="small" />
@@ -227,7 +240,7 @@ export default function SaveLoadDialog({
                 </Stack>
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>{t('common.cancel')}</Button>
+                <Button onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
             </DialogActions>
         </Dialog>
     );

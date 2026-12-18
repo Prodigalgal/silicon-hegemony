@@ -8,11 +8,11 @@
   - `tasks/backlog/2026-05-02-generated-vfx-asset-pack.md`
   - `tasks/done/2026-05-02-css-action-feedback-and-hud-polish.md`
   - `tasks/done/2026-05-02-gpu-action-animation-layer.md`
-  - `tasks/backlog/2026-05-02-gpu-gameplay-overlay-events.md`
-  - `tasks/backlog/2026-05-02-hud-uiux-polish.md`
-  - `tasks/backlog/2026-05-02-vfx-performance-quality-settings.md`
-  - `tasks/backlog/2026-05-01-enhance-game-audio.md`
-  - `tasks/backlog/2026-05-01-enhance-vfx-animation.md`
+  - `tasks/done/2026-05-02-gpu-gameplay-overlay-events.md`
+  - `tasks/done/2026-05-02-hud-uiux-polish.md`
+  - `tasks/in-progress/2026-05-02-vfx-performance-quality-settings.md`
+  - `tasks/in-progress/2026-05-01-enhance-game-audio.md`
+  - `tasks/in-progress/2026-05-01-enhance-vfx-animation.md`
   - `tasks/done/2026-05-03-gpu-overlay-icons-uiux-closure.md`
   - `tasks/done/2026-05-03-gpu-overlay-anchoring-render-architecture.md`
 
@@ -92,7 +92,7 @@ GPU globe 已承接地图边界、稳定填充、精确命中、缩放和部分 
 
 ### P2：音效系统
 
-- 复用旧任务 `tasks/backlog/2026-05-01-enhance-game-audio.md`。
+- 复用旧任务 `tasks/in-progress/2026-05-01-enhance-game-audio.md`。
 - 先以 Web Audio API 程序化音效接 UI 和行动事件。
 - 后续有音频生成能力时再替换短音效素材。
 

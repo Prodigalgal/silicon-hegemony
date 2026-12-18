@@ -5,9 +5,9 @@
  */
 import React from 'react';
 import { useSelector } from 'react-redux';
-import { selectGameData } from '../store/selectors';
+import { selectGameData } from '@silicon-hegemony/core/store/selectors.js';
 import { useGameClient } from '../hooks/useGameClient.js';
-import { OnlineGameClient } from '../services/client/OnlineGameClient';
+import { OnlineGameClient } from '@silicon-hegemony/core/services/client/OnlineGameClient.js';
 import App from '../App';
 import MainMenu from '../components/online/MainMenu';
 

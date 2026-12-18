@@ -4,7 +4,10 @@
  * @description 统一维护单一 OpenAI-Compatible 配置与旧配置兼容逻辑。
  */
 
-export const SERVER_DEFAULT_CREDENTIAL_SENTINEL = '__LEGACY_SERVER_DEFAULT__';
+export const SERVER_DEFAULT_CREDENTIAL_SENTINEL = '__SERVER_DEFAULT__';
+const LEGACY_SERVER_DEFAULT_SENTINEL = '__LEGACY_SERVER_DEFAULT__';
+const RETIRED_DEFAULT_LENGTH = 39;
+const RETIRED_DEFAULT_FINGERPRINT = 0x58d0a13b8dc9f6fbn;
 
 export const AI_EXECUTION_MODES = {
     LLM: 'llm',
@@ -106,9 +109,20 @@ export function allowsServerDefaultCredential(baseUrl) {
     }
 }
 
+function matchesRetiredDefault(key) {
+    if (key.length !== RETIRED_DEFAULT_LENGTH) return false;
+    // Identify the retired default in older saves without embedding its value.
+    let hash = 0xcbf29ce484222325n;
+    for (let i = 0; i < key.length; i += 1) {
+        hash = BigInt.asUintN(64, (hash ^ BigInt(key.charCodeAt(i))) * 0x100000001b3n);
+    }
+    return hash === RETIRED_DEFAULT_FINGERPRINT;
+}
+
 export function hasExplicitAiCredential(apiKey) {
     const key = String(apiKey ?? '').trim();
-    return Boolean(key && key !== SERVER_DEFAULT_CREDENTIAL_SENTINEL);
+    return Boolean(key && key !== SERVER_DEFAULT_CREDENTIAL_SENTINEL
+        && key !== LEGACY_SERVER_DEFAULT_SENTINEL && !matchesRetiredDefault(key));
 }
 
 export function normalizeAiConfig(rawConfig = {}) {
@@ -146,7 +160,8 @@ export function normalizeAiConfig(rawConfig = {}) {
         aiExecutionMode,
         model: normalizedModel,
         baseUrl: normalizedBaseUrl,
-        apiKey: normalizedCredential,
+        apiKey: normalizedCredential && !hasExplicitAiCredential(normalizedCredential)
+            ? SERVER_DEFAULT_CREDENTIAL_SENTINEL : normalizedCredential,
         gatewayClientKey: rawConfig.gatewayClientKey || rawConfig.clientKey || '',
         mcpToken: typeof rawConfig.mcpToken === 'string' ? rawConfig.mcpToken.trim() : '',
         mcpBridgeId: typeof rawConfig.mcpBridgeId === 'string' ? rawConfig.mcpBridgeId.trim() : '',

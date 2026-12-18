@@ -86,5 +86,5 @@ GPU geometry cache 与 boundary LOD 已闭环，运行时也可以从预构建 `
 ## 遗留问题与后续建议
 
 - 本轮只把 bucket 候选表迁移到构建期；polygon 构建仍依赖运行时 GeoJSON catalog。
-- 下一步若继续压缩初始化，应推进 `tasks/backlog/2026-05-02-gpu-map-binary-pipeline-worker.md`，把 GeoJSON parse、polygon 构建和 scoped geometry 迁到 Worker 或二进制资产。
+- 下一步若继续压缩初始化，应推进 `tasks/done/2026-05-02-gpu-map-binary-pipeline-worker.md`，把 GeoJSON parse、polygon 构建和 scoped geometry 迁到 Worker 或二进制资产。
 - fill LOD 暂不启用；除非后续有稳定填充专项验证，否则不要为了远景性能牺牲行政区填充精度。

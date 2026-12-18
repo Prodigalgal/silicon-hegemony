@@ -1,0 +1,256 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: silicon-hegemony
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: silicon-hegemony-data
+spec:
+  capacity:
+    storage: 5Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: silicon-hegemony-local
+  local:
+    path: /opt/deploy/silicon-hegemony-data
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - node
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: silicon-hegemony-data
+  namespace: silicon-hegemony
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: silicon-hegemony-local
+  volumeName: silicon-hegemony-data
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: silicon-hegemony-backend
+  namespace: silicon-hegemony
+  labels:
+    app: silicon-hegemony-backend
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: silicon-hegemony-backend
+  template:
+    metadata:
+      labels:
+        app: silicon-hegemony-backend
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: backend
+          image: docker.io/library/silicon-hegemony-backend:__IMAGE_TAG__
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: SILICON_HEGEMONY_DB_PATH
+              value: "/data/silicon-hegemony.sqlite"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 15
+            timeoutSeconds: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: silicon-hegemony-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: silicon-hegemony-backend
+  namespace: silicon-hegemony
+spec:
+  selector:
+    app: silicon-hegemony-backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: silicon-hegemony-web
+  namespace: silicon-hegemony
+  labels:
+    app: silicon-hegemony-web
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: silicon-hegemony-web
+  template:
+    metadata:
+      labels:
+        app: silicon-hegemony-web
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/silicon-hegemony-web:__IMAGE_TAG__
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            periodSeconds: 15
+            timeoutSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: silicon-hegemony-web
+  namespace: silicon-hegemony
+spec:
+  selector:
+    app: silicon-hegemony-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: silicon-hegemony
+  namespace: silicon-hegemony
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: eg
+      namespace: default
+      sectionName: http-omnnu
+  hostnames:
+    - silicon-hegemony.omnnu.xyz
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /silicon-hegemony/ws
+        - path:
+            type: PathPrefix
+            value: /ws
+      timeouts:
+        request: 0s
+        backendRequest: 0s
+      backendRefs:
+        - name: silicon-hegemony-backend
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /silicon-hegemony/api/llm
+        - path:
+            type: PathPrefix
+            value: /api/llm
+      timeouts:
+        request: 10m
+        backendRequest: 10m
+      backendRefs:
+        - name: silicon-hegemony-backend
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /silicon-hegemony/api/mp
+        - path:
+            type: PathPrefix
+            value: /api/mp
+        - path:
+            type: PathPrefix
+            value: /silicon-hegemony/api/mcp
+        - path:
+            type: PathPrefix
+            value: /api/mcp
+        - path:
+            type: Exact
+            value: /healthz
+        - path:
+            type: Exact
+            value: /readyz
+      timeouts:
+        request: 2m
+        backendRequest: 2m
+      backendRefs:
+        - name: silicon-hegemony-backend
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: 2m
+        backendRequest: 2m
+      backendRefs:
+        - name: silicon-hegemony-web
+          port: 80

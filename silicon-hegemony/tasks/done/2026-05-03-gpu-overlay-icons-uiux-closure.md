@@ -59,5 +59,5 @@
 
 ## 遗留事项
 
-- 前线、补给线、天气/危机区域等线型或区域型 overlay 继续保留在 `tasks/in-progress/2026-05-02-gpu-map-gameplay-layers.md` 与 `tasks/backlog/2026-05-02-gpu-gameplay-overlay-events.md` 中推进。
+- 前线、补给线、天气/危机区域等线型或区域型 overlay 继续保留在 `tasks/done/2026-05-02-gpu-map-gameplay-layers.md` 与 `tasks/done/2026-05-02-gpu-gameplay-overlay-events.md` 中推进。
 - 后续如果引入图片/音频素材，需要单独建立素材 pipeline 任务，不与当前 shader point 图标层混合。

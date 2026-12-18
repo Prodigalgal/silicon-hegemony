@@ -4,7 +4,7 @@ import {
     LANGUAGE_STORAGE_KEY,
     interpolateTranslation,
     translations,
-} from './translations.js';
+} from '@silicon-hegemony/core/i18n/translations.js';
 
 const I18nContext = createContext(null);
 

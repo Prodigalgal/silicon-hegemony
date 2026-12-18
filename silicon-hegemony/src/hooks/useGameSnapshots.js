@@ -5,9 +5,10 @@
 
 import { useEffect, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { addSnapshot } from '../store/historySlice';
-// [核心修正] 从正确的 'selectors.js' 文件导入，而不是 'gameSlice.js'
-import { selectGameData } from '../store/selectors';
+import { addSnapshot } from '@silicon-hegemony/core/store/historySlice.js';
+import { selectGameData } from '@silicon-hegemony/core/store/selectors.js';
+
+const REALTIME_HISTORY_SNAPSHOTS_ENABLED = false;
 
 /**
  * 这是一个后台运行的Hook，它监听游戏状态，并在每个新回合开始时，
@@ -23,6 +24,12 @@ export function useGameSnapshots() {
 
         const { gameStatus, turn } = gameData;
         const currentTurnNumber = turn.number;
+        const isRealtimeGame = gameStatus === 'realtime_running' || turn.phase === 'realtime';
+        const debugSnapshotsEnabled = Boolean(gameData.debug?.enableRealtimeHistorySnapshots);
+
+        if (isRealtimeGame && !REALTIME_HISTORY_SNAPSHOTS_ENABLED && !debugSnapshotsEnabled) {
+            return;
+        }
 
         // 条件：游戏正在进行中，并且当前回合数大于最后一次快照的回合数
         const isActiveGame = gameStatus !== 'setup' && gameStatus !== 'finished';

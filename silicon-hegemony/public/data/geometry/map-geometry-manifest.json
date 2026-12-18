@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-05-03T05:46:37.212Z",
+  "generatedAt": "2026-05-25T16:27:24.009Z",
   "source": {
     "file": "../ne_10m_admin_1_states_provinces.geojson",
     "sha256": "22d0e3ad85eb3e27f17cabf8ba2d50e554fbc27a87796ff891d958185da62fb5",
@@ -61,17 +61,29 @@
       "label": "High precision close zoom boundary geometry",
       "maxCameraDistance": 2.2,
       "boundaryPositions": {
-        "byteLength": 10264968,
-        "count": 855414,
+        "byteLength": 12784080,
+        "count": 1065340,
         "file": "boundary-positions-high.f32.bin",
         "itemSize": 3,
         "type": "Float32Array"
       },
       "meta": {
         "globe": {
-          "boundaryStep": 3,
+          "boundaryStrategy": "unique-topology-linework",
+          "boundarySimplifyToleranceDegrees": 0.0025,
+          "dedupeSharedBoundarySegments": true,
+          "duplicateBoundarySegmentCount": 431747,
           "estimatedBoundaryVertices": 2549510,
-          "actualBoundaryVertices": 855414
+          "actualBoundaryVertices": 1065340,
+          "lineStringCount": 17044,
+          "maxBoundarySegmentDegrees": 0.35,
+          "maxOutputSegmentDegrees": 0.3516421573917294,
+          "outputSegmentCount": 532670,
+          "rawBoundarySegmentCount": 1274705,
+          "simplifiedLineStringCount": 17044,
+          "subdividedBoundarySegmentCount": 1530,
+          "targetMaxBoundaryVertices": 900000,
+          "uniqueBoundarySegmentCount": 842958
         }
       }
     },
@@ -81,17 +93,29 @@
       "maxCameraDistance": 3.6,
       "minCameraDistance": 2.2,
       "boundaryPositions": {
-        "byteLength": 3911976,
-        "count": 325998,
+        "byteLength": 4362000,
+        "count": 363500,
         "file": "boundary-positions-medium.f32.bin",
         "itemSize": 3,
         "type": "Float32Array"
       },
       "meta": {
         "globe": {
-          "boundaryStep": 8,
+          "boundaryStrategy": "unique-topology-linework",
+          "boundarySimplifyToleranceDegrees": 0.018,
+          "dedupeSharedBoundarySegments": true,
+          "duplicateBoundarySegmentCount": 431747,
           "estimatedBoundaryVertices": 2549510,
-          "actualBoundaryVertices": 325998
+          "actualBoundaryVertices": 363500,
+          "lineStringCount": 17044,
+          "maxBoundarySegmentDegrees": 0.55,
+          "maxOutputSegmentDegrees": 0.563368072527483,
+          "outputSegmentCount": 181750,
+          "rawBoundarySegmentCount": 1274705,
+          "simplifiedLineStringCount": 17044,
+          "subdividedBoundarySegmentCount": 1100,
+          "targetMaxBoundaryVertices": 320000,
+          "uniqueBoundarySegmentCount": 842958
         }
       }
     },
@@ -100,17 +124,29 @@
       "label": "Low precision far zoom boundary geometry",
       "minCameraDistance": 3.6,
       "boundaryPositions": {
-        "byteLength": 1487520,
-        "count": 123960,
+        "byteLength": 2193576,
+        "count": 182798,
         "file": "boundary-positions-low.f32.bin",
         "itemSize": 3,
         "type": "Float32Array"
       },
       "meta": {
         "globe": {
-          "boundaryStep": 22,
+          "boundaryStrategy": "unique-topology-linework",
+          "boundarySimplifyToleranceDegrees": 0.07,
+          "dedupeSharedBoundarySegments": true,
+          "duplicateBoundarySegmentCount": 431747,
           "estimatedBoundaryVertices": 2549510,
-          "actualBoundaryVertices": 123960
+          "actualBoundaryVertices": 182798,
+          "lineStringCount": 17044,
+          "maxBoundarySegmentDegrees": 0.9,
+          "maxOutputSegmentDegrees": 0.9144978065667967,
+          "outputSegmentCount": 91399,
+          "rawBoundarySegmentCount": 1274705,
+          "simplifiedLineStringCount": 17044,
+          "subdividedBoundarySegmentCount": 1172,
+          "targetMaxBoundaryVertices": 120000,
+          "uniqueBoundarySegmentCount": 842958
         }
       }
     }
@@ -128,7 +164,7 @@
       "bucketCacheBytes": 294881,
       "bucketCount": 491,
       "bucketSizeDegrees": 10,
-      "buildDurationMs": 142,
+      "buildDurationMs": 117,
       "polygonCount": 8353,
       "schemaVersion": 1
     }

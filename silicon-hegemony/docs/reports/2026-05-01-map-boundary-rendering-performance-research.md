@@ -5,7 +5,7 @@
 - 创建日期：2026-05-01
 - 当前状态：调研完成，待确认实施路径
 - 关联需求：`docs/requirements/2026-05-01-online-docs-migration-map-render-optimization.md`
-- 关联任务：`tasks/in-progress/2026-05-01-online-docs-migration-map-render-optimization.md`
+- 关联任务：`tasks/done/2026-05-01-online-docs-migration-map-render-optimization.md`
 
 ## 结论摘要
 

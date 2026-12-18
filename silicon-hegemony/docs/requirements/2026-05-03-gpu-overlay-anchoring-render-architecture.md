@@ -125,5 +125,5 @@ GPU globe 已经承接行政边界、稳定填充、精确 picking、首都 mark
 ## 遗留事项
 
 - representative point 已解决“锚点来源不在 polygon 内部”的主要问题，但小岛、极小行政区、密集群岛在近景下仍可能因为固定像素图标比区块本身大而产生视觉覆盖感；后续可按 zoom/面积做图标聚合或自动隐藏。
-- 当前仍在 React 主线程执行 simulation tick；如果 AI 数量、operation 数量继续增加，下一阶段应把 simulation reducer 与 render descriptor 构建进一步拆分，必要时引入 Web Worker。已拆分后续任务：`tasks/backlog/2026-05-03-render-model-systems-separation.md`。
+- 当前仍在 React 主线程执行 simulation tick；如果 AI 数量、operation 数量继续增加，下一阶段应把 simulation reducer 与 render descriptor 构建进一步拆分，必要时引入 Web Worker。已拆分后续任务：`tasks/done/2026-05-03-render-model-systems-separation.md`。
 - 地图模式栏图标已恢复第一批，前线、补给线、危机区域、天气区域仍在 GPU gameplay overlay 后续任务中继续推进。

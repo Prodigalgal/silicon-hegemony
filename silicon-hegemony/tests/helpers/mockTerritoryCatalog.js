@@ -1,4 +1,4 @@
-import { setTerritoryCatalog } from '../../src/game/territoryCatalog.js';
+import { setTerritoryCatalog } from '@silicon-hegemony/core/game/territoryCatalog.js';
 
 export function createMockTerritoryCatalog() {
     const definitionsById = {

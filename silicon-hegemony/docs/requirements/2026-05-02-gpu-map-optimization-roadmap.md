@@ -10,9 +10,9 @@
 - 关联任务：
   - `tasks/done/2026-05-02-gpu-map-local-data-cache.md`
   - `tasks/done/2026-05-02-gpu-map-geometry-cache-and-lod.md`
-  - `tasks/in-progress/2026-05-02-gpu-map-gameplay-layers.md`
-  - `tasks/backlog/2026-05-02-gpu-map-binary-pipeline-worker.md`
-  - `tasks/backlog/2026-05-03-gpu-fill-lod-picking-cache.md`
+  - `tasks/done/2026-05-02-gpu-map-gameplay-layers.md`
+  - `tasks/done/2026-05-02-gpu-map-binary-pipeline-worker.md`
+  - `tasks/done/2026-05-03-gpu-fill-lod-picking-cache.md`
 
 ## 背景
 
@@ -92,7 +92,7 @@ GPU globe 已经完成基础渲染、Pixi fallback 移除、滚轮/按钮/触控
 
 ## GPU 玩法图层阶段计划
 
-- 当前任务：`tasks/in-progress/2026-05-02-gpu-map-gameplay-layers.md`。
+- 当前任务：`tasks/done/2026-05-02-gpu-map-gameplay-layers.md`。
 - 本轮切片：首都/势力据点图标层。
 - 目标：
   - 在 GPU globe 上建立第一条 gameplay overlay layer。
@@ -155,12 +155,12 @@ GPU globe 已经完成基础渲染、Pixi fallback 移除、滚轮/按钮/触控
 ## 遗留问题
 
 - 40.7 MB GeoJSON 已解决外部网络依赖，但没有解决 JSON parse 和 geometry rebuild 的主线程成本。
-- 下一步优先推进 `tasks/backlog/2026-05-02-gpu-map-geometry-cache-and-lod.md`，将边界、fill、center 和 picking index 预处理迁移到构建期资产。
-- 更长期推进 `tasks/backlog/2026-05-02-gpu-map-binary-pipeline-worker.md`，用 hash manifest + `.bin` typed arrays 替代完整 GeoJSON 运行时解析。
+- 下一步优先推进 `tasks/done/2026-05-02-gpu-map-geometry-cache-and-lod.md`，将边界、fill、center 和 picking index 预处理迁移到构建期资产。
+- 更长期推进 `tasks/done/2026-05-02-gpu-map-binary-pipeline-worker.md`，用 hash manifest + `.bin` typed arrays 替代完整 GeoJSON 运行时解析。
 
 ## P1 几何缓存阶段结果
 
-- 已启动并推进 `tasks/in-progress/2026-05-02-gpu-map-geometry-cache-and-lod.md`。
+- 已启动并推进 `tasks/done/2026-05-02-gpu-map-geometry-cache-and-lod.md`。
 - 已完成单层高精度 geometry cache 基线：
   - 构建脚本：`scripts/build-map-geometry-cache.mjs`。
   - npm script：`npm run map:geometry`。
@@ -189,11 +189,11 @@ GPU globe 已经完成基础渲染、Pixi fallback 移除、滚轮/按钮/触控
 - 已按相机距离切换 boundary LOD。
 - 已完成欧洲密集区域专项验证：德国 scoped map smoke 通过，`territories=16`，近景缩放达到 `99%`。
 - 评估 fill layer 是否需要简化 LOD；当前继续使用高精度 fill cache，避免破坏行政区稳定填充。
-- 将 picking index 也迁移到可缓存结构，或在二进制/Worker 管线中处理；后续任务：`tasks/in-progress/2026-05-03-gpu-fill-lod-picking-cache.md`。
+- 将 picking index 也迁移到可缓存结构，或在二进制/Worker 管线中处理；后续任务：`tasks/done/2026-05-03-gpu-fill-lod-picking-cache.md`。
 
 ## P1.5 Picking Cache 阶段计划
 
-- 当前任务：`tasks/in-progress/2026-05-03-gpu-fill-lod-picking-cache.md`。
+- 当前任务：`tasks/done/2026-05-03-gpu-fill-lod-picking-cache.md`。
 - 本轮优先目标：
   - 将 full world picking index 从运行时构建迁移到 `npm run map:geometry` 构建期。
   - 在 geometry manifest 中登记 picking cache schema 与资产路径。

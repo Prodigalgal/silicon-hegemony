@@ -6,10 +6,10 @@
 
 import React, { useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { selectGameData } from './store/selectors';
+import { selectGameData } from '@silicon-hegemony/core/store/selectors.js';
 import SetupScreen from './components/SetupScreen';
 import GameView from './components/GameView';
-import { selectUi, clearGlobalError, closeSnackbar } from './store/uiSlice';
+import { selectUi, clearGlobalError, closeSnackbar } from '@silicon-hegemony/core/store/uiSlice.js';
 import { useI18n } from './i18n/I18nContext.jsx';
 import { Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 
@@ -67,11 +67,23 @@ const GlobalSnackbar = () => {
     return (
         <Snackbar
             open={snackbar.open}
-            autoHideDuration={6000}
+            autoHideDuration={4200}
             onClose={handleClose}
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+            anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+            sx={{ top: { xs: 56, sm: 62 }, zIndex: 1400 }}
         >
-            <Alert onClose={handleClose} severity={snackbar.severity} sx={{ width: '100%' }} variant="filled" elevation={6}>
+            <Alert
+                onClose={handleClose}
+                severity={snackbar.severity}
+                sx={{
+                    width: '100%',
+                    fontWeight: 700,
+                    color: '#ffffff',
+                    boxShadow: '0 10px 28px rgba(2, 6, 16, 0.55)',
+                }}
+                variant="filled"
+                elevation={6}
+            >
                 {snackbar.message}
             </Alert>
         </Snackbar>

@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { ACTION_TYPES } from '../game/constants.js';
+import { ACTION_TYPES } from '@silicon-hegemony/core/game/constants.js';
 import { lonLatToVector3 } from './globeMath.js';
 
 const DEFAULT_OVERLAY_RADIUS = 1.018;

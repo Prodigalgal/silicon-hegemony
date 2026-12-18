@@ -44,4 +44,4 @@ done
 
 - WORLD 模式仍使用 GPU point sprite，极端斜视角仍会有少量透视感；如需完全消除，需要后续实现全球 screen-space icon overlay 与密度聚合。
 - `playwright:action` 仍是旧回合制/玩家操作面板验证脚本，需要后续改造为实时 operation 动画脚本。
-- 已创建后续 backlog：`tasks/backlog/2026-05-04-realtime-operation-animation-smoke.md`。
+- 已创建后续 backlog：`tasks/done/2026-05-04-realtime-operation-animation-smoke.md`。

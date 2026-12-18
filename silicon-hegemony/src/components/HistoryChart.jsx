@@ -5,16 +5,19 @@
  */
 
 import React, { useState, useMemo } from 'react';
+import { useSelector } from 'react-redux';
 import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend } from 'chart.js';
 import { Box, Typography, ToggleButtonGroup, ToggleButton } from '@mui/material';
 import { useI18n } from '../i18n/I18nContext.jsx';
+import { areHistoryChartViewModelsEqual, selectHistoryChartViewModel } from '@silicon-hegemony/core/store/historyUiSelectors.js';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
 
-function HistoryChart({ snapshots }) {
+function HistoryChart() {
     const [metric, setMetric] = useState('totalArmy');
     const { t } = useI18n();
+    const viewModel = useSelector(selectHistoryChartViewModel, areHistoryChartViewModelsEqual);
 
     const handleMetricChange = (event, newMetric) => {
         if (newMetric !== null) {
@@ -24,51 +27,14 @@ function HistoryChart({ snapshots }) {
     };
 
     const chartData = useMemo(() => {
-        if (!snapshots || snapshots.length === 0) {
+        if (viewModel.snapshotCount < 2) {
             return { labels: [], datasets: [] };
         }
         console.log(`[日志][HistoryChart] 正在为指标 "${metric}" 重新计算图表数据...`);
-
-        const allFactionsInfo = {};
-        snapshots.forEach(snapshot => {
-            Object.values(snapshot.factions).forEach(faction => {
-                if (!allFactionsInfo[faction.id]) {
-                    allFactionsInfo[faction.id] = { name: faction.name, color: faction.color };
-                }
-            });
-        });
-
-        const labels = snapshots.map(s => `T${s.turn.number}`);
-
-        const datasets = Object.keys(allFactionsInfo).map(factionId => {
-            const info = allFactionsInfo[factionId];
-            const data = snapshots.map(snapshot => {
-                const factionInSnapshot = snapshot.factions[factionId];
-                if (!factionInSnapshot) return null;
-
-                switch (metric) {
-                    case 'territory_count':
-                        return Object.values(snapshot.territories).filter(t => t.owner === factionId).length;
-                    case 'totalArmy':
-                        return (factionInSnapshot.totalArmy?.regulars || 0) + (factionInSnapshot.totalArmy?.militia || 0);
-                    default:
-                        return factionInSnapshot[metric];
-                }
-            });
-
-            return {
-                label: info.name,
-                data: data,
-                borderColor: info.color,
-                backgroundColor: `${info.color}80`,
-                tension: 0.1,
-                pointRadius: 2,
-                spanGaps: true,
-            };
-        });
+        const datasets = viewModel.datasetsByMetric[metric] ?? [];
         console.log(`[日志][HistoryChart] 图表数据计算完毕。`);
-        return { labels, datasets };
-    }, [snapshots, metric]);
+        return { labels: viewModel.labels, datasets };
+    }, [metric, viewModel]);
 
     const chartOptions = useMemo(() => ({
         responsive: true,
@@ -83,7 +49,7 @@ function HistoryChart({ snapshots }) {
         }
     }), [t]);
 
-    if (snapshots.length < 2) {
+    if (viewModel.snapshotCount < 2) {
         return <Typography sx={{ textAlign: 'center', color: 'text.secondary', mt: 4 }}>{t('history.empty')}</Typography>;
     }
 

@@ -4,7 +4,7 @@
 
 - 当前状态：已完成本地回迁与调研，在线删除待确认/待工具支持
 - 创建日期：2026-05-01
-- 关联任务：`tasks/in-progress/2026-05-01-online-docs-migration-map-render-optimization.md`
+- 关联任务：`tasks/done/2026-05-01-online-docs-migration-map-render-optimization.md`
 
 ## 需求背景
 

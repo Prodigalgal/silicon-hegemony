@@ -3,7 +3,7 @@
 ## 状态
 
 - 当前状态：待生成
-- 关联任务：`tasks/in-progress/2026-05-02-generated-vfx-asset-pack.md`
+- 关联任务：`tasks/backlog/2026-05-02-generated-vfx-asset-pack.md`
 - 目标目录：
   - `public/assets/vfx/`
   - `public/assets/ui/`
@@ -93,3 +93,13 @@ Output intent: lightweight background texture behind React HUD panels.
 2. 若输出带背景但需要透明贴图，优先使用 chroma-key 工作流并验证 alpha。
 3. 更新 `public/assets/asset-manifest.json` 中对应 `status`、实际尺寸和文件大小。
 4. 在动画层或 UI 层接入前先做浏览器截图验证。
+
+## 2026-06-08：V3 Entity 像素 spritesheet
+
+- 资产 id：`map-v3-entity-spritesheet`
+- 目标路径：`public/assets/map-v3/entities/map-v3-entity-spritesheet.png`
+- Metadata：`public/assets/map-v3/entities/map-v3-entity-spritesheet.json`
+- 生成方式：确定性代码生成，不走 AI 图片生成；来源脚本 `scripts/generate-map-v3-entity-spritesheet.mjs`。
+- 尺寸：`512x1024`，`16x16` tile，`32` columns，`64` rows。
+- 用途：V3 `WorldMapV3Runtime` 的现代像素单位、载具、无人机、防空、导弹车和建筑 point-sprite atlas。
+- 合同：8 个 glyph、6 个 action、8 个 facing direction，shader 按 `glyphIndex + actionCode + facingOctant + elapsedTime` 采样动作帧；保持单 `THREE.Points` entity layer。

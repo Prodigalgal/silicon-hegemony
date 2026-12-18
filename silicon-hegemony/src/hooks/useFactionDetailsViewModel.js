@@ -1,41 +1,36 @@
 /**
  * @file useFactionDetailsViewModel.js
- * @description (重构 v1.6.1) 修复控制领土数据返回错误的 Bug。
+ * @description 将势力详情展示格式化收敛到单一 selector 快照，避免 faction tab 订阅完整游戏状态。
  */
 
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useI18n } from '../i18n/I18nContext.jsx';
 import {
-    selectFactionById,
-    selectControlledTerritories,
-    selectFactionStats,
-    selectAiConfigById
-} from '../store/selectors';
-import { TECH_DOCTRINES, GENERAL_TRAITS } from '../game/constants';
+    areFactionDetailsViewModelsEqual,
+    makeSelectFactionDetailsViewModel,
+} from '@silicon-hegemony/core/store/factionDetailsSelectors.js';
+import { TECH_DOCTRINES, GENERAL_TRAITS } from '@silicon-hegemony/core/game/constants.js';
 
 export function useFactionDetailsViewModel(factionId) {
     const { t } = useI18n();
-    const faction = useSelector(state => selectFactionById(state, factionId));
-    const controlledTerritories = useSelector(state => selectControlledTerritories(state, factionId));
-    const factionStats = useSelector(state => selectFactionStats(state, factionId));
-    const rawAiConfig = useSelector(state => selectAiConfigById(state, factionId));
+    const selectFactionDetails = useMemo(() => makeSelectFactionDetailsViewModel(), []);
+    const rawViewModel = useSelector(
+        state => selectFactionDetails(state, factionId),
+        areFactionDetailsViewModelsEqual,
+    );
 
     return useMemo(() => {
-        const aiConfig = rawAiConfig || (faction ? { isHuman: faction.isHuman, commanderName: faction.name } : null);
-        if (!faction || !factionStats || !aiConfig) return null;
-
-        const { regulars, militia } = faction.totalArmy;
-        const totalArmyCount = regulars + militia;
+        if (!rawViewModel) return null;
 
         let doctrineName = t('faction.noDoctrine');
         let techInfo = "Tech Level 0";
-        if (faction.doctrine && TECH_DOCTRINES[faction.doctrine]) {
-            doctrineName = TECH_DOCTRINES[faction.doctrine].name;
-            techInfo = `Lv.${faction.techLevel}`;
+        if (rawViewModel.doctrine && TECH_DOCTRINES[rawViewModel.doctrine]) {
+            doctrineName = TECH_DOCTRINES[rawViewModel.doctrine].name;
+            techInfo = `Lv.${rawViewModel.techLevel}`;
         }
 
-        const generals = (faction.generals || []).map(g => ({
+        const generals = (rawViewModel.generals || []).map(g => ({
             id: g.id,
             name: g.name,
             location: g.location,
@@ -44,55 +39,50 @@ export function useFactionDetailsViewModel(factionId) {
         }));
 
         const stats = [
-            { label: t('faction.stat.money'), value: faction.money.toLocaleString() },
-            { label: t('faction.stat.compute'), value: faction.computing_power.toLocaleString() },
-            { label: t('faction.stat.supply'), value: factionStats.totalSupply.toLocaleString() },
-            { label: t('faction.stat.territories'), value: factionStats.territoryCount },
-            { label: t('faction.stat.population'), value: faction.totalPopulation.toLocaleString() },
-            { label: t('faction.stat.satisfaction'), value: `${faction.avgSatisfaction}%` },
+            { label: t('faction.stat.money'), value: rawViewModel.money.toLocaleString() },
+            { label: t('faction.stat.compute'), value: rawViewModel.computingPower.toLocaleString() },
+            { label: t('faction.stat.supply'), value: rawViewModel.stats.totalSupply.toLocaleString() },
+            { label: t('faction.stat.territories'), value: rawViewModel.stats.territoryCount },
+            { label: t('faction.stat.population'), value: rawViewModel.totalPopulation.toLocaleString() },
+            { label: t('faction.stat.satisfaction'), value: `${rawViewModel.avgSatisfaction}%` },
             { label: t('faction.stat.doctrine'), value: doctrineName },
             { label: t('faction.stat.tech'), value: techInfo },
         ];
 
-        const armyBreakdown = {
-            total: totalArmyCount,
-            regulars: regulars,
-            militia: militia,
-            regularPercent: totalArmyCount > 0 ? (regulars / totalArmyCount) * 100 : 0,
-            militiaPercent: totalArmyCount > 0 ? (militia / totalArmyCount) * 100 : 0,
-        };
-
-        // 创建一个副本进行排序，避免修改 Redux 状态（虽然 filter 返回的是新数组，但为了严谨）
-        const formattedTerritories = [...controlledTerritories]
-            .sort((a, b) => b.is_capital - a.is_capital)
-            .map(territory => ({
+        const formattedTerritories = rawViewModel.controlledTerritories.map(territory => {
+            const entitySummary = territory.entitySummary || {};
+            return {
                 id: territory.id,
                 name: `${territory.id}`,
-                isCapital: territory.is_capital,
+                isCapital: territory.isCapital,
                 hasGeneral: !!territory.generalId,
                 chips: [
                     { title: t('faction.chip.population'), label: `👥 ${territory.population.toLocaleString()}`, color: "default" },
-                    { title: t('faction.chip.garrison'), label: `⚔️ ${(territory.army.regulars + territory.army.militia).toLocaleString()}`, color: "default" },
+                    { title: t('faction.chip.entities'), label: `⚔️ ${(entitySummary.total ?? 0).toLocaleString()}`, color: "default" },
+                    { title: t('faction.chip.units'), label: `👥 ${(entitySummary.units ?? 0).toLocaleString()}`, color: "default" },
+                    { title: t('faction.chip.vehicles'), label: `🚙 ${(entitySummary.vehicles ?? 0).toLocaleString()}`, color: "default" },
+                    { title: t('faction.chip.buildings'), label: `🏠 ${(entitySummary.buildings ?? 0).toLocaleString()}`, color: "default" },
                     { title: t('faction.chip.satisfaction'), label: `😊 ${territory.satisfaction}`, color: "default" },
                     { title: t('faction.chip.localSupply'), label: `📦 ${territory.supply || 0}`, color: "default" },
-                    { title: t('faction.chip.node'), label: `📡 Lv.${territory.server_node_level}`, color: "info" },
+                    { title: t('faction.chip.node'), label: `📡 Lv.${territory.serverNodeLevel}`, color: "info" },
                     { title: t('faction.chip.factory'), label: `🏭 ${territory.factories}`, color: "default" },
-                    { title: t('faction.chip.fort'), label: `🛡️ ${territory.fort_level}`, color: "default" },
-                    ...(territory.has_supply_shortage ? [{ title: t('faction.chip.shortage'), label: t('faction.chip.shortage'), color: 'warning', variant: 'outlined' }] : []),
-                    ...(territory.sabotaged_turns > 0 ? [{ title: t('faction.chip.sabotaged'), label: `${t('faction.chip.sabotaged')} (${territory.sabotaged_turns})`, color: 'error', variant: 'outlined' }] : []),
-                    ...(territory.is_blackout ? [{ title: t('faction.chip.blackout'), label: `🚫 ${t('faction.chip.blackout')}`, color: 'error', variant: 'filled' }] : [])
+                    { title: t('faction.chip.fort'), label: `🛡️ ${territory.fortLevel}`, color: "default" },
+                    ...(entitySummary.activeMissions > 0 ? [{ title: t('faction.chip.activeMissions'), label: `🎯 ${entitySummary.activeMissions}`, color: 'info', variant: 'outlined' }] : []),
+                    ...(territory.hasSupplyShortage ? [{ title: t('faction.chip.shortage'), label: t('faction.chip.shortage'), color: 'warning', variant: 'outlined' }] : []),
+                    ...(territory.sabotagedTurns > 0 ? [{ title: t('faction.chip.sabotaged'), label: `${t('faction.chip.sabotaged')} (${territory.sabotagedTurns})`, color: 'error', variant: 'outlined' }] : []),
+                    ...(territory.isBlackout ? [{ title: t('faction.chip.blackout'), label: `🚫 ${t('faction.chip.blackout')}`, color: 'error', variant: 'filled' }] : [])
                 ]
-            }));
+            };
+        });
 
         return {
-            name: faction.name,
-            color: faction.color,
-            commanderName: aiConfig.isHuman ? t('common.player') : (aiConfig.commanderName || t('common.unknown')),
+            name: rawViewModel.name,
+            color: rawViewModel.color,
+            commanderName: rawViewModel.isHuman ? t('common.player') : (rawViewModel.commanderName || t('common.unknown')),
             stats,
-            armyBreakdown,
-            // [修复] 这里必须返回 formattedTerritories，而不是原始的 controlledTerritories
+            armyBreakdown: rawViewModel.armyBreakdown,
             controlledTerritories: formattedTerritories,
             generals,
         };
-    }, [faction, controlledTerritories, factionStats, rawAiConfig, t]);
+    }, [rawViewModel, t]);
 }

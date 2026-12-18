@@ -83,8 +83,8 @@
   - 修复地图模式栏和缩放控件在底部互相抢点击的问题，缩放控件上移到独立层。
   - 修复地图数据加载期间 MUI Select 因保存过的国家值触发 out-of-range warning。
 - GPU 计划收尾：
-  - `tasks/in-progress/2026-05-02-gpu-map-geometry-cache-and-lod.md` 已完成并迁移到 `tasks/done/2026-05-02-gpu-map-geometry-cache-and-lod.md`。
-  - 后续 fill LOD 与 picking cache 拆分为 `tasks/backlog/2026-05-03-gpu-fill-lod-picking-cache.md`。
+  - `tasks/done/2026-05-02-gpu-map-geometry-cache-and-lod.md` 已完成并迁移到 `tasks/done/2026-05-02-gpu-map-geometry-cache-and-lod.md`。
+  - 后续 fill LOD 与 picking cache 拆分为 `tasks/done/2026-05-03-gpu-fill-lod-picking-cache.md`。
 
 ## 验证结果
 

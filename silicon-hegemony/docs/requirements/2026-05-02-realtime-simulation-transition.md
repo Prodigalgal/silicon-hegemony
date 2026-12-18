@@ -4,7 +4,7 @@
 
 - 当前状态：讨论中
 - 创建日期：2026-05-02
-- 关联任务：`tasks/backlog/2026-05-02-realtime-simulation-transition-design.md`
+- 关联任务：`tasks/done/2026-05-02-realtime-simulation-transition-design.md`
 - 子系统细化：`docs/requirements/2026-05-03-spectator-realtime-subsystems.md`
 
 ## 背景

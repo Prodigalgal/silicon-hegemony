@@ -4,10 +4,13 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import { useGameClient } from '../hooks/useGameClient';
-import { selectGameData } from '../store/selectors';
-import { advanceSimulation } from '../store/gameSlice';
+import { selectGameData } from '@silicon-hegemony/core/store/selectors.js';
+import { advanceSimulation } from '@silicon-hegemony/core/store/gameSlice.js';
+import { selectReadyAiFactionIds } from '@silicon-hegemony/core/services/aiScheduler.js';
+import { isMapInteractionClockSuspended } from '@silicon-hegemony/core/services/mapInteractionClock.js';
+import { installGameLoopTestHooks } from '@silicon-hegemony/core/services/gameLoopTestHooks.js';
 
 const SIMULATION_CLOCK_INTERVAL_MS = 1000;
 
@@ -16,8 +19,10 @@ const GameLoopController = () => {
     const isPaused = useSelector(state => state.game.isPaused); // [新增] 获取暂停状态
     const gameClient = useGameClient();
     const dispatch = useDispatch();
+    const store = useStore();
     const lastTickRef = useRef(null);
     const latestGameDataRef = useRef(null);
+    const manualAdvanceInFlightRef = useRef(false);
     const hasGame = Boolean(gameData);
 
     useEffect(() => {
@@ -29,7 +34,7 @@ const GameLoopController = () => {
         if (!hasGame) return undefined;
 
         const intervalId = window.setInterval(() => {
-            if (isPaused) {
+            if (isPaused || manualAdvanceInFlightRef.current || isMapInteractionClockSuspended()) {
                 lastTickRef.current = null;
                 return;
             }
@@ -45,45 +50,30 @@ const GameLoopController = () => {
     // Effect 2: AI scheduler 将 ready faction 交给 AIServiceController。
     useEffect(() => {
         if (!gameData || !gameClient || isPaused) return;
+        if (window.__siliconHegemonySuspendAiSchedulerForTest) return;
         if (gameData.gameStatus !== 'realtime_running') return;
 
-        const readyAiState = Object.values(gameData.aiStates ?? {}).find((aiState) =>
-            aiState.status === 'ready' && !gameData.factions?.[aiState.factionId]?.isHuman,
-        );
-        if (!readyAiState) return;
+        const readyAiFactionIds = selectReadyAiFactionIds(gameData);
+        if (readyAiFactionIds.length === 0) return;
 
-        gameClient.processAiDecision?.(readyAiState.factionId, gameData);
+        readyAiFactionIds.forEach((factionId) => {
+            gameClient.processAiDecision?.(factionId, gameData);
+        });
     }, [gameData, gameClient, isPaused]);
 
-    // Effect 3: 暴露轻量测试钩子，便于 Playwright 与开发时检查实时状态。
     useEffect(() => {
         if (!hasGame) return undefined;
-        window.render_game_to_text = () => JSON.stringify({
-            gameStatus: latestGameDataRef.current?.gameStatus,
-            simulationTimeMs: latestGameDataRef.current?.simulationTimeMs,
-            simulationSpeed: latestGameDataRef.current?.simulationSpeed,
-            isPaused: latestGameDataRef.current?.isPaused,
-            playableTerritoryCount: latestGameDataRef.current?.playableTerritoryIds?.length,
-            mapDisplayTerritoryCount: latestGameDataRef.current?.mapDisplayTerritoryIds?.length,
-            winner: latestGameDataRef.current?.winner?.id ?? null,
-            startLocationConfig: latestGameDataRef.current?.startLocationConfig,
-            startView: latestGameDataRef.current?.startView,
-            territoryCount: Object.keys(latestGameDataRef.current?.territories ?? {}).length,
-            aiStates: latestGameDataRef.current?.aiStates,
-            operationCounts: {
-                running: Object.values(latestGameDataRef.current?.operations ?? {}).filter((operation) => operation.status === 'running').length,
-                queued: Object.values(latestGameDataRef.current?.operations ?? {}).filter((operation) => operation.status === 'queued').length,
-                completed: Object.values(latestGameDataRef.current?.operations ?? {}).filter((operation) => operation.status === 'completed').length,
+        return installGameLoopTestHooks({
+            dispatch,
+            store,
+            getGameData: () => store.getState().game?.game ?? latestGameDataRef.current,
+            onManualAdvanceStart: () => { manualAdvanceInFlightRef.current = true; },
+            onManualAdvanceEnd: () => {
+                manualAdvanceInFlightRef.current = false;
+                lastTickRef.current = performance.now();
             },
-            playerOperationFeedback: latestGameDataRef.current?.playerOperationFeedback ?? null,
-            latestEvents: (latestGameDataRef.current?.worldEvents ?? []).slice(0, 5),
-        }, null, 2);
-        window.advanceTime = (ms) => dispatch(advanceSimulation(ms));
-        return () => {
-            delete window.render_game_to_text;
-            delete window.advanceTime;
-        }
-    }, [dispatch, hasGame]);
+        });
+    }, [dispatch, hasGame, store]);
 
     return null;
 };

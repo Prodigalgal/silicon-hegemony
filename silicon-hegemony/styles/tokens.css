@@ -1,0 +1,26 @@
+:root {
+    --sh-bg: #060a12;
+    --sh-surface: rgba(10, 16, 28, 0.84);
+    --sh-surface-solid: rgba(9, 14, 24, 0.96);
+    --sh-surface-elevated: rgba(17, 26, 44, 0.88);
+    --sh-border: rgba(148, 163, 184, 0.16);
+    --sh-border-accent: rgba(56, 189, 248, 0.34);
+    --sh-ink: #f1f5f9;
+    --sh-muted: #94a3b8;
+    --sh-cyan: #38bdf8;
+    --sh-amber: #f59e0b;
+    --sh-emerald: #10b981;
+    --sh-rose: #f43f5e;
+    --sh-font-ui: "Inter", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --sh-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    --sh-radius-sm: 6px;
+    --sh-radius-md: 10px;
+    --sh-radius-lg: 14px;
+    --sh-shadow-panel: 0 16px 40px rgba(2, 6, 16, 0.56);
+
+    /* 底部叠放与地块详情定位变量 */
+    --game-bottom-gap: 14px;
+    --game-stack-gap: 8px;
+    --game-toolbar-h: 48px;
+    --game-toolbar-stack-h-fallback: calc(52px + var(--game-stack-gap) + var(--game-toolbar-h));
+}
