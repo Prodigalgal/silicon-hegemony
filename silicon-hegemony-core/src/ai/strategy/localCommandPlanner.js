@@ -48,7 +48,7 @@ import { hasTacticalTileMap } from '../../game/tactical/tacticalTileState.js';
 import { assessFactionStrategicSituation } from './sandboxStrategicAi.js';
 import { normalizeResponseLanguage } from '../policy/responseLanguage.js';
 import { chooseCoordinatedCivicStep } from './planning/civilianPriorityCoordination.js';
-import { civilResearchPriority } from './civilResearchPriority.js';
+import { civilResearchPriority, isCurrentCivicResearchRow } from './civilResearchPriority.js';
 import { getLocalPlannerCopy } from './local/localPlannerCopy.js';
 
 export { shouldDeclareWarOnTarget } from './local/localPlannerUtility.js';
@@ -107,6 +107,10 @@ const ALL_TRACKED_SHORTAGE_RESOURCES = Object.freeze([
  * 让建设、生产、补给、科研与进攻抑制共享同一份短缺信号。
  */
 export function summarizeFactionShortageProfile(gameState, factionId) {
+    return factionShortageProfile(gameState, factionId, false);
+}
+
+function factionShortageProfile(gameState, factionId, forCivicResearch) {
     const shortagesByResource = {};
     const bottleneckTerritoryIds = [];
     if (!gameState || !factionId) {
@@ -128,13 +132,17 @@ export function summarizeFactionShortageProfile(gameState, factionId) {
     const settlementsById = gameState.totalWarSandbox?.settlements?.byId ?? {};
     const economyBySettlementId = gameState.totalWarSandbox?.economy?.bySettlementId ?? {};
 
-    Object.values(settlementsById).forEach((settlement) => {
+    Object.keys(settlementsById).forEach((key) => {
+        const settlement = settlementsById[key];
         if (!settlement?.territoryId) return;
         const territory = gameState.territories?.[settlement.territoryId];
         if (!territory || territory.owner !== factionId) return;
         if (settlement.factionId && settlement.factionId !== factionId) return;
 
-        const economyRow = economyBySettlementId[settlement.id] ?? {};
+        // Older town records can omit their embedded id. Research follows the
+        // canonical map key, as civilResearchPriority does, even for those saves.
+        const economyRow = economyBySettlementId[forCivicResearch ? key : settlement.id] ?? {};
+        if (forCivicResearch && !isCurrentCivicResearchRow(economyRow, factionId, settlement.id ?? key, settlement.territoryId)) return;
         let settlementMax = 0;
         ALL_TRACKED_SHORTAGE_RESOURCES.forEach((resourceType) => {
             const fromSettlement = clamp01(settlement.resourceShortages?.[resourceType]?.severity);
@@ -1211,7 +1219,7 @@ function selectNextTechnologyId(faction, state = null) {
         return available[0]?.id ?? null;
     }
 
-    const shortageProfile = summarizeFactionShortageProfile(state, faction.id);
+    const shortageProfile = factionShortageProfile(state, faction.id, state.pixelSandboxEnabled === true);
     const shortages = shortageProfile.shortagesByResource;
     const s = (resourceType) => shortages[resourceType] ?? 0;
     const diplomacy = summarizeDiplomacy(state, faction.id, { verbose: true });
