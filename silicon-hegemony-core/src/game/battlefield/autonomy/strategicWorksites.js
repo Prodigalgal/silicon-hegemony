@@ -122,34 +122,67 @@ function planCivicPrerequisites(sim, state, goal, regionIds) {
     const checks = regionIds.filter(id => state.territories[id]?.owner === goal.factionId)
         .map(id => getCivicConstructionStatus(state, goal.factionId, goal.siteKind, era, id))
         .sort((a, b) => a.missing.length - b.missing.length || a.regionId.localeCompare(b.regionId));
-    const selected = checks[0];
-    if (!selected) return 'no_construction_site';
-    const waiting = [...selected.missing];
-    const visited = new Set([goal.siteKind]);
-    const study = missing => {
+    if (!checks.length) return 'no_construction_site';
+    // A goal's own paid worksite is real state. Wait for it instead of charging another district.
+    const committed = new Set((goal.prerequisiteSiteIds ?? []).map(id => state.worldSites?.byId?.[id])
+        .filter(site => site?.ownerFactionId === goal.factionId && site.status === 'constructing')
+        .map(site => site.regionId));
+    const pinned = checks.find(check => committed.has(check.regionId));
+
+    // Inspect nested requirements without spending, overriding a shutdown or selecting research.
+    const passiveFacility = row => row.type === 'facility'
+        && ['disabled', 'damaged', 'inactive', 'ruined'].includes(row.status);
+    function nextStep(check) {
+        const waiting = [...check.missing], visited = new Set([goal.siteKind]);
+        let missing = check.missing;
+        while (missing.length) {
+            const facility = missing.find(row => row.type === 'facility');
+            if (!facility) return { waiting, research: missing };
+            if (facility.status !== 'missing' || visited.has(facility.id)) {
+                return { waiting, passive: passiveFacility(facility) };
+            }
+            visited.add(facility.id);
+            const license = getCivicConstructionStatus(state, goal.factionId, facility.id, era, check.regionId);
+            if (license.ready) return { waiting, siteKind: facility.id };
+            waiting.push(...license.missing);
+            missing = license.missing;
+        }
+        return { waiting };
+    }
+    const first = pinned ?? checks[0], primary = nextStep(first);
+    function open(check, step) {
+        return openObjectiveWorksite(sim, state, goal, step.siteKind, [check.regionId], { prerequisite: true });
+    }
+    if (!pinned && primary.passive) {
+        // Only a real, permitted start can displace the default waiting district.
+        // A failed quote or siting attempt does not reserve cash or authorize more regions.
+        let firstFailure;
+        for (const check of checks.slice(1)) {
+            const step = nextStep(check);
+            if (!step.siteKind || step.waiting.some(passiveFacility)) continue;
+            const failure = open(check, step);
+            if (!failure) {
+                setMissingPrerequisites(sim, goal, step.waiting);
+                return 'waiting_building_prerequisites';
+            }
+            firstFailure ??= { step, failure };
+        }
+        if (firstFailure) {
+            setMissingPrerequisites(sim, goal, firstFailure.step.waiting);
+            return firstFailure.failure;
+        }
+    }
+    let reason = primary.waiting.length ? 'waiting_building_prerequisites' : null;
+    if (primary.siteKind) reason = open(first, primary) ?? reason;
+    else if (primary.research) {
         const id = TECHNOLOGY_IDS.CIVIC_MATERIALS_STANDARDS;
-        if (!faction.technology?.researching && missing.some(row => row.ids?.includes(id))
+        if (!faction.technology?.researching && primary.research.some(row => row.ids?.includes(id))
             && selectResearchTechnology(faction, id, { state, nowMs: state.simulationTimeMs }).ok) {
             recordAutonomyAttempt(sim, goal, 'start_prerequisite_research', 'researching', id);
         }
-        return 'waiting_building_research';
-    };
-    function plan(missing) {
-        if (!missing.length) return null;
-        const facility = missing.find(row => row.type === 'facility');
-        if (!facility) return study(missing);
-        if (facility.status !== 'missing' || visited.has(facility.id)) return 'waiting_building_prerequisites';
-        visited.add(facility.id);
-        const license = getCivicConstructionStatus(state, goal.factionId, facility.id, era, selected.regionId);
-        if (!license.ready) {
-            waiting.push(...license.missing);
-            return plan(license.missing);
-        }
-        return openObjectiveWorksite(sim, state, goal, facility.id, [selected.regionId], { prerequisite: true })
-            ?? 'waiting_building_prerequisites';
+        reason = 'waiting_building_research';
     }
-    const reason = plan(selected.missing);
-    setMissingPrerequisites(sim, goal, waiting);
+    setMissingPrerequisites(sim, goal, primary.waiting);
     return reason;
 }
 
