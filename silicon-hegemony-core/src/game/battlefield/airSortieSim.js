@@ -17,6 +17,7 @@ import { stepMissileSiloOperations } from './aviation/strategicMissileSilos.js';
 import { stepAntiAirOperations } from './aviation/antiAirOperations.js';
 import { advanceAirLeg, updateAirConvoyKinematics } from './logistics/airConvoyMotion.js';
 import { RESOURCE_TYPES } from '../economyResourceCatalog.js';
+import { getAirfieldStoresResource } from '../airfieldInventory.js';
 import { canSpendSettlementCargo, getSettlementCargoEndpoint, spendSettlementCargo } from './logistics/settlementCargo.js';
 
 /** 基地是否具备整备补给来源（本势力城区仓库）；无仓库的临时跑道不滞留飞机。 */
@@ -38,8 +39,10 @@ function tryRearmSortie(state, sortie) {
     const endpoint = getSettlementCargoEndpoint(state, base.regionId);
     if (!endpoint || endpoint.territory.owner !== sortie.factionId) return false;
     const cost = sortie.rearmCost || getSortieRearmCost(sortie.eraIndex);
+    const resource = getAirfieldStoresResource(sortie.eraIndex);
+    if (!resource) return false;
     const cargo = {
-        [RESOURCE_TYPES.AMMUNITION]: cost.ammunition,
+        [resource]: cost.ammunition,
         [RESOURCE_TYPES.FUEL]: cost.fuel,
     };
     if (!canSpendSettlementCargo(endpoint, cargo)) return false;
