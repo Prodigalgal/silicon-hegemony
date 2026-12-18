@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES as RESOURCE } from '../../src/game/economyResourceCatalog.js';
 import { getEraStrategicPlans, isRoleUnlockedForEra } from '../../src/game/eraCatalog.js';
 import { createInitialFactionEraState, selectFactionEraPlan, stepAutonomousEraProgression } from '../../src/game/eraProgressionSystem.js';
 import { getUnitProductionPlan, getUnitProductionResearch, hasUnitProductionResearch, listUnitProductionPlans } from '../../src/game/eras/unitProductionResearch.js';
@@ -122,7 +123,7 @@ function coastalFixture(t) {
     f.industryResearchIds = ['mod_container_manifests'];
     const region = port.regionId;
     const settlement = state.totalWarSandbox.settlements.byId[state.totalWarSandbox.settlements.byTerritoryId[region]];
-    for (const key of ['metal','wood','fuel','ammunition','machine_parts','industrial_materials']) settlement.storage[key] = 10000;
+    for (const key of ['metal','wood','fuel','machine_parts','industrial_materials', ...AMMUNITION_RESOURCE_TYPES]) settlement.storage[key] = 10000;
     let yard;
     for (let i = 0; i < 24 && !yard; i++) {
         const angle = i * Math.PI / 12;
@@ -138,6 +139,41 @@ function coastalFixture(t) {
     assert.equal(yard.status, 'operational');
     return { state, id, f, region, yard };
 }
+test('a research-licensed modeled ship debits only its own typed factory stock', t => {
+    const { state, id, f, region } = coastalFixture(t);
+    const branch = 'destroyer', plan = getUnitProductionPlan(branch, 3);
+    for (const pre of plan.prerequisites) finish(state, id, pre);
+    finish(state, id, plan.id);
+    assert.ok(hasUnitProductionResearch(f, branch));
+    const storage = () => state.totalWarSandbox.settlements.byId[state.totalWarSandbox.settlements.byTerritoryId[region]].storage;
+    const snapshot = () => JSON.stringify([state.factions[id].money, state.territories[region].population,
+        state.totalWarSandbox.productionQueue, storage()]);
+    const typed = RESOURCE.SHELL_AMMUNITION;
+    storage()[typed] = 0;
+    storage().ammunition = 10_000; // Deliberately invalid synthetic input must not count.
+    const old = snapshot();
+    const denied = getFormationProductionQuote(state, id, region, branch);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.ammoResource, typed);
+    assert.equal(denied.lacksFuelOrAmmo, true);
+    assert.equal(enqueueArmyProduction(state, id, { branch, territoryId: region }).ok, false);
+    assert.equal(snapshot(), old, 'refusal leaves warehouse, treasury, population, and queue untouched');
+
+    const amount = denied.ammoCost;
+    assert.ok(amount > 0);
+    storage()[typed] = amount;
+    const otherBins = Object.fromEntries(AMMUNITION_RESOURCE_TYPES.filter(key => key !== typed).map(key => [key, storage()[key]]));
+    const quote = getFormationProductionQuote(state, id, region, branch);
+    assert.ok(quote.ok, quote.error);
+    assert.deepEqual(Object.fromEntries(Object.entries(quote.cargoCost).filter(([key]) => AMMUNITION_RESOURCE_TYPES.includes(key))), { [typed]: amount });
+    const accepted = enqueueArmyProduction(state, id, { branch, territoryId: region });
+    assert.ok(accepted.ok, accepted.errors?.join('; '));
+    assert.equal(accepted.order.costs.cargo[typed], amount);
+    assert.equal(storage()[typed], 0);
+    for (const [key, before] of Object.entries(otherBins)) assert.equal(storage()[key], before);
+    assert.equal(Object.hasOwn(storage(), 'ammunition'), false);
+});
+
 test('legal completed unit research allows a paid order; old save keeps already paid order and existing ships, but no new orders without research', t => {
     const { state, id, f, region } = coastalFixture(t);
     const request = { branch: 'destroyer', territoryId: region };
@@ -188,4 +224,3 @@ test('integrated: real licensed ship goal queues a modeled ship, never a road ve
     assert.equal(goal.pendingCount, 1);
     assert.equal(state.totalWarSandbox.productionQueue.find(o => o.goalId === goal.id)?.branch, 'destroyer');
 });
-

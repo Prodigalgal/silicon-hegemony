@@ -13,6 +13,7 @@ import { querySovereigntyAtPlane } from '../../src/game/sovereignty/sovereigntyF
 import { hasPhysicalWorldSiteBuilding, BUILDABLE_SITE_COST_MAP } from '../../src/game/sovereignty/worldSiteCatalog.js';
 import { indexOperationalProductionSites } from '../../src/game/industrialProducers.js';
 import { getSiteConstructionPlan } from '../../src/game/sovereignty/siteConstructionProfiles.js';
+import { RESOURCE_TYPES as R } from '../../src/game/economyResourceCatalog.js';
 import { canEquipMilitiaAt, equipCivilianMilitia, commissionMilitia } from '../../src/game/battlefield/society/militiaEquipment.js';
 import { canTrainWorkforceAt, completeWorkforceTraining } from '../../src/game/battlefield/society/workforceTraining.js';
 import { BATTLEFIELD_ROLES as ROLE, SOCIETY_TASK_STATES as TASK } from '../../src/game/battlefield/battlefieldCatalog.js';
@@ -20,9 +21,9 @@ import { pickBestWorkJobForWorker } from '../../src/game/battlefield/society/soc
 
 const factionId = 'faction_1';
 
-function opening(t, mapSeed = 'GRASS-101') {
+function opening(t, mapSeed = 'GRASS-101', startingEra = 'primitive') {
     const state = buildProceduralCampaignGameState([{ name: 'A' }, { name: 'B' }], {
-        mapSeed, pixelSandbox: true, frontierFounding: true, startingEra: 'primitive',
+        mapSeed, pixelSandbox: true, frontierFounding: true, startingEra,
     });
     const sim = getBattlefieldSimulation(state.battlefieldSessionId);
     t.after(() => disposeBattlefieldSimulation(state.battlefieldSessionId));
@@ -190,6 +191,48 @@ test('和平期征召和转正共用库存下限，延迟结算重验资源，�
     assert.ok(promote());
     assert.equal(current().infantry_equipment, 3);
     assert.equal(current().food, 12);
+});
+
+test('现代征召和转正只消耗所选兵种的对应库存，弹药种类不能互代', t => {
+    const { state, sim, sites, stock } = opening(t, 'GRASS-101', 'modern');
+    const hub = sites.find(site => site.kind === 'city');
+    const f = sim.factionIdxById.get(factionId);
+    const unitIndex = sim.role.findIndex((role, i) => role === ROLE.CIVILIAN && sim.alive[i] && sim.factionIdx[i] === f);
+    assert.ok(unitIndex >= 0);
+    const faction = state.factions[factionId];
+    assert.equal(faction.era.index, 3);
+    faction.money = 2_000;
+    faction.industryResearchIds = ['mod_unit_militia', 'mod_unit_rocket_trooper'];
+    const stockNow = () => state.totalWarSandbox.settlements.byId[stock.id].storage;
+    Object.assign(stockNow(), { [R.INFANTRY_EQUIPMENT]: 20, [R.FOOD]: 40, [R.STONE_AMMUNITION]: 9,
+        [R.BULLET_AMMUNITION]: 0, [R.SHELL_AMMUNITION]: 15, [R.MISSILE_AMMUNITION]: 17 });
+    const request = { unitIndex, unitUid: sim.unitUid[unitIndex], factionId, siteId: hub.id };
+    const assign = task => { sim.taskState[unitIndex] = task; sim.taskTargetSiteId[unitIndex] = hub.id; };
+    const ledger = () => JSON.stringify([state.factions[factionId].money, sim.role[unitIndex], stockNow()]);
+    const before = ledger();
+    assign(TASK.CIV_ENLIST_MILITIA);
+    assert.equal(equipCivilianMilitia(sim, state, request), false);
+    assert.equal(ledger(), before);
+    stockNow()[R.BULLET_AMMUNITION] = 6;
+    assign(TASK.CIV_ENLIST_MILITIA);
+    assert.ok(equipCivilianMilitia(sim, state, request));
+    assert.equal(stockNow()[R.BULLET_AMMUNITION], 4);
+    assert.equal(stockNow()[R.MISSILE_AMMUNITION], 17);
+
+    const promote = () => commissionMilitia(sim, state, { ...request, cost: 60, role: ROLE.ROCKET_TROOPER });
+    stockNow()[R.MISSILE_AMMUNITION] = 0;
+    const promotedBefore = ledger();
+    assign(TASK.MILITIA_UPGRADE_REGULAR);
+    assert.equal(promote(), false);
+    assert.equal(ledger(), promotedBefore);
+    stockNow()[R.MISSILE_AMMUNITION] = 17;
+    assign(TASK.MILITIA_UPGRADE_REGULAR);
+    assert.ok(promote());
+    assert.equal(sim.role[unitIndex], ROLE.ROCKET_TROOPER);
+    assert.equal(stockNow()[R.MISSILE_AMMUNITION], 15);
+    assert.equal(stockNow()[R.BULLET_AMMUNITION], 4);
+    assert.equal(stockNow()[R.SHELL_AMMUNITION], 15);
+    assert.equal(stockNow()[R.STONE_AMMUNITION], 9);
 });
 
 test('转职时缺工具或武器则保留原职业，同批多人不能领用最后一套装备两次', t => {

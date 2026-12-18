@@ -5,7 +5,7 @@ import { BATTLEFIELD_ROLES, UNIT_ORDER_MODES } from '../../src/game/battlefield/
 import { getEraRoleSpec } from '../../src/game/eraCatalog.js';
 import { PROJECTILE_KINDS } from '../../src/game/battlefield/projectilePool.js';
 import { stepRegularUnitAttack } from '../../src/game/battlefield/simulation/battlefieldTargeting.js';
-import { GROUND_EQUIPMENT_PROFILES } from '../../src/game/battlefield/logistics/groundEquipmentProduction.js';
+import { getGroundEquipmentMaterials, GROUND_EQUIPMENT_PROFILES } from '../../src/game/battlefield/logistics/groundEquipmentProduction.js';
 import { getSettlementCargoEndpoint } from '../../src/game/battlefield/logistics/settlementCargo.js';
 import { captureBattlefieldSnapshot, hydrateBattlefieldSnapshot } from '../../src/game/battlefield/simulation/battlefieldSnapshot.js';
 import { equipmentLacksCrew } from '../../src/game/battlefield/simulation/equipmentCrew.js';
@@ -99,7 +99,7 @@ test('施工受物资和工时双重限制，坦克出厂后等齐三名实体�
     state.worldSites.byId = { [factory.id]: factory };
     state.worldSites.structureRevision += 1;
     const loadedStock = getSettlementCargoEndpoint(state, factory.regionId).settlement.storage;
-    const materials = GROUND_EQUIPMENT_PROFILES.tank.materials;
+    const materials = getGroundEquipmentMaterials('tank', 3);
     Object.assign(loadedStock, Object.fromEntries(Object.keys(materials).map((type) => [type, 100])));
     const locked = sim.buildTransportVehicle(state, BLUE, 'tank', { siteId: factory.id });
     assert.equal(locked.reason, 'unit_research_required');
@@ -109,9 +109,20 @@ test('施工受物资和工时双重限制，坦克出厂后等齐三名实体�
     assert.equal(sim.buildTransportVehicle(state, BLUE, 'tank', { siteId: factory.id }).ok, false);
     assert.equal(loadedStock.metal, 100);
     loadedStock.machine_parts = 100;
+    loadedStock.shell_ammunition = 0;
+    loadedStock.bullet_ammunition = 50;
+    loadedStock.missile_ammunition = 75;
+    const initialBalance = state.factions[BLUE].money;
+    assert.equal(sim.buildTransportVehicle(state, BLUE, 'tank', { siteId: factory.id }).ok, false);
+    assert.equal(loadedStock.metal, 100);
+    assert.equal(state.factions[BLUE].money, initialBalance);
+    assert.equal(sim.groundEquipmentOrders.length, 0);
+    loadedStock.shell_ammunition = 100;
     assert.equal(sim.buildTransportVehicle(state, BLUE, 'tank', { siteId: factory.id }).ok, true);
     const afterOrder = getSettlementCargoEndpoint(state, factory.regionId).settlement.storage;
     for (const [type, amount] of Object.entries(materials)) assert.equal(afterOrder[type], 100 - amount);
+    assert.equal(afterOrder.bullet_ammunition, 50);
+    assert.equal(afterOrder.missile_ammunition, 75);
     for (let i = 0; i < 555; i += 1) sim._fixedStep(0.05, state);
     const tank = sim.role.findIndex((value, index) => sim.alive[index] && value === BATTLEFIELD_ROLES.TANK);
     assert.ok(tank >= 0);
@@ -148,7 +159,7 @@ test('两种牵引炮使用不同岗位和弹道，炮手缺员时不会开火',
     const faction = state.factions[BLUE];
     faction.era.index = 3;
     faction.money = 10000;
-    faction.industryResearchIds = ['ind_rifled_ordnance'];
+    faction.industryResearchIds = ['ind_rifled_ordnance', 'mod_unit_anti_tank_gun', 'mod_unit_howitzer'];
     const city = Object.values(state.worldSites.byId).find((site) => site.ownerFactionId === BLUE && site.kind === 'city');
     const factory = findLand(state, city, (x, y) => {
         const result = constructWorldSiteAtPoint(state, { factionId: BLUE, kind: K.ARTILLERY_FACTORY, planeX: x, planeY: y,
@@ -162,7 +173,7 @@ test('两种牵引炮使用不同岗位和弹道，炮手缺员时不会开火',
         sim.seeded = true;
         const profile = GROUND_EQUIPMENT_PROFILES[mode];
         const endpoint = getSettlementCargoEndpoint(state, factory.regionId);
-        for (const resource of Object.keys(profile.materials)) endpoint.settlement.storage[resource] = 100;
+        for (const resource of Object.keys(getGroundEquipmentMaterials(mode, 3))) endpoint.settlement.storage[resource] = 100;
         assert.equal(sim.buildTransportVehicle(state, BLUE, mode, { siteId: factory.id }).ok, true);
         for (let n = 0; n < Math.ceil((profile.duration + 0.3) / 0.05); n += 1) sim._fixedStep(0.05, state);
         const gun = sim.role.findIndex((role, index) => sim.alive[index] && role === profile.role);

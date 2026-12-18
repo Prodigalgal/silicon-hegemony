@@ -7,7 +7,7 @@ import { getBattlefieldSimulation } from '../../src/game/battlefield/battlefield
 import { BATTLEFIELD_ROLES } from '../../src/game/battlefield/battlefieldCatalog.js';
 import { hasOperationalStrategicCrew } from '../../src/game/battlefield/simulation/strategicEquipmentCrew.js';
 import { advanceEconomySimulation } from '../../src/game/economyResourceSystem.js';
-import { RESOURCE_TYPES } from '../../src/game/economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES } from '../../src/game/economyResourceCatalog.js';
 import { getUnitProductionPlan } from '../../src/game/eras/unitProductionResearch.js';
 import { ERA_IDS } from '../../src/game/eraCatalog.js';
 import { getSiteConstructionDuration } from '../../src/game/sovereignty/siteConstructionWork.js';
@@ -43,7 +43,7 @@ function setupCampaign(startingEra = ERA_IDS.MODERN, pixelSandbox = true, sessio
     for (const settlement of Object.values(state.totalWarSandbox.settlements.byId)) {
         if (settlement.factionId === PLAYER) {
             settlement.storage[RESOURCE_TYPES.INDUSTRIAL_MATERIALS] = 10_000;
-            settlement.storage[RESOURCE_TYPES.AMMUNITION] = 10_000;
+            for (const resource of AMMUNITION_RESOURCE_TYPES) settlement.storage[resource] = 10_000;
             settlement.storage[RESOURCE_TYPES.FUEL] = 10_000;
             settlement.storage[RESOURCE_TYPES.METAL] = 10_000;
             settlement.storage[RESOURCE_TYPES.MACHINE_PARTS] = 10_000;

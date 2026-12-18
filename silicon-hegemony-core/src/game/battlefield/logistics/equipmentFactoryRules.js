@@ -1,4 +1,5 @@
 import { RESOURCE_TYPES as R } from '../../economyResourceCatalog.js';
+import { getStrategicProductionAmmunitionResource, isStrategicProductionAmmunitionProfile } from '../../formations/formationAmmunitionResource.js';
 import { getStrategicCrewStations } from '../equipmentCrewCatalog.js';
 import { getFactionEraIndex } from '../../eraCatalog.js';
 import { INDUSTRY_SITE_KINDS as K, INDUSTRY_SITE_PROFILES, getIndustryResearchStatus } from '../../industryCatalog.js';
@@ -39,11 +40,13 @@ export function getStrategicCrewRequirement(profile) {
 }
 
 export function getStrategicMaterialCost(profile, era, { materials, fuel, ammunition }) {
-    return {
+    const ammoResource = ammunition > 0 ? getStrategicProductionAmmunitionResource(profile, era) : null;
+    if (ammunition > 0 && !ammoResource && !isStrategicProductionAmmunitionProfile(profile)) return null;
+    return Object.fromEntries(Object.entries({
         [R.INDUSTRIAL_MATERIALS]: materials,
         [R.FUEL]: fuel,
-        [R.AMMUNITION]: ammunition,
+        ...(ammoResource ? { [ammoResource]: ammunition } : {}),
         [R.METAL]: Math.ceil(materials * (era <= 1 ? 0.12 : 0.45)),
         ...(era <= 1 ? { [R.WOOD]: Math.ceil(materials * 0.45) } : { [R.MACHINE_PARTS]: Math.ceil(materials * 0.14) }),
-    };
+    }).filter(([, amount]) => amount > 0));
 }

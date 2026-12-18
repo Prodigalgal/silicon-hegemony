@@ -430,6 +430,8 @@ export function stepSocietyMilitia(frame, unit) {
     // 2. 无紧急敌情且国家物资/军械充裕时，民兵自主前往征兵营/弹药库/军工厂升级转化为正规军！
     const hasBarracksOrArmory = fMeta ? (fMeta.hasArmory || fMeta.hasMilFactory) : false;
     const atWarMilitia = fMeta ? fMeta.atWar : false;
+    const canPromoteTo = (role, camp) => hasUnitProductionResearch(faction, role)
+        && canIssueMilitiaKitAt(state, fid, camp, atWarMilitia, role);
     const minMilitiaReserve = 4;
     const maxPromoteBatch = atWarMilitia ? 2 : 1;
     const curPromoted = promotedCountThisTick.get(fid) || 0;
@@ -445,7 +447,7 @@ export function stepSocietyMilitia(frame, unit) {
         && (hasBarracksOrArmory || factionMoney >= 420)
     ) {
         const camp = findNearestSite(operationalSites, ux, uy, KINDS_MILITIA_CAMP);
-        if (camp && canIssueMilitiaKitAt(state, fid, camp, atWarMilitia)) {
+        if (camp && REGULAR_RECRUIT_ROLES.some(role => canPromoteTo(role, camp))) {
             promotedCountThisTick.set(fid, curPromoted + 1);
             counts.promoting++;
             sim.taskTargetSiteId[i] = camp.id;
@@ -464,15 +466,15 @@ export function stepSocietyMilitia(frame, unit) {
             ? distanceToSiteEdge(camp, sim.x[i], sim.y[i])
             : computeWorldDistBetweenPlane(sim.x[i], sim.y[i], sim.goalX[i], sim.goalY[i]);
         if (distW <= reachW) {
-            let nextRole = REGULAR_RECRUIT_ROLES.find(role => hasUnitProductionResearch(faction, role));
+            let nextRole = REGULAR_RECRUIT_ROLES.find(role => canPromoteTo(role, camp));
 
-            if (hasUnitProductionResearch(faction, BATTLEFIELD_ROLES.ROCKET_TROOPER) && (counts.rocket || 0) < Math.max(3, Math.floor(counts.regular * 0.16))) {
+            if (canPromoteTo(BATTLEFIELD_ROLES.ROCKET_TROOPER, camp) && (counts.rocket || 0) < Math.max(3, Math.floor(counts.regular * 0.16))) {
                 nextRole = BATTLEFIELD_ROLES.ROCKET_TROOPER;
-            } else if (hasUnitProductionResearch(faction, BATTLEFIELD_ROLES.ARCHER) && (counts.archer || 0) < Math.max(3, Math.floor(counts.regular * 0.14))) {
+            } else if (canPromoteTo(BATTLEFIELD_ROLES.ARCHER, camp) && (counts.archer || 0) < Math.max(3, Math.floor(counts.regular * 0.14))) {
                 nextRole = BATTLEFIELD_ROLES.ARCHER;
-            } else if (hasUnitProductionResearch(faction, BATTLEFIELD_ROLES.VANGUARD) && (counts.vanguard || 0) < Math.max(2, Math.floor(counts.regular * 0.11))) {
+            } else if (canPromoteTo(BATTLEFIELD_ROLES.VANGUARD, camp) && (counts.vanguard || 0) < Math.max(2, Math.floor(counts.regular * 0.11))) {
                 nextRole = BATTLEFIELD_ROLES.VANGUARD;
-            } else if (hasUnitProductionResearch(faction, BATTLEFIELD_ROLES.MG_TROOPER) && ((counts.mg || 0) < Math.max(3, Math.floor(counts.regular * 0.14)) || sim._nextRand() < 0.18)) {
+            } else if (canPromoteTo(BATTLEFIELD_ROLES.MG_TROOPER, camp) && ((counts.mg || 0) < Math.max(3, Math.floor(counts.regular * 0.14)) || sim._nextRand() < 0.18)) {
                 nextRole = BATTLEFIELD_ROLES.MG_TROOPER;
             }
             if (nextRole == null) {

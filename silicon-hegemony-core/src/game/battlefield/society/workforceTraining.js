@@ -19,7 +19,7 @@ function trainingSupplies(state, factionId, siteId, rule) {
     const era = getFactionEraIndex(faction, 3);
     const toolMaterial = era < 2 ? RESOURCE.WOOD : RESOURCE.INDUSTRIAL_MATERIALS;
     const cargo = { [toolMaterial]: 1 };
-    if (rule.to === ROLE.PIONEER) Object.assign(cargo, getMilitiaEquipment(era));
+    if (rule.to === ROLE.PIONEER) Object.assign(cargo, getMilitiaEquipment(era, rule.to));
     return canSpendSettlementCargo(endpoint, cargo) ? { faction, endpoint, cargo } : null;
 }
 
