@@ -42,7 +42,7 @@ test('产线按本地库存加工并把同城产出交给下游，缺原料时�
     assert.equal(summary.production.metal, 0);
     assert.equal(summary.production.machine_parts, 0);
     assert.equal(summary.production.infantry_equipment, 0);
-    assert.equal(summary.production.ammunition, 0);
+    for (const id of ['bullet_ammunition','shell_ammunition','missile_ammunition']) assert.equal(summary.production[id], 0);
     assert.ok(summary.bottlenecksByResource.ore);
     const withMine = calculateSettlementProductionLineSummary(state, settlement, territory, initial, { ...levels, [K.ORE_MINE]: 3 });
     assert.ok(withMine.production.metal > 0 && withMine.production.machine_parts > 0);

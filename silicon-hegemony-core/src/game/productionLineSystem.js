@@ -6,8 +6,8 @@ import { civicGranaryShift } from './civicGranaryMachinery.js';
 
 import { factoryProductionAssignments } from './civilFactoryDispatch.js';
 import { civilianFoodMedicineCrisisBuffer } from './civilianTechnologyEffects.js';
-import { RESOURCE_TYPES, RESOURCE_TYPE_VALUES, normalizeResourceStockpile, resolveUnreservedStorageCap } from './economyResourceCatalog.js';
-import { PRODUCTION_LINE_TYPES, listProductionLineProfilesReadOnly } from './productionLineCatalog.js';
+import { ammunitionBudgetShares, RESOURCE_TYPES, RESOURCE_TYPE_VALUES, normalizeResourceStockpile, resolveUnreservedStorageCap } from './economyResourceCatalog.js';
+import { AMMO_WORKSHOP_TYPES, PRODUCTION_LINE_TYPES, listProductionLineProfilesReadOnly } from './productionLineCatalog.js';
 import {
     buildProductionFocusSummary,
     getProductionFocusWeightFromWeights,
@@ -128,7 +128,12 @@ export function calculateSettlementProductionLineSummary(state, settlement, terr
         settlement?.productionLineFocus ?? settlement?.productionFocus,
     );
     const productionLineBases = listProductionLineProfilesReadOnly().map((profile) => {
-        const baseSlots = calculateLineSlots(profile.id, settlement, territory, levels, state?.pixelSandboxEnabled, faction, eraIndex);
+        const ammoIndex = AMMO_WORKSHOP_TYPES.indexOf(profile.id);
+        const family = ammoIndex < 0 ? profile.id : PRODUCTION_LINE_TYPES.AMMUNITION_WORKSHOP;
+        const capacity = calculateLineSlots(family, settlement, territory, levels, state?.pixelSandboxEnabled, faction, eraIndex);
+        const townFallback = state?.pixelSandboxEnabled && eraIndex >= 3 && !levels.military_factory;
+        const baseSlots = ammoIndex < 0 ? capacity : (townFallback && ammoIndex !== 0 ? 0
+            : capacity * ammunitionBudgetShares(eraIndex)[ammoIndex]);
         const priorityWeight = productionObjectives ? Math.max(1, ...Object.keys(profile.outputPerSlot)
             .map(resource => productionObjectives[resource]?.boost ?? 1)) : 1;
         return {
@@ -191,7 +196,8 @@ export function calculateSettlementProductionLineSummary(state, settlement, terr
         const civilianUnlockMult = profile.category === 'civilian' && unlocked.includes('settlement_job_efficiency') ? 1.12 : 1.0;
         const autumnHarvestMult = Number(state?.turn?.season) === 2 && profile.id === PRODUCTION_LINE_TYPES.FOOD_PROCESSING ? 1.12 : 1.0;
         const prodDocMult = (Number(econMods?.supplyProdMult) || 1.0) * (Number(econMods?.sabotagedIncomeMult) || 1.0);
-        const rawCrisisLineMult = resolveGlobalCrisisModifiers(state).lineEfficiencyMults?.[profile.id] ?? 1.0;
+        const family = AMMO_WORKSHOP_TYPES.includes(profile.id) ? PRODUCTION_LINE_TYPES.AMMUNITION_WORKSHOP : profile.id;
+        const rawCrisisLineMult = resolveGlobalCrisisModifiers(state).lineEfficiencyMults?.[family] ?? 1.0;
         const civicProvisionLine = profile.id === PRODUCTION_LINE_TYPES.FOOD_PROCESSING || profile.id === PRODUCTION_LINE_TYPES.MEDICAL_SUPPLY;
         const crisisLineMult = rawCrisisLineMult
             + (civicProvisionLine ? Math.max(0,1-rawCrisisLineMult)*civicCrisisBuffer : 0);
@@ -202,7 +208,7 @@ export function calculateSettlementProductionLineSummary(state, settlement, terr
         let afterResearch = slots, afterReserves = slots, afterStorage = slots;
         const protectedInputs = new Set();
         // 不同物资的产线需要对应科研支撑：未研究时仅能低效小规模生产。
-        const researchEfficiency = getLineResearchEfficiency(faction, profile.id, eraIndex);
+        const researchEfficiency = getLineResearchEfficiency(faction, family, eraIndex);
         if (milling) {
             const room = resolveUnreservedStorageCap(RESOURCE_TYPES.FOOD, settlement, territory) - inputStockpile[RESOURCE_TYPES.FOOD];
             afterResearch = afterReserves = slots * researchEfficiency;
@@ -216,7 +222,9 @@ export function calculateSettlementProductionLineSummary(state, settlement, terr
             afterStorage = scheduled = fitProductionToStorage(profile, availableSlots, Math.min(MAX_LINE_EFFICIENCY, yieldFactor),
                 inputStockpile, settlement, territory, levels, eraIndex);
         } else {
-            scheduled = slots;
+            scheduled = AMMO_WORKSHOP_TYPES.includes(profile.id)
+                ? fitProductionToStorage(profile, slots, Math.min(MAX_LINE_EFFICIENCY,yieldFactor),
+                    inputStockpile, settlement, territory, {}, eraIndex) : slots;
         }
         if (productionObjectives) {
             for (const [resource, rate] of Object.entries(profile.outputPerSlot)) {
@@ -437,7 +445,7 @@ function calculateLineSlots(lineType, settlement = {}, territory = {}, sites = {
                 if (eraTierOf('military_factory', 2) < 2) return 0;
                 const armoryResearch = getIndustryResearchStatus(faction, 'military_factory', eraIndex);
                 const factorySlots = sites.military_factory ?? 0;
-                const ammoStock = Number(settlement.storage?.[RESOURCE_TYPES.AMMUNITION]) || 0;
+                const ammoStock = Number(settlement.storage?.[RESOURCE_TYPES.BULLET_AMMUNITION]) || 0;
                 const matStock = Number(settlement.storage?.[RESOURCE_TYPES.INDUSTRIAL_MATERIALS]) || 0;
                 if (factorySlots <= 0) {
                     // 现代城镇手工复装：仅在弹药见底时小规模开工，配方改用木材，不抢占工业材料。

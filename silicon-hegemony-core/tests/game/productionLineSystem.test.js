@@ -69,7 +69,7 @@ test('calculateSettlementProductionLineSummary 会把输入不足记录为生产
         [RESOURCE_TYPES.POWER]: 0,
         [RESOURCE_TYPES.FUEL]: 0,
         [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 0,
-        [RESOURCE_TYPES.AMMUNITION]: 0,
+        [RESOURCE_TYPES.BULLET_AMMUNITION]: 0,
         [RESOURCE_TYPES.MEDICINE]: 0,
         [RESOURCE_TYPES.CHIPS]: 0,
         [RESOURCE_TYPES.COMPUTE]: 0,
@@ -111,7 +111,7 @@ test('calculateSettlementProductionLineSummary 会按生产线取向重排槽位
     assert.equal(focused.focus.preset, PRODUCTION_FOCUS_PRESETS.WAR_SUPPLY);
     assert.equal(focused.totalSlots, baseline.totalSlots);
     assert.equal(focusedAmmo.slots > baselineAmmo.slots, true);
-    assert.equal(focusedAmmo.output[RESOURCE_TYPES.AMMUNITION] > baselineAmmo.output[RESOURCE_TYPES.AMMUNITION], true);
+    assert.equal(focusedAmmo.output[RESOURCE_TYPES.BULLET_AMMUNITION] > baselineAmmo.output[RESOURCE_TYPES.BULLET_AMMUNITION], true);
     assert.equal(focusedFood.slots < baselineFood.slots, true);
 });
 

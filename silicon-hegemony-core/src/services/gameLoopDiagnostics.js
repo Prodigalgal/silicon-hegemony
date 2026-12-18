@@ -1,5 +1,6 @@
 import { buildAssaultDiagnosticCandidates } from './gameLoopTestScenarios.js';
 import { buildStrategicStrikeDiagnosticCandidates } from './gameDiagnostics.js';
+import { RESOURCE_TYPES } from '../game/economyResourceCatalog.js';
 import { summarizeEconomyState } from '../game/economyResourceSystem.js';
 import { summarizeSupplyLogisticsState } from '../game/supplyLogisticsSystem.js';
 import { summarizeTechnologyState } from '../game/technologySystem.js';
@@ -356,11 +357,11 @@ function buildInterceptorResupplyDiagnostics(gameData) {
         .map((summary) => ({
             ammunitionSpent: summary.interceptorResupply.ammunitionSpent ?? 0,
             resuppliedEntityIds: summary.interceptorResupply.resuppliedEntityIds || [],
-            resourceType: summary.interceptorResupply.resourceType ?? 'ammunition',
+            resourceType: summary.interceptorResupply.resourceType ?? RESOURCE_TYPES.MISSILE_AMMUNITION,
             settlementId: summary.settlementId,
             source: 'settlement_summary',
-            stockpileAfterAmmunition: summary.stockpileAfter?.ammunition ?? null,
-            stockpileBeforeAmmunition: summary.stockpileBefore?.ammunition ?? null,
+            stockpileAfterAmmunition: summary.stockpileAfter?.[summary.interceptorResupply.resourceType ?? RESOURCE_TYPES.MISSILE_AMMUNITION] ?? null,
+            stockpileBeforeAmmunition: summary.stockpileBefore?.[summary.interceptorResupply.resourceType ?? RESOURCE_TYPES.MISSILE_AMMUNITION] ?? null,
             territoryId: summary.territoryId,
             updatedAtMs: summary.updatedAtMs ?? null,
         }));
@@ -369,7 +370,7 @@ function buildInterceptorResupplyDiagnostics(gameData) {
         .map((event) => ({
             ammunitionSpent: event.ammunitionSpent ?? 0,
             resuppliedEntityIds: event.resuppliedEntityIds || [],
-            resourceType: event.resourceType ?? 'ammunition',
+            resourceType: event.resourceType ?? RESOURCE_TYPES.MISSILE_AMMUNITION,
             settlementId: event.settlementId,
             source: 'economy_event',
             stockpileAfterAmmunition: event.stockpileAfterAmmunition ?? null,

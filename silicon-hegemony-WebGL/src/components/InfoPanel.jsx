@@ -585,7 +585,7 @@ function InfoPanel({
                                                     {strategicIa.stockpile.totalMissiles}
                                                 </Typography>
                                                 <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.58rem' }} noWrap>
-                                                    {translateUi(language, 'strategic.ammoReserve', { count: strategicIa.stockpile.ammunition })}
+                                                    {translateUi(language, 'strategic.ammoReserve', { count: strategicIa.stockpile.missileAmmunition })}
                                                 </Typography>
                                             </Box>
                                             <Box sx={{ p: 0.65, borderRadius: 1, bgcolor: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(148,163,184,0.2)', minWidth: 0 }}>

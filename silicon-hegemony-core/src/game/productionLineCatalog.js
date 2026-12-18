@@ -3,7 +3,7 @@
  * @description Modern production line catalog for city industry, logistics, and strategic stockpiles.
  */
 
-import { RESOURCE_TYPES } from './economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES } from './economyResourceCatalog.js';
 
 export const PRODUCTION_LINE_TYPES = Object.freeze({
     FOOD_PROCESSING: 'food_processing',
@@ -16,11 +16,39 @@ export const PRODUCTION_LINE_TYPES = Object.freeze({
     MATERIALS_PLANT: 'materials_plant',
     MACHINE_PARTS: 'machine_parts',
     INFANTRY_EQUIPMENT: 'infantry_equipment',
-    AMMUNITION_WORKSHOP: 'ammunition_workshop',
+    AMMUNITION_WORKSHOP: 'ammunition_workshop', // bullet line; existing focus id
+    SHELL_WORKSHOP: 'shell_workshop',
+    MISSILE_WORKSHOP: 'missile_workshop',
+    ARROW_WORKSHOP: 'arrow_ammunition_workshop',
+    JAVELIN_WORKSHOP: 'javelin_ammunition_workshop',
+    STONE_WORKSHOP: 'stone_ammunition_workshop',
+    PELLET_WORKSHOP: 'pellet_ammunition_workshop',
     MEDICAL_SUPPLY: 'medical_supply',
     CHIP_FAB: 'chip_fab',
     DATA_CENTER: 'data_center',
 });
+
+const LINE = PRODUCTION_LINE_TYPES;
+export const AMMO_WORKSHOP_TYPES = Object.freeze([
+    LINE.AMMUNITION_WORKSHOP, LINE.SHELL_WORKSHOP, LINE.MISSILE_WORKSHOP,
+    LINE.ARROW_WORKSHOP, LINE.JAVELIN_WORKSHOP, LINE.STONE_WORKSHOP, LINE.PELLET_WORKSHOP,
+]);
+
+// These game SKUs share a single capacity budget, but each line has its own bin and cap.
+function ammunitionWorkshop(id, resource) {
+    return Object.freeze({
+        id, nameKey: 'productionLines.' + id + '.name', category: 'military',
+        outputModifierKey: 'ammunitionEfficiency',
+        earlyInputPerSlot: { [RESOURCE_TYPES.WOOD]: 1.5, [RESOURCE_TYPES.METAL]: 0.48 },
+        inputPerSlot: {
+            [RESOURCE_TYPES.POWER]: 1.0,
+            [RESOURCE_TYPES.FUEL]: 0.18,
+            [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 1.25,
+            [RESOURCE_TYPES.METAL]: 0.82,
+        },
+        outputPerSlot: { [resource]: 4.2 },
+    });
+}
 
 export const PRODUCTION_LINE_PROFILES = Object.freeze({
     [PRODUCTION_LINE_TYPES.SAWMILL]: Object.freeze({
@@ -126,22 +154,7 @@ export const PRODUCTION_LINE_PROFILES = Object.freeze({
         earlyInputPerSlot: { [RESOURCE_TYPES.WOOD]: 1.5, [RESOURCE_TYPES.METAL]: 0.8 },
         outputPerSlot: { [RESOURCE_TYPES.INFANTRY_EQUIPMENT]: 2.8 },
     }),
-    [PRODUCTION_LINE_TYPES.AMMUNITION_WORKSHOP]: Object.freeze({
-        id: PRODUCTION_LINE_TYPES.AMMUNITION_WORKSHOP,
-        nameKey: 'productionLines.ammunition_workshop.name',
-        category: 'military',
-        outputModifierKey: 'ammunitionEfficiency',
-        earlyInputPerSlot: { [RESOURCE_TYPES.WOOD]: 1.5, [RESOURCE_TYPES.METAL]: 0.48 },
-        inputPerSlot: {
-            [RESOURCE_TYPES.POWER]: 1.0,
-            [RESOURCE_TYPES.FUEL]: 0.18,
-            [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 1.25,
-            [RESOURCE_TYPES.METAL]: 0.82,
-        },
-        outputPerSlot: {
-            [RESOURCE_TYPES.AMMUNITION]: 4.2,
-        },
-    }),
+    ...Object.fromEntries(AMMO_WORKSHOP_TYPES.map((id, i) => [id, ammunitionWorkshop(id, AMMUNITION_RESOURCE_TYPES[i])])),
     [PRODUCTION_LINE_TYPES.MEDICAL_SUPPLY]: Object.freeze({
         id: PRODUCTION_LINE_TYPES.MEDICAL_SUPPLY,
         nameKey: 'productionLines.medical_supply.name',

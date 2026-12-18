@@ -95,7 +95,7 @@ test('GameLoopController 可准备 ASSAULT 源地弹药短缺测试场景', () =
                     settlement_alpha: {
                         factionId: 'faction_1',
                         id: 'settlement_alpha',
-                        storage: { ammunition: 10 },
+                        storage: { bullet_ammunition: 10 },
                         territoryId: 'Alpha',
                     },
                 },
@@ -113,10 +113,10 @@ test('GameLoopController 可准备 ASSAULT 源地弹药短缺测试场景', () =
     assert.equal(result.ok, true);
     assert.equal(result.fromTerritoryId, 'Alpha');
     assert.equal(result.toTerritoryId, 'Bravo');
-    assert.equal(result.resourceType, 'ammunition');
-    assert.equal(result.gameState.totalWarSandbox.settlements.byId.settlement_alpha.storage.ammunition, 0);
-    assert.equal(result.gameState.totalWarSandbox.settlements.byId.settlement_alpha.resourceShortages.ammunition.severity, 0.9);
-    assert.equal(result.gameState.totalWarSandbox.economy.bySettlementId.settlement_alpha.shortages.ammunition.severity, 0.9);
+    assert.equal(result.resourceType, 'bullet_ammunition');
+    assert.equal(result.gameState.totalWarSandbox.settlements.byId.settlement_alpha.storage.bullet_ammunition, 0);
+    assert.equal(result.gameState.totalWarSandbox.settlements.byId.settlement_alpha.resourceShortages.bullet_ammunition.severity, 0.9);
+    assert.equal(result.gameState.totalWarSandbox.economy.bySettlementId.settlement_alpha.shortages.bullet_ammunition.severity, 0.9);
     assert.equal(result.gameState.gameStatus, 'realtime_running');
     assert.equal(result.gameState.realtime.lastEconomyTickMs, 60000);
 });

@@ -3,12 +3,14 @@
  * @description First modern economy tick: resource production, consumption, stockpiles, and shortage events.
  */
 
+import { settlementAmmunitionDemand } from './settlementAmmunitionDemand.js';
 import { indexAdmissionHold } from './battlefield/simulation/medicalAdmissionCommitments.js';
 import { dispatchCivilianGridPower } from './civilianPowerGrid.js';
 import { civilianInputOrder, describeCivilianProvision, nextFullMillCycles } from './civilianProvisionPolicy.js';
 import { isComputeEraActive } from './eras/eraIndex.js';
 import { civilianFoodMedicineCrisisBuffer } from './civilianTechnologyEffects.js';
 import {
+    AMMUNITION_RESOURCE_TYPES,
     RESOURCE_PROFILES,
     RESOURCE_TYPES,
     RESOURCE_TYPE_VALUES,
@@ -41,7 +43,6 @@ const STOCKPILE_DECAY_RATES = Object.freeze({
     [RESOURCE_TYPES.POWER]: 0.045,
     [RESOURCE_TYPES.FUEL]: 0.015,
     [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 0.012,
-    [RESOURCE_TYPES.AMMUNITION]: 0.015,
     [RESOURCE_TYPES.MEDICINE]: 0.022,
     [RESOURCE_TYPES.CHIPS]: 0.015,
     [RESOURCE_TYPES.COMPUTE]: 0.038,
@@ -238,6 +239,7 @@ export function transferSettlementResources(state, options = {}) {
     });
     const errors = [];
 
+    if (!resourceType) errors.push('unknown freight resource type');
     if (!sourceSettlement) {
         errors.push('source settlement is not available');
     }
@@ -414,7 +416,8 @@ function resolveSettlementForTransfer(sandbox, options = {}) {
 
 function normalizeTransferResourceType(resourceType) {
     const normalized = String(resourceType || '').trim().toLowerCase();
-    return RESOURCE_TYPE_VALUES.includes(normalized) ? normalized : RESOURCE_TYPES.AMMUNITION;
+    // Direct economic transfers also cover power/compute; physical freight selectors use FREIGHT_RESOURCE_TYPES.
+    return RESOURCE_TYPE_VALUES.includes(normalized) ? normalized : null;
 }
 
 function normalizeTransferAmount(amount) {
@@ -430,7 +433,7 @@ function createSettlementTransferResult(input = {}) {
     return {
         ok: Boolean(input.ok),
         errors: input.errors || [],
-        resourceType: input.resourceType ?? RESOURCE_TYPES.AMMUNITION,
+        resourceType: input.resourceType ?? null,
         requestedAmount: input.requestedAmount ?? DEFAULT_SETTLEMENT_TRANSFER_AMOUNT,
         transferredAmount: roundNumber(input.transferredAmount ?? 0),
         sourceSettlementId: sourceSettlement?.id ?? null,
@@ -449,10 +452,10 @@ function calculateDemand(state, settlement, territory, territoryEntities = null,
     const territoryId = settlement.territoryId;
     const entities = resolveTerritoryEntities(sandbox, territoryId, territoryEntities);
     const missionIds = sandbox.missions?.byTerritoryId?.[territoryId] ?? [];
-    const activeMissionCount = missionIds
+    const activeMissions = missionIds
         .map((missionId) => sandbox.missions?.byId?.[missionId])
-        .filter((mission) => mission && !['completed', 'failed', 'cancelled'].includes(mission.status))
-        .length;
+        .filter((mission) => mission && !['completed', 'failed', 'cancelled'].includes(mission.status));
+    const activeMissionCount = activeMissions.length;
     const population = Math.max(0, Number(settlement.population ?? territory.population) || 0);
     const popUnits = computeEffectivePopulationUnits(population);
     const industry = settlement.industry ?? {};
@@ -471,9 +474,7 @@ function calculateDemand(state, settlement, territory, territoryEntities = null,
     const fuelDemand = counts.hasFormations
         ? (counts.mechanizedDivEquiv * 0.85 + counts.infantryDivEquiv * 0.12 + counts.nonFormationVehicles * 0.48 + activeMissionCount * 0.45 + (industry.military ?? 0) * 0.22) * combatSurge
         : (counts.vehicles * 0.48 + activeMissionCount * 0.45 + (industry.military ?? 0) * 0.22) * combatSurge;
-    const ammoDemand = counts.hasFormations
-        ? (counts.infantryDivEquiv * 0.55 + counts.mechanizedDivEquiv * 0.90 + counts.nonFormationUnits * 0.22 + counts.nonFormationVehicles * 0.26 + activeMissionCount * 0.95 + (industry.military ?? 0) * 0.30) * combatSurge
-        : (counts.units * 0.22 + counts.vehicles * 0.26 + activeMissionCount * 0.95 + (industry.military ?? 0) * 0.30) * combatSurge;
+    const ammunition = settlementAmmunitionDemand(state, settlement, entities, activeMissions, combatSurge);
     const medicineDemand = counts.hasFormations
         ? (popUnits * 0.56 + counts.damagedDivEquiv * 0.70 + counts.nonFormationDamaged * 0.25) * (isContested ? 1.25 : 1.0)
         : (popUnits * 0.56 + counts.damaged * 0.25) * (isContested ? 1.25 : 1.0);
@@ -500,7 +501,7 @@ function calculateDemand(state, settlement, territory, territoryEntities = null,
         [RESOURCE_TYPES.POWER]: ((industry.civilian ?? 0) * 2.4 + (industry.military ?? 0) * 3.2 + (industry.logistics ?? 0) * 1.6 + serverNodeLevel * 3.8 + counts.strategicBuildings * 1.8 + propagandaTowers * 0.8) * winterPowerMult,
         [RESOURCE_TYPES.FUEL]: fuelDemand * crisisFuelMult,
         [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: counts.buildings * 0.10 + (industry.civilian ?? 0) * 0.32 + (industry.military ?? 0) * 0.42,
-        [RESOURCE_TYPES.AMMUNITION]: ammoDemand,
+        ...ammunition.totals,
         [RESOURCE_TYPES.MEDICINE]: medicineDemand * crisisMedMult,
         [RESOURCE_TYPES.CHIPS]: (counts.drones * 0.25 + counts.launchers * 0.35 + serverNodeLevel * 0.38) * crisisChipsMult,
         [RESOURCE_TYPES.COMPUTE]: isComputeEraActive(state.factions?.[settlement.factionId])
@@ -555,20 +556,20 @@ function resupplyStrategicInterceptorsForSettlement(state, settlement, summary, 
 
             const currentAmmo = getStrategicInterceptorAmmoForEconomy(entity);
             const missingAmmo = Math.max(0, STRATEGIC_INTERCEPTOR_DEFAULT_AMMO - currentAmmo);
-            const availableAmmo = Math.floor(Number(summary.stockpileAfter?.[RESOURCE_TYPES.AMMUNITION]) || 0);
+            const availableAmmo = Math.floor(Number(summary.stockpileAfter?.[RESOURCE_TYPES.MISSILE_AMMUNITION]) || 0);
             const resupplyAmount = Math.min(missingAmmo, availableAmmo);
             if (resupplyAmount <= 0) {
                 return;
             }
 
-            summary.stockpileAfter[RESOURCE_TYPES.AMMUNITION] = roundNumber(
-                Math.max(0, summary.stockpileAfter[RESOURCE_TYPES.AMMUNITION] - resupplyAmount),
+            summary.stockpileAfter[RESOURCE_TYPES.MISSILE_AMMUNITION] = roundNumber(
+                Math.max(0, summary.stockpileAfter[RESOURCE_TYPES.MISSILE_AMMUNITION] - resupplyAmount),
             );
-            summary.consumed[RESOURCE_TYPES.AMMUNITION] = roundNumber(
-                (summary.consumed[RESOURCE_TYPES.AMMUNITION] || 0) + resupplyAmount,
+            summary.consumed[RESOURCE_TYPES.MISSILE_AMMUNITION] = roundNumber(
+                (summary.consumed[RESOURCE_TYPES.MISSILE_AMMUNITION] || 0) + resupplyAmount,
             );
-            summary.deltas[RESOURCE_TYPES.AMMUNITION] = roundNumber(
-                summary.stockpileAfter[RESOURCE_TYPES.AMMUNITION] - summary.stockpileBefore[RESOURCE_TYPES.AMMUNITION],
+            summary.deltas[RESOURCE_TYPES.MISSILE_AMMUNITION] = roundNumber(
+                summary.stockpileAfter[RESOURCE_TYPES.MISSILE_AMMUNITION] - summary.stockpileBefore[RESOURCE_TYPES.MISSILE_AMMUNITION],
             );
             entity.metadata = {
                 ...(entity.metadata || {}),
@@ -592,13 +593,13 @@ function resupplyStrategicInterceptorsForSettlement(state, settlement, summary, 
         ammunitionSpent: roundNumber(ammunitionSpent + launcherResupply.ammunitionSpent),
         resuppliedEntityIds,
         launcherResuppliedEntityIds: launcherResupply.resuppliedEntityIds,
-        resourceType: RESOURCE_TYPES.AMMUNITION,
+        resourceType: RESOURCE_TYPES.MISSILE_AMMUNITION,
     };
 }
 
 /**
  * 给同地块的发射平台补充导弹库存。
- * 与防空拦截弹共用 settlement 的 ammunition 库存，因此发射能力同样受经济和后勤约束；
+ * 与防空拦截弹共用 settlement 的 missile_ammunition 库存，因此发射能力同样受经济和后勤约束；
  * 地块弹药耗尽时发射平台会保持空仓，直到补给到位。
  */
 function resupplyStrategicLaunchersForSettlement(sandbox, settlement, summary, nowMs, territoryEntities) {
@@ -617,20 +618,20 @@ function resupplyStrategicLaunchersForSettlement(sandbox, settlement, summary, n
     launchers.forEach((entity) => {
         const currentStockpile = getStrategicLauncherStockpileForEconomy(entity);
         const missingMissiles = Math.max(0, STRATEGIC_LAUNCHER_DEFAULT_MISSILE_STOCKPILE - currentStockpile);
-        const availableAmmunition = Math.floor(Number(summary.stockpileAfter?.[RESOURCE_TYPES.AMMUNITION]) || 0);
+        const availableAmmunition = Math.floor(Number(summary.stockpileAfter?.[RESOURCE_TYPES.MISSILE_AMMUNITION]) || 0);
         const resupplyAmount = Math.min(missingMissiles, availableAmmunition);
         if (resupplyAmount <= 0) {
             return;
         }
 
-        summary.stockpileAfter[RESOURCE_TYPES.AMMUNITION] = roundNumber(
-            Math.max(0, summary.stockpileAfter[RESOURCE_TYPES.AMMUNITION] - resupplyAmount),
+        summary.stockpileAfter[RESOURCE_TYPES.MISSILE_AMMUNITION] = roundNumber(
+            Math.max(0, summary.stockpileAfter[RESOURCE_TYPES.MISSILE_AMMUNITION] - resupplyAmount),
         );
-        summary.consumed[RESOURCE_TYPES.AMMUNITION] = roundNumber(
-            (summary.consumed[RESOURCE_TYPES.AMMUNITION] || 0) + resupplyAmount,
+        summary.consumed[RESOURCE_TYPES.MISSILE_AMMUNITION] = roundNumber(
+            (summary.consumed[RESOURCE_TYPES.MISSILE_AMMUNITION] || 0) + resupplyAmount,
         );
-        summary.deltas[RESOURCE_TYPES.AMMUNITION] = roundNumber(
-            summary.stockpileAfter[RESOURCE_TYPES.AMMUNITION] - summary.stockpileBefore[RESOURCE_TYPES.AMMUNITION],
+        summary.deltas[RESOURCE_TYPES.MISSILE_AMMUNITION] = roundNumber(
+            summary.stockpileAfter[RESOURCE_TYPES.MISSILE_AMMUNITION] - summary.stockpileBefore[RESOURCE_TYPES.MISSILE_AMMUNITION],
         );
         entity.metadata = {
             ...(entity.metadata || {}),
@@ -704,7 +705,7 @@ function queueInterceptorResupplyEvent(sandbox, settlement, interceptorResupply,
     sandbox.economy.recent = [
         createEconomyEvent({
             type: 'interceptor_resupply',
-            resourceType: interceptorResupply.resourceType ?? RESOURCE_TYPES.AMMUNITION,
+            resourceType: interceptorResupply.resourceType ?? RESOURCE_TYPES.MISSILE_AMMUNITION,
             settlement,
             interceptorResupply,
             nowMs,
@@ -800,8 +801,8 @@ function createInterceptorResupplyEconomyEvent({
         factionId: settlement.factionId,
         ammunitionSpent: spent,
         resuppliedEntityIds,
-        stockpileAfterAmmunition: stockpileAfter?.[RESOURCE_TYPES.AMMUNITION] ?? null,
-        stockpileBeforeAmmunition: stockpileBefore?.[RESOURCE_TYPES.AMMUNITION] ?? null,
+        stockpileAfterAmmunition: stockpileAfter?.[RESOURCE_TYPES.MISSILE_AMMUNITION] ?? null,
+        stockpileBeforeAmmunition: stockpileBefore?.[RESOURCE_TYPES.MISSILE_AMMUNITION] ?? null,
         occurredAtMs: nowMs,
         message: `${settlement.name} resupplied ${resuppliedEntityIds.length} interceptor sites with ${spent} ammunition.`,
     };
@@ -882,7 +883,8 @@ function applyDemandModifiers(demand, modifiers = {}) {
     return createResourceVector({
         ...demand,
         [RESOURCE_TYPES.FUEL]: demand[RESOURCE_TYPES.FUEL] * (1 + (Number(modifiers.fuelDemand) || 0)),
-        [RESOURCE_TYPES.AMMUNITION]: demand[RESOURCE_TYPES.AMMUNITION] * (1 - (Number(modifiers.ammunitionEfficiency) || 0)),
+        ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(resource =>
+            [resource, demand[resource] * (1 - (Number(modifiers.ammunitionEfficiency) || 0))])),
         [RESOURCE_TYPES.MEDICINE]: demand[RESOURCE_TYPES.MEDICINE] * (1 + (Number(modifiers.medicineDemand) || 0)),
     });
 }

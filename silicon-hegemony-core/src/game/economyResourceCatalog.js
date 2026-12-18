@@ -19,11 +19,59 @@ export const RESOURCE_TYPES = Object.freeze({
     MACHINE_PARTS: 'machine_parts',
     INFANTRY_EQUIPMENT: 'infantry_equipment',
     INDUSTRIAL_MATERIALS: 'industrial_materials',
+    // Not an inventory SKU. Kept as an identifier for retired callers until all branches are joined.
     AMMUNITION: 'ammunition',
+    BULLET_AMMUNITION: 'bullet_ammunition',
+    SHELL_AMMUNITION: 'shell_ammunition',
+    MISSILE_AMMUNITION: 'missile_ammunition',
+    ARROW_AMMUNITION: 'arrow_ammunition',
+    JAVELIN_AMMUNITION: 'javelin_ammunition',
+    STONE_AMMUNITION: 'stone_ammunition',
+    PELLET_AMMUNITION: 'pellet_ammunition',
     MEDICINE: 'medicine',
     CHIPS: 'chips',
     COMPUTE: 'compute',
 });
+
+export const AMMUNITION_RESOURCE_TYPES = Object.freeze([
+    RESOURCE_TYPES.BULLET_AMMUNITION, RESOURCE_TYPES.SHELL_AMMUNITION, RESOURCE_TYPES.MISSILE_AMMUNITION,
+    RESOURCE_TYPES.ARROW_AMMUNITION, RESOURCE_TYPES.JAVELIN_AMMUNITION, RESOURCE_TYPES.STONE_AMMUNITION, RESOURCE_TYPES.PELLET_AMMUNITION,
+]);
+
+export function isAmmunitionResource(resource) {
+    return AMMUNITION_RESOURCE_TYPES.includes(resource);
+}
+
+// Stock and workshop slots are game-economy budgets, never interchangeable inventory.
+// Separate early budgets keep modern game items out of pre-modern production.
+const AMMO_SHARES = Object.freeze([
+    // Columns: bullets, shells, missiles, arrows, javelins, stones, early shot.
+    Object.freeze([0, 0, 0, 0.60, 0.40, 0, 0]),
+    Object.freeze([0, 0, 0, 0.45, 0.30, 0.25, 0]),
+    Object.freeze([0.30, 0.20, 0, 0.06, 0.04, 0.05, 0.35]),
+    Object.freeze([0.46, 0.26, 0.17, 0.025, 0.02, 0.025, 0.04]),
+]);
+
+export function ammunitionBudgetShares(eraIndex = 3) {
+    return AMMO_SHARES[eraIndex <= 0 ? 0 : eraIndex === 1 ? 1 : eraIndex === 2 ? 2 : 3];
+}
+
+// Distribute in integer ledger ticks. Use rounded cumulative boundaries so credits
+// always add up to the one budget, even when a new town starts with only one unit.
+export function divideAmmunitionBudget(value, eraIndex = 3, digits = 2) {
+    const scale = 10 ** digits;
+    const ticks = Math.round(Math.max(0, Number(value) || 0) * scale);
+    const shares = ammunitionBudgetShares(eraIndex);
+    let allocated = 0;
+    let fraction = 0;
+    return Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map((resource, i) => {
+        fraction += shares[i];
+        const end = i === shares.length - 1 ? ticks : Math.round(ticks * fraction);
+        const amount = (end - allocated) / scale;
+        allocated = end;
+        return [resource, amount];
+    }));
+}
 
 export const RESOURCE_PROFILES = Object.freeze({
     [RESOURCE_TYPES.FOOD]: Object.freeze({
@@ -80,12 +128,33 @@ export const RESOURCE_PROFILES = Object.freeze({
         defaultStorageCap: 720,
         shortageThreshold: 0.2,
     }),
-    [RESOURCE_TYPES.AMMUNITION]: Object.freeze({
-        id: RESOURCE_TYPES.AMMUNITION,
-        labelKey: 'resources.ammunition',
-        category: 'military',
-        defaultStorageCap: 420,
-        shortageThreshold: 0.2,
+    [RESOURCE_TYPES.BULLET_AMMUNITION]: Object.freeze({
+        id: RESOURCE_TYPES.BULLET_AMMUNITION, labelKey: 'resources.bullet_ammunition', category: 'military',
+        defaultStorageCap: 210, shortageThreshold: 0.2,
+    }),
+    [RESOURCE_TYPES.SHELL_AMMUNITION]: Object.freeze({
+        id: RESOURCE_TYPES.SHELL_AMMUNITION, labelKey: 'resources.shell_ammunition', category: 'military',
+        defaultStorageCap: 126, shortageThreshold: 0.2,
+    }),
+    [RESOURCE_TYPES.MISSILE_AMMUNITION]: Object.freeze({
+        id: RESOURCE_TYPES.MISSILE_AMMUNITION, labelKey: 'resources.missile_ammunition', category: 'military',
+        defaultStorageCap: 84, shortageThreshold: 0.2,
+    }),
+    [RESOURCE_TYPES.ARROW_AMMUNITION]: Object.freeze({
+        id: RESOURCE_TYPES.ARROW_AMMUNITION, labelKey: 'resources.arrow_ammunition', category: 'military',
+        defaultStorageCap: 189, shortageThreshold: 0.2,
+    }),
+    [RESOURCE_TYPES.JAVELIN_AMMUNITION]: Object.freeze({
+        id: RESOURCE_TYPES.JAVELIN_AMMUNITION, labelKey: 'resources.javelin_ammunition', category: 'military',
+        defaultStorageCap: 126, shortageThreshold: 0.2,
+    }),
+    [RESOURCE_TYPES.STONE_AMMUNITION]: Object.freeze({
+        id: RESOURCE_TYPES.STONE_AMMUNITION, labelKey: 'resources.stone_ammunition', category: 'military',
+        defaultStorageCap: 105, shortageThreshold: 0.2,
+    }),
+    [RESOURCE_TYPES.PELLET_AMMUNITION]: Object.freeze({
+        id: RESOURCE_TYPES.PELLET_AMMUNITION, labelKey: 'resources.pellet_ammunition', category: 'military',
+        defaultStorageCap: 147, shortageThreshold: 0.2,
     }),
     [RESOURCE_TYPES.MEDICINE]: Object.freeze({
         id: RESOURCE_TYPES.MEDICINE,
@@ -110,7 +179,7 @@ export const RESOURCE_PROFILES = Object.freeze({
     }),
 });
 
-export const RESOURCE_TYPE_VALUES = Object.freeze(Object.values(RESOURCE_TYPES));
+export const RESOURCE_TYPE_VALUES = Object.freeze(Object.keys(RESOURCE_PROFILES));
 
 export const FREIGHT_RESOURCE_TYPES = Object.freeze(RESOURCE_TYPE_VALUES.filter(
     (resource) => resource !== RESOURCE_TYPES.POWER && resource !== RESOURCE_TYPES.COMPUTE,
@@ -121,11 +190,11 @@ export function listResourceProfiles() {
 }
 
 export function getResourceProfile(resourceType) {
-    return RESOURCE_PROFILES[resourceType] ?? null;
+    return Object.hasOwn(RESOURCE_PROFILES, resourceType) ? RESOURCE_PROFILES[resourceType] : null;
 }
 
 export function resolveSettlementStorageCap(resourceType, settlement = {}, territory = {}) {
-    const baseCap = RESOURCE_PROFILES[resourceType]?.defaultStorageCap ?? 500;
+    const baseCap = getResourceProfile(resourceType)?.defaultStorageCap ?? 0;
     const depots = Math.max(
         Number(territory?.supply_depots) || 0,
         Number(territory?.facilities?.supplyDepot) || 0,

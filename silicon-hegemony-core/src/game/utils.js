@@ -457,10 +457,10 @@ export function createInitialGameState(factionsConfig, startLocationConfig = DEF
                 Object.assign(faction, calculateFactionTotals(faction.id, initialState.territories));
             });
         } else {
-            initialState.totalWarSandbox = buildInitialTotalWarSandboxState(initialState.territories);
+            initialState.totalWarSandbox = buildInitialTotalWarSandboxState(initialState.territories, initialState.factions);
         }
     } else {
-        initialState.totalWarSandbox = buildInitialTotalWarSandboxState(initialState.territories);
+        initialState.totalWarSandbox = buildInitialTotalWarSandboxState(initialState.territories, initialState.factions);
     }
 
     initialState.worldEvents.unshift({

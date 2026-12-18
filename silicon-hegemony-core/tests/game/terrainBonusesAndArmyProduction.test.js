@@ -43,7 +43,7 @@ test('不同地形区域产生显著差异化的资源产出与税收加成', ()
         [RESOURCE_TYPES.MASONRY]: 200,
         [RESOURCE_TYPES.CRUDE_OIL]: 200,
         [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 200,
-        [RESOURCE_TYPES.AMMUNITION]: 200,
+        [RESOURCE_TYPES.BULLET_AMMUNITION]: 200,
         [RESOURCE_TYPES.MEDICINE]: 200,
         [RESOURCE_TYPES.CHIPS]: 200,
         [RESOURCE_TYPES.COMPUTE]: 200,
@@ -67,7 +67,7 @@ test('不同地形区域产生显著差异化的资源产出与税收加成', ()
 
     assert.ok(plains.lines.production[RESOURCE_TYPES.FOOD] > mountains.lines.production[RESOURCE_TYPES.FOOD], '平原粮食产出应显著高于山地');
     assert.ok(mountains.lines.production[RESOURCE_TYPES.INDUSTRIAL_MATERIALS] > plains.lines.production[RESOURCE_TYPES.INDUSTRIAL_MATERIALS], '山地工业建材应显著高于平原');
-    assert.ok(mountains.lines.production[RESOURCE_TYPES.AMMUNITION] > plains.lines.production[RESOURCE_TYPES.AMMUNITION], '山地军工弹药应高于平原');
+    assert.ok(mountains.lines.production[RESOURCE_TYPES.BULLET_AMMUNITION] > plains.lines.production[RESOURCE_TYPES.BULLET_AMMUNITION], '山地军工弹药应高于平原');
     assert.ok(forest.lines.production[RESOURCE_TYPES.INDUSTRIAL_MATERIALS] > plains.lines.production[RESOURCE_TYPES.INDUSTRIAL_MATERIALS], '森林林木建材应高于平原');
     assert.ok(desert.lines.production[RESOURCE_TYPES.FUEL] > plains.lines.production[RESOURCE_TYPES.FUEL], '荒漠燃油开采应显著高于平原');
     assert.ok(desert.lines.production[RESOURCE_TYPES.POWER] > plains.lines.production[RESOURCE_TYPES.POWER], '荒漠光伏电力应高于平原');

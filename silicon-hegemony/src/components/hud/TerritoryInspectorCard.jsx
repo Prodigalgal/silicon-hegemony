@@ -9,7 +9,7 @@ import RadarIcon from '@mui/icons-material/Radar';
 import { useDispatch } from 'react-redux';
 import { useI18n } from '../../i18n/I18nContext.jsx';
 import { ACTION_TYPES, CYBER_CONSTANTS, ESPIONAGE_SUBTYPES, GENERAL_TRAITS, TAX_RATES, TERRAIN_TYPES } from '@silicon-hegemony/core/game/constants.js';
-import { RESOURCE_TYPES } from '@silicon-hegemony/core/game/economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES } from '@silicon-hegemony/core/game/economyResourceCatalog.js';
 import { getAdjacentTerritories } from '@silicon-hegemony/core/game/mapUtils.js';
 import { buildMapViewMetric } from '@silicon-hegemony/core/game/mapViewMetrics.js';
 import { playerActionDraftSet, territorySelected } from '@silicon-hegemony/core/store/gameSlice.js';
@@ -203,7 +203,10 @@ function TerritoryDetailsContent({ territory, faction, factions, mapMode, entity
                     <MetricCell label={t('resources.food')} value={formatNumber(storage[RESOURCE_TYPES.FOOD] ?? 0)} tone={resourceShortages[RESOURCE_TYPES.FOOD] ? 'warning' : 'default'} />
                     <MetricCell label={t('resources.power')} value={formatNumber(storage[RESOURCE_TYPES.POWER] ?? 0)} tone={resourceShortages[RESOURCE_TYPES.POWER] ? 'warning' : 'default'} />
                     <MetricCell label={t('resources.fuel')} value={formatNumber(storage[RESOURCE_TYPES.FUEL] ?? 0)} tone={resourceShortages[RESOURCE_TYPES.FUEL] ? 'warning' : 'default'} />
-                    <MetricCell label={t('resources.ammunition')} value={formatNumber(storage[RESOURCE_TYPES.AMMUNITION] ?? 0)} tone={resourceShortages[RESOURCE_TYPES.AMMUNITION] ? 'warning' : 'default'} />
+                    {AMMUNITION_RESOURCE_TYPES.map(key => (
+                        <MetricCell key={key} label={t('resources.' + key)} value={formatNumber(storage[key] ?? 0)}
+                            tone={resourceShortages[key] ? 'warning' : 'default'} />
+                    ))}
                     <MetricCell label={t('resources.industrial_materials')} value={formatNumber(storage[RESOURCE_TYPES.INDUSTRIAL_MATERIALS] ?? 0)} tone={resourceShortages[RESOURCE_TYPES.INDUSTRIAL_MATERIALS] ? 'warning' : 'default'} />
                     <MetricCell label={t('resources.compute')} value={formatNumber(storage[RESOURCE_TYPES.COMPUTE] ?? 0)} tone={resourceShortages[RESOURCE_TYPES.COMPUTE] ? 'warning' : 'default'} />
                 </InspectorSection>
