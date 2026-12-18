@@ -1,3 +1,4 @@
+import { getUnitProductionResearch } from '../../eras/unitProductionResearch.js';
 import { querySovereigntyAtPlane } from '../../sovereignty/sovereigntyField.js';
 import {
     cloneWorldSitesForMutation,
@@ -152,11 +153,11 @@ export function dispatchSandboxPioneerCity(sim, state, factionId, targetX, targe
         }
     }
 
-    if (chargeCost && faction) {
-        faction.money = Math.max(0, Math.round((Number(faction.money) || 0) - FOUND_CITY_MONEY_COST));
-    }
-
+    // Reusing an existing pioneer is a mission, not recruitment. Gate only a
+    // newly minted pioneer, before charging for the settlement order.
     if (pioneerIdx < 0) {
+        const license = getUnitProductionResearch(faction, 'pioneer');
+        if (!license.ok) return license;
         pioneerIdx = sim.spawnUnit({
             factionId,
             role: BATTLEFIELD_ROLES.PIONEER,
@@ -170,6 +171,10 @@ export function dispatchSandboxPioneerCity(sim, state, factionId, targetX, targe
     }
     if (pioneerIdx < 0) {
         return { ok: false, error: '当前战场活体单位已达上限，无法新派工兵' };
+    }
+
+    if (chargeCost && faction) {
+        faction.money = Math.max(0, Math.round((Number(faction.money) || 0) - FOUND_CITY_MONEY_COST));
     }
 
     const mission = {

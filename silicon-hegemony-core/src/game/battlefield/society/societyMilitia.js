@@ -7,7 +7,7 @@ import {
     UNIT_INTENT_KINDS,
     UNIT_ORDER_MODES,
 } from '../battlefieldCatalog.js';
-import { getEraRoleSpec, getFactionEraIndex, isRoleUnlockedForEra } from '../../eraCatalog.js';
+import { getEraRoleSpec, getFactionEraIndex } from '../../eraCatalog.js';
 import { normalizeAngle, steerUnitToward } from './societyLocalMovement.js';
 import { unitSupplyGoal } from '../logistics/unitSupplyTrips.js';
 import { isSharingSupply } from '../logistics/unitSupplySharing.js';
@@ -21,11 +21,16 @@ import { queueOrApplyMutation } from './societyMutations.js';
 import { IMPACT_KINDS } from '../projectilePool.js';
 import { clampToPassablePlanePoint } from '../continuousPathfinding.js';
 import { canAssistFieldCoverNow, stepUnitAssistFieldCoverBuild } from '../fieldCoverConstruction.js';
-import { canEquipMilitiaAt } from './militiaEquipment.js';
+import { hasUnitProductionResearch } from '../../eras/unitProductionResearch.js';
+import { canIssueMilitiaKitAt, REGULAR_RECRUIT_ROLES } from './militiaEquipment.js';
 import { BACKPEDAL_MAX_METRES_PER_SECOND, turnInfantryTowardAttack } from '../simulation/infantryAttackFacing.js';
 import { getMeleeContactReachPlane } from '../meleeReach.js';
 
 const REGULAR_UPGRADE_COST_INFANTRY = 85;
+const REGULAR_SPECIALIZATION_COST = Object.freeze({
+    [BATTLEFIELD_ROLES.ARCHER]: 10, [BATTLEFIELD_ROLES.VANGUARD]: 15,
+    [BATTLEFIELD_ROLES.ROCKET_TROOPER]: 15, [BATTLEFIELD_ROLES.MG_TROOPER]: 20,
+});
 
 const REGULAR_UPGRADE_MIN_TREASURY = 240;
 
@@ -432,6 +437,7 @@ export function stepSocietyMilitia(frame, unit) {
     if (
         canCheckConversion
         && curPromoted < maxPromoteBatch
+        && REGULAR_RECRUIT_ROLES.some(role => hasUnitProductionResearch(faction, role))
         && sim.taskState[i] !== SOCIETY_TASK_STATES.MILITIA_UPGRADE_REGULAR
         && factionMoney - (faction?.reservedMoney ?? 0) >= REGULAR_UPGRADE_MIN_TREASURY
         && counts.militia - counts.promoting > minMilitiaReserve
@@ -439,7 +445,7 @@ export function stepSocietyMilitia(frame, unit) {
         && (hasBarracksOrArmory || factionMoney >= 420)
     ) {
         const camp = findNearestSite(operationalSites, ux, uy, KINDS_MILITIA_CAMP);
-        if (camp && canEquipMilitiaAt(state, fid, camp, atWarMilitia)) {
+        if (camp && canIssueMilitiaKitAt(state, fid, camp, atWarMilitia)) {
             promotedCountThisTick.set(fid, curPromoted + 1);
             counts.promoting++;
             sim.taskTargetSiteId[i] = camp.id;
@@ -458,21 +464,23 @@ export function stepSocietyMilitia(frame, unit) {
             ? distanceToSiteEdge(camp, sim.x[i], sim.y[i])
             : computeWorldDistBetweenPlane(sim.x[i], sim.y[i], sim.goalX[i], sim.goalY[i]);
         if (distW <= reachW) {
-            let nextRole = BATTLEFIELD_ROLES.RIFLEMAN;
-            let cost = REGULAR_UPGRADE_COST_INFANTRY;
-            if (isRoleUnlockedForEra(BATTLEFIELD_ROLES.ROCKET_TROOPER, factionEra) && (counts.rocket || 0) < Math.max(3, Math.floor(counts.regular * 0.16))) {
+            let nextRole = REGULAR_RECRUIT_ROLES.find(role => hasUnitProductionResearch(faction, role));
+
+            if (hasUnitProductionResearch(faction, BATTLEFIELD_ROLES.ROCKET_TROOPER) && (counts.rocket || 0) < Math.max(3, Math.floor(counts.regular * 0.16))) {
                 nextRole = BATTLEFIELD_ROLES.ROCKET_TROOPER;
-                cost = REGULAR_UPGRADE_COST_INFANTRY + 15;
-            } else if (isRoleUnlockedForEra(BATTLEFIELD_ROLES.ARCHER, factionEra) && (counts.archer || 0) < Math.max(3, Math.floor(counts.regular * 0.14))) {
+            } else if (hasUnitProductionResearch(faction, BATTLEFIELD_ROLES.ARCHER) && (counts.archer || 0) < Math.max(3, Math.floor(counts.regular * 0.14))) {
                 nextRole = BATTLEFIELD_ROLES.ARCHER;
-                cost = REGULAR_UPGRADE_COST_INFANTRY + 10;
-            } else if (isRoleUnlockedForEra(BATTLEFIELD_ROLES.VANGUARD, factionEra) && (counts.vanguard || 0) < Math.max(2, Math.floor(counts.regular * 0.11))) {
+            } else if (hasUnitProductionResearch(faction, BATTLEFIELD_ROLES.VANGUARD) && (counts.vanguard || 0) < Math.max(2, Math.floor(counts.regular * 0.11))) {
                 nextRole = BATTLEFIELD_ROLES.VANGUARD;
-                cost = REGULAR_UPGRADE_COST_INFANTRY + 15;
-            } else if (isRoleUnlockedForEra(BATTLEFIELD_ROLES.MG_TROOPER, factionEra) && ((counts.mg || 0) < Math.max(3, Math.floor(counts.regular * 0.14)) || sim._nextRand() < 0.18)) {
+            } else if (hasUnitProductionResearch(faction, BATTLEFIELD_ROLES.MG_TROOPER) && ((counts.mg || 0) < Math.max(3, Math.floor(counts.regular * 0.14)) || sim._nextRand() < 0.18)) {
                 nextRole = BATTLEFIELD_ROLES.MG_TROOPER;
-                cost = REGULAR_UPGRADE_COST_INFANTRY + 20;
             }
+            if (nextRole == null) {
+                sim.taskState[i] = SOCIETY_TASK_STATES.IDLE;
+                sim.taskTargetSiteId[i] = null;
+                return;
+            }
+            const cost = REGULAR_UPGRADE_COST_INFANTRY + (REGULAR_SPECIALIZATION_COST[nextRole] ?? 0);
             queueOrApplyMutation(sim, state, { type: 'commission_militia', factionId: fid,
                 unitIndex: i, unitUid: sim.unitUid[i], siteId: camp?.id, role: nextRole, cost }, deferStateWrites);
         }

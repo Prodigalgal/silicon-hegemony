@@ -4,6 +4,7 @@ import { FREIGHT_RESOURCE_TYPES, RESOURCE_TYPE_VALUES } from '../../game/economy
 import { INDUSTRY_SITE_PROFILES } from '../../game/industryCatalog.js';
 import { FORMATION_AP_COSTS } from '../../game/formations/formationApRules.js';
 import { FORMATION_BRANCH_PROFILES, isFormationUnlockedInEra } from '../../game/formations/formationCatalog.js';
+import { hasUnitProductionResearch, listUnitProductionPlans } from '../../game/eras/unitProductionResearch.js';
 import { getFactionEraIndex } from '../../game/eras/eraIndex.js';
 import { isPixelFormationProfile } from '../../game/formations/pixelFormationRules.js';
 
@@ -118,6 +119,9 @@ export function buildAiDecisionRules(language, { pixelSandbox = false, strategic
             },
             equipmentKinds: PIXEL_PROFILES.filter(profile => isFormationUnlockedInEra(profile, getFactionEraIndex(faction)))
                 .map(profile => profile.id),
+            unitProductionResearch: listUnitProductionPlans(getFactionEraIndex(faction)).map(plan => ({
+                key: plan.productionKey, researchId: plan.id, researched: hasUnitProductionResearch(faction, plan.productionKey),
+            })),
             goalKinds: ['build_structures', 'fortify_region', 'demolish_structures', 'production_target',
                 'hold_region', 'patrol_region', 'restore_settlement', 'stockpile_target', 'assault_region', 'withdraw_region',
                 'found_settlement', 'equipment_target', 'connect_rail', 'air_patrol_region', 'naval_patrol_region', 'recon_region'],
