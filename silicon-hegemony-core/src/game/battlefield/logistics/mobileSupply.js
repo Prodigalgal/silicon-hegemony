@@ -6,6 +6,7 @@ import { hasClearLandLine } from '../continuousPathfinding.js';
 import { offsetInPlane, planeHeading } from '../navigation/planarCourse.js';
 import { firstSiteAlongRoute } from '../navigation/siteNavigation.js';
 import { workRouteMetres } from './workSupplyArea.js';
+import { ammunitionIn, currentFieldPayload, takeFieldUnits, unitAmmunitionResource } from './fieldAmmunition.js';
 import { isSurfaceSupply } from './surfaceSupplyStop.js';
 
 // Discover a nearby stop, then walk to the edge of the vehicle. These distances
@@ -22,6 +23,11 @@ function open(c) {
 export function indexSupplyStops(sim) {
     sim._supplyStops.clear();
     for (const c of sim.convoys) if (open(c)) sim._supplyStops.set(c.id, c);
+}
+
+function eligibleLoad(sim, i, convoy) {
+    const kind = unitAmmunitionResource(sim.role[i], sim.unitEra[i]);
+    return ammunitionIn(currentFieldPayload(convoy), kind) >= 1;
 }
 
 function radius(sim, i, c) {
@@ -50,7 +56,7 @@ function findStop(sim, state, i, engaged, prior) {
         limit = Math.min(limit, movementDistanceMetres(prior.x - sim.x[i], prior.y - sim.y[i]));
     }
     for (const c of sim._supplyStops.values()) {
-        if (c.factionId !== owner) continue;
+        if (c.factionId !== owner || !eligibleLoad(sim, i, c)) continue;
         const distance = distanceToStop(sim, i, c);
         const near = withinReach(sim, state, i, c, distance);
         if (!near && (distance > limit || (sim.ammo[i] > 0 && (engaged || sim.ammo[i] > sim.maxAmmo[i] * 0.5)))) continue;
@@ -76,7 +82,7 @@ export function mobileSupplyGoal(sim, state, i, engaged, prior) {
         sim.supplyTrips.set(i, trip);
     }
     const c = sim._supplyStops.get(trip.convoyId);
-    if (!c || c.factionId !== sim.factionIds[sim.factionIdx[i]]) {
+    if (!c || c.factionId !== sim.factionIds[sim.factionIdx[i]] || !eligibleLoad(sim, i, c)) {
         sim.supplyTrips.delete(i);
         return null;
     }
@@ -119,9 +125,9 @@ export function collectMobileSupplies(sim, state) {
     for (const [c, units] of queues) {
         units.sort((a, b) => sim.ammo[a] / sim.maxAmmo[a] - sim.ammo[b] / sim.maxAmmo[b]);
         for (const i of units) {
-            const amount = Math.min(BATCH_SIZE, Math.floor(c.ammoPayload), sim.maxAmmo[i] - sim.ammo[i]);
-            if (!amount) break;
-            c.ammoPayload -= amount;
+            const kind = unitAmmunitionResource(sim.role[i], sim.unitEra[i]);
+            const amount = takeFieldUnits(c, kind, Math.min(BATCH_SIZE, sim.maxAmmo[i] - sim.ammo[i]));
+            if (!amount) continue;
             c.lastPickupAtSec = now;
             sim.summaryRevision++;
             sim.ammo[i] += amount;

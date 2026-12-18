@@ -1,7 +1,7 @@
 import { civicRationPickupPenalty } from './civilianFoodRelief.js';
 import { isCivicWarehouseRoadJob } from './civicWarehouseHandoff.js';
 import { areFactionsAllied } from '../../diplomacySystem.js';
-import { FREIGHT_RESOURCE_TYPES, RESOURCE_TYPES, resolveUnreservedStorageCap } from '../../economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, FREIGHT_RESOURCE_TYPES, RESOURCE_TYPES, isAmmunitionResource, resolveUnreservedStorageCap } from '../../economyResourceCatalog.js';
 import { indexAdmissionHold } from '../simulation/medicalAdmissionCommitments.js';
 import { essentialReserve } from '../../civilianProvisionPolicy.js';
 import { getAllowedConvoyModesForEra, getFactionEraIndex } from '../../eraCatalog.js';
@@ -9,6 +9,7 @@ import { querySovereigntyAtPlane } from '../../sovereignty/sovereigntyField.js';
 import { WORLD_SITE_KINDS } from '../../sovereignty/worldSiteCatalog.js';
 import { MATERIALS, WORK_MATERIAL_UNITS } from '../society/workMaterialLedger.js';
 import { collectFactionCities, collectOperationalDocks } from './logisticsFacilities.js';
+import { ammunitionTotal, packAmmunition } from './fieldAmmunition.js';
 import { collectRoadCargoWarehouses } from './roadCargoWarehouses.js';
 import { canSpendSettlementCargo, getHeldSettlementCargo, getOperationalSettlementWarehouse, getSettlementCargoEndpoint,
     spendSettlementCargo } from './settlementCargo.js';
@@ -18,14 +19,15 @@ import { freightLegEtaSec, roughSupplyEtaSec } from './settlementSupplyForecast.
 import { liveFreightArrivals } from './civicFreightForecast.js';
 
 
-const { FOOD, FUEL, AMMUNITION } = RESOURCE_TYPES;
+const { FOOD, FUEL } = RESOURCE_TYPES;
 const ROUTE_RETRY_DELAY_SEC = 12;
 const CARGO_CAPACITY = {
-    road: { [FOOD]: 16, [FUEL]: 18, [AMMUNITION]: 20 },
-    rail: { [FOOD]: 26, [FUEL]: 30, [AMMUNITION]: 34 },
-    air: { [FOOD]: 22, [FUEL]: 22, [AMMUNITION]: 28 },
-    sea: { [FOOD]: 38, [FUEL]: 46, [AMMUNITION]: 42 },
+    road: { [FOOD]: 16, [FUEL]: 18 },
+    rail: { [FOOD]: 26, [FUEL]: 30 },
+    air: { [FOOD]: 22, [FUEL]: 22 },
+    sea: { [FOOD]: 38, [FUEL]: 46 },
 };
+const AMMO_CAPACITY = { road: 20, rail: 34, air: 28, sea: 42 };
 const BULK_CAPACITY = { road: 24, rail: 40, air: 18, sea: 58 };
 const CIVIC_ROAD_FUEL = 1;
 const CIVIC_ROAD_GOODS = new Set([
@@ -78,7 +80,7 @@ export function civicRoadDepartureFuel(state, era, resource) {
 }
 
 export function settlementFreightCapacity(mode, resource) {
-    return CARGO_CAPACITY[mode]?.[resource] ?? BULK_CAPACITY[mode] ?? 0;
+    return isAmmunitionResource(resource) ? AMMO_CAPACITY[mode] ?? 0 : CARGO_CAPACITY[mode]?.[resource] ?? BULK_CAPACITY[mode] ?? 0;
 }
 
 export function availableSettlementFreight(state, settlement, resource, keepReserve = true, mixedCargo = false, careHold = null) {
@@ -92,7 +94,10 @@ export function availableSettlementFreight(state, settlement, resource, keepRese
 function loadCargo(state, source, destination, mode, scale, resource, amountLimit, incoming, {
     keepReserve, heldCargo, routeQuote, careHold, loadFuel = 0,
 }) {
-    const capacity = resource ? { [resource]: settlementFreightCapacity(mode, resource) } : CARGO_CAPACITY[mode];
+    const ammoSlots = AMMO_CAPACITY[mode] ?? 0;
+    const capacity = resource ? { [resource]: settlementFreightCapacity(mode, resource) }
+        : { ...CARGO_CAPACITY[mode], ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(kind => [kind, ammoSlots])) };
+    const availableBins = {};
     const cargo = {};
     let total = 0;
     let base = 0;
@@ -103,10 +108,21 @@ function loadCargo(state, source, destination, mode, scale, resource, amountLimi
         const cap = resolveUnreservedStorageCap(cargoResource, destination.settlement, destination.territory);
         const headroom = cap - (destination.settlement.storage[cargoResource] ?? 0) - (incoming[cargoResource] ?? 0);
         const amount = Math.floor(Math.min(baseAmount * scale, available, headroom, amountLimit - total));
+        if (!resource && isAmmunitionResource(cargoResource)) {
+            availableBins[cargoResource] = Math.max(0, amount);
+            continue;
+        }
         base += baseAmount;
         if (amount <= 0) continue;
         cargo[cargoResource] = amount;
         total += amount;
+    }
+    if (!resource) {
+        // A mixed truck has one ammo allowance shared by the distinct stock cards.
+        const packed = packAmmunition(availableBins, Math.min(ammoSlots * scale, amountLimit - total));
+        Object.assign(cargo, packed);
+        total += ammunitionTotal(packed);
+        base += ammoSlots;
     }
     return { cargo, total, loadScale: total / base };
 }
@@ -298,7 +314,7 @@ export function dispatchSettlementSupplyOrder(sim, state, factionId, {
             cargoScale:next?(firstCargo[FOOD]+next.cargo[FOOD])/settlementFreightCapacity('road',FOOD):loadScale,
             routeQuote,
             ignoreRunwayCooldown: routeQuote,
-            cargoKind: (cargo[FOOD] ?? 0) + (cargo[RESOURCE_TYPES.GRAIN] ?? 0) >= total / 2 ? 'grain' : resource === AMMUNITION ? 'ammo' : resource ? 'materials' : 'goods',
+            cargoKind: (cargo[FOOD] ?? 0) + (cargo[RESOURCE_TYPES.GRAIN] ?? 0) >= total / 2 ? 'grain' : isAmmunitionResource(resource) ? 'ammo' : resource ? 'materials' : 'goods',
             purpose: 'transfer',
             shipment: {
                 cargo:firstCargo,

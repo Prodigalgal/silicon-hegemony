@@ -8,6 +8,7 @@ import { siteFootprintDistance } from '../../sovereignty/worldSiteGeometry.js';
 import { canSpendSettlementCargo, getSettlementCargoEndpoint, spendSettlementCargo, storeSettlementCargo } from './settlementCargo.js';
 import { getGroundRepairJob, groundVehicleDamageRatio } from '../simulation/repairDamage.js';
 import { querySovereigntyAtPlane } from '../../sovereignty/sovereigntyField.js';
+import { unitAmmunitionResource } from './fieldAmmunition.js';
 
 export function getVehicleFuelCapacity(role, era) {
     if (era < 2) return 0;
@@ -83,7 +84,7 @@ export function atSupplyBay(sim, i, footprint) {
 
 export function supplyUnitsAtHub(sim, state, { siteId, units }) {
     const site = state.worldSites?.byId?.[siteId];
-    if (site?.status !== 'operational' || site.hp <= 0) return;
+    if (site?.status !== 'operational' || site.decommission || site.hp <= 0) return;
     const endpoint = getSettlementCargoEndpoint(state, site.regionId);
     if (endpoint?.territory.owner !== site.ownerFactionId) return;
     const stock = normalizeResourceStockpile(endpoint.settlement.storage);
@@ -93,9 +94,10 @@ export function supplyUnitsAtHub(sim, state, { siteId, units }) {
         if (!sim.alive[index] || sim.unitUid[index] !== uid || sim.embarkedFerryId[index] >= 0
             || sim.factionIds[sim.factionIdx[index]] !== site.ownerFactionId) continue;
         const ammoCost = unitAmmoCost(role);
-        const ammunition = sim.ammo[index] < sim.maxAmmo[index] && sim.supplyTrips.get(index)?.convoyId == null
+        const resource = unitAmmunitionResource(role, sim.unitEra[index]);
+        const ammunition = resource && sim.ammo[index] < sim.maxAmmo[index] && sim.supplyTrips.get(index)?.convoyId == null
             && atSupplyBay(sim, index, sim._siteIndex.footprintsById.get(siteId))
-            ? Math.min(4, sim.maxAmmo[index] - sim.ammo[index], Math.floor((stock[R.AMMUNITION] + 1e-8) / ammoCost)) : 0;
+            ? Math.min(4, sim.maxAmmo[index] - sim.ammo[index], Math.floor(((stock[resource] ?? 0) + 1e-8) / ammoCost)) : 0;
         const capacity = getVehicleFuelCapacity(role, sim.unitEra[index]);
         const fuel = Math.min(1.5, Math.max(0, capacity - sim.unitFuel[index]), stock[R.FUEL]);
         const isVehicle = capacity > 0 || role === ROLE.ANTI_TANK_GUN || role === ROLE.HOWITZER;
@@ -104,7 +106,7 @@ export function supplyUnitsAtHub(sim, state, { siteId, units }) {
         const needsWorkshop = isVehicle && (groundVehicleDamageRatio(sim, index) >= 0.55 || getGroundRepairJob(sim, index));
         const serviceUnits = needsWorkshop ? 0 : Math.min(isVehicle ? 0.055 : 0.15, damageRatio, stock[repairType] / 2);
         if (ammunition > 0 || fuel > 0 || serviceUnits > 0) {
-            stock[R.AMMUNITION] = Math.max(0, stock[R.AMMUNITION] - ammunition * ammoCost);
+            if (ammunition > 0) stock[resource] = Math.max(0, stock[resource] - ammunition * ammoCost);
             stock[R.FUEL] = Math.max(0, stock[R.FUEL] - fuel);
             stock[repairType] = Math.max(0, stock[repairType] - serviceUnits * 2);
             sim.ammo[index] += ammunition;
