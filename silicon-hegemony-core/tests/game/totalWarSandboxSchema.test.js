@@ -32,7 +32,7 @@ import {
     summarizeTerritoryEntities,
     validateCommandIntentShape,
 } from '../../src/game/totalWarSandboxSchema.js';
-import { RESOURCE_TYPES } from '../../src/game/economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES } from '../../src/game/economyResourceCatalog.js';
 import { PRODUCTION_FOCUS_PRESETS } from '../../src/game/productionFocusSystem.js';
 import { createInitialGameState } from '../../src/game/utils.js';
 import { installMockTerritoryCatalog } from '../helpers/mockTerritoryCatalog.js';
@@ -119,7 +119,7 @@ test('createInitialGameState 会挂载带开局实体和城市 Agent 的 totalWa
     assert.equal(state.totalWarSandbox.settlements.byId[alphaSettlementId].factionId, state.territories.Alpha.owner);
     assert.ok(state.totalWarSandbox.agents.bySettlementId[alphaSettlementId].length > 0);
     assert.ok(state.totalWarSandbox.settlements.byId[alphaSettlementId].storage[RESOURCE_TYPES.POWER] > 0);
-    assert.ok(state.totalWarSandbox.settlements.byId[alphaSettlementId].storage[RESOURCE_TYPES.AMMUNITION] > 0);
+    assert.ok(state.totalWarSandbox.settlements.byId[alphaSettlementId].storage[RESOURCE_TYPES.BULLET_AMMUNITION] > 0);
 
     const summary = summarizeSettlementForTerritory(state.totalWarSandbox, 'Alpha');
     assert.equal(summary.id, alphaSettlementId);
@@ -383,7 +383,7 @@ test('Settlement、CivilianAgent 与 CivilianJob 会规范化并建立索引', (
         [RESOURCE_TYPES.MACHINE_PARTS]: 0,
         [RESOURCE_TYPES.INFANTRY_EQUIPMENT]: 0,
         [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 18,
-        [RESOURCE_TYPES.AMMUNITION]: 0,
+        ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(resource => [resource, 0])),
         [RESOURCE_TYPES.MEDICINE]: 0,
         [RESOURCE_TYPES.CHIPS]: 0,
         [RESOURCE_TYPES.COMPUTE]: 0,

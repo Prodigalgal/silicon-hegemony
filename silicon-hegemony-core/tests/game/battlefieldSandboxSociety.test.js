@@ -179,6 +179,7 @@ test('Living Society: workers fetch warehouse materials to construct & repair bu
     }
 
     // 4. Civilians convert to militias & militias promote to regulars when supplies/money are sufficient
+    state.factions.faction_1.industryResearchIds = ['mod_unit_militia', 'mod_unit_rifleman'];
     state.factions.faction_1.money = Math.max(moneyBeforeSim, 1800);
     for (let s = 0; s < 100; s += 1) {
         sim.advance(0.2, state);

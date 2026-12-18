@@ -190,13 +190,13 @@ test('ASSAULT Mission 会因源地弹药短缺降低攻击方伤害', () => {
     state.territories.Bravo.owner = 'faction_2';
     const sourceSettlement = syncSettlementFaction(state, 'Alpha');
     sourceSettlement.resourceShortages = {
-        [RESOURCE_TYPES.AMMUNITION]: { severity: 1, amount: 12 },
+        [RESOURCE_TYPES.BULLET_AMMUNITION]: { severity: 1, amount: 12 },
     };
     state.totalWarSandbox.economy.bySettlementId[sourceSettlement.id] = {
         settlementId: sourceSettlement.id,
         territoryId: 'Alpha',
         shortages: {
-            [RESOURCE_TYPES.AMMUNITION]: { severity: 1, amount: 12 },
+            [RESOURCE_TYPES.BULLET_AMMUNITION]: { severity: 1, amount: 12 },
         },
     };
     state.totalWarSandbox.entities = indexWorldEntities([
@@ -255,13 +255,13 @@ test('ASSAULT Mission 不会用目标地弹药短缺降低攻击方伤害', () =
     state.territories.Bravo.owner = 'faction_2';
     const targetSettlement = syncSettlementFaction(state, 'Bravo');
     targetSettlement.resourceShortages = {
-        [RESOURCE_TYPES.AMMUNITION]: { severity: 1, amount: 12 },
+        [RESOURCE_TYPES.BULLET_AMMUNITION]: { severity: 1, amount: 12 },
     };
     state.totalWarSandbox.economy.bySettlementId[targetSettlement.id] = {
         settlementId: targetSettlement.id,
         territoryId: 'Bravo',
         shortages: {
-            [RESOURCE_TYPES.AMMUNITION]: { severity: 1, amount: 12 },
+            [RESOURCE_TYPES.BULLET_AMMUNITION]: { severity: 1, amount: 12 },
         },
     };
     state.totalWarSandbox.entities = indexWorldEntities([

@@ -171,7 +171,7 @@ test('只有翻新到蒸汽时代以上的军工建筑才能生产弹药', () =>
             [RESOURCE_TYPES.FUEL]: 200,
             [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 400,
             [RESOURCE_TYPES.METAL]: 400,
-            [RESOURCE_TYPES.AMMUNITION]: 0,
+            [RESOURCE_TYPES.BULLET_AMMUNITION]: 0,
         },
     };
     const territory = {
@@ -192,7 +192,7 @@ test('只有翻新到蒸汽时代以上的军工建筑才能生产弹药', () =>
     const lowSummary = calculateSettlementProductionLineSummary(
         state, settlement, territory, settlement.storage, lowTierLevels, null, 0,
     );
-    const lowAmmo = Number(lowSummary.production?.[RESOURCE_TYPES.AMMUNITION]) || 0;
+    const lowAmmo = Number(lowSummary.production?.[RESOURCE_TYPES.BULLET_AMMUNITION]) || 0;
     assert.equal(lowAmmo, 0, '未翻新的军工建筑不能生产新时代弹药');
 
     const highTierLevels = {
@@ -203,7 +203,7 @@ test('只有翻新到蒸汽时代以上的军工建筑才能生产弹药', () =>
     const highSummary = calculateSettlementProductionLineSummary(
         state, settlement, territory, settlement.storage, highTierLevels, null, 0,
     );
-    const highAmmo = Number(highSummary.production?.[RESOURCE_TYPES.AMMUNITION]) || 0;
+    const highAmmo = Number(highSummary.production?.[RESOURCE_TYPES.BULLET_AMMUNITION]) || 0;
     assert.ok(highAmmo > 0, '翻新到蒸汽时代后的军工建筑应能生产弹药');
 });
 

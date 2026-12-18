@@ -436,7 +436,7 @@ test('庞大军团显著推高粮弹油消耗与超载军费赤字，引发 AP �
     advanceEconomySimulation(state, { nowMs: 2000 });
     const monsterDemand = state.totalWarSandbox.economy.bySettlementId[alphaSid].demand;
     assert.ok(monsterDemand.food > smallDemand.food + 15);
-    assert.ok(monsterDemand.ammunition > smallDemand.ammunition + 10);
+    assert.ok(monsterDemand.bullet_ammunition > smallDemand.bullet_ammunition + 10);
 
     // 2. 经过一次经济结算 Tick：Alpha 严重超载并触发超载军费附加与国库赤字扣除
     state.simulationTimeMs = 12000;

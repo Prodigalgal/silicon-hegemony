@@ -26,7 +26,7 @@ import {
     buildFactionResourceLedger,
     buildSettlementResourceLedger,
 } from '../../src/game/sovereignty/resourceLedger.js';
-import { RESOURCE_TYPES } from '../../src/game/economyResourceCatalog.js';
+import { RESOURCE_TYPE_VALUES } from '../../src/game/economyResourceCatalog.js';
 import { applyGameStateDelta, computeGameStateDelta } from '../../src/services/client/gameStateDelta.js';
 
 function createSovereigntyTestCampaign() {
@@ -171,7 +171,7 @@ test('坐标锚定设施按真实坐标建设，只要该坐标未被覆占就�
     assert.equal(state.worldSites.byId[buildRes.site.id].ownerFactionId, 'faction_1');
 });
 
-test('8 种物资收支明细账本提供完整来源/去向/净速率/短缺影响', () => {
+test('物资收支明细账本提供完整来源/去向/净速率/短缺影响', () => {
     const { engine, state } = createSovereigntyTestCampaign();
     // 推进 1 个经济 tick 生成完整 economy 快照
     let cur = state;
@@ -179,7 +179,7 @@ test('8 种物资收支明细账本提供完整来源/去向/净速率/短缺影
         cur = engine.advanceSimulation(cur, 1000);
     }
 
-    const allResources = Object.values(RESOURCE_TYPES);
+    const allResources = RESOURCE_TYPE_VALUES;
     const factionLedger = buildFactionResourceLedger(cur, 'faction_1');
     assert.ok(factionLedger);
     assert.equal(factionLedger.items.length, allResources.length);

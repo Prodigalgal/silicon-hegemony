@@ -165,6 +165,7 @@ test('Multi-Layer AI Intelligence: homeland defense, personality postures, focus
 
 test('Water Exclusion, Full Role Progression Tree, Legacy Build 3D/Territory Sync & Rigid Mountain Collision', () => {
     const state = createFourFactionSandboxState('COAST-ROLES-MTN-FIX-01');
+    state.factions.faction_1.industryResearchIds = ['mod_unit_rifleman', 'mod_unit_militia', 'mod_unit_pioneer'];
     state.factions.faction_1.money = 3000;
     const raster = getBaseMapRaster(state.campaignMap);
     assert.ok(raster && raster.seaDist && raster.mountainDist && raster.smoothLand);

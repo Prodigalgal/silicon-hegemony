@@ -127,13 +127,14 @@ export function calculateSettlementProductionLineSummary(state, settlement, terr
     const focusWeights = resolveProductionFocusWeights(
         settlement?.productionLineFocus ?? settlement?.productionFocus,
     );
+    const townAmmunitionFallback = state?.pixelSandboxEnabled && eraIndex >= 3 && !levels.military_factory;
+    // A town workshop has only the bullet line, which receives its full capacity.
+    const ammoShares = townAmmunitionFallback ? [1] : ammunitionBudgetShares(eraIndex);
     const productionLineBases = listProductionLineProfilesReadOnly().map((profile) => {
         const ammoIndex = AMMO_WORKSHOP_TYPES.indexOf(profile.id);
         const family = ammoIndex < 0 ? profile.id : PRODUCTION_LINE_TYPES.AMMUNITION_WORKSHOP;
         const capacity = calculateLineSlots(family, settlement, territory, levels, state?.pixelSandboxEnabled, faction, eraIndex);
-        const townFallback = state?.pixelSandboxEnabled && eraIndex >= 3 && !levels.military_factory;
-        const baseSlots = ammoIndex < 0 ? capacity : (townFallback && ammoIndex !== 0 ? 0
-            : capacity * ammunitionBudgetShares(eraIndex)[ammoIndex]);
+        const baseSlots = ammoIndex < 0 ? capacity : capacity * (ammoShares[ammoIndex] ?? 0);
         const priorityWeight = productionObjectives ? Math.max(1, ...Object.keys(profile.outputPerSlot)
             .map(resource => productionObjectives[resource]?.boost ?? 1)) : 1;
         return {

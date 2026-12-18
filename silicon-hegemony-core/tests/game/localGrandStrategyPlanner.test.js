@@ -78,7 +78,7 @@ test('shortage-driven research selects matching civilian and military bottleneck
 
     state.factions.faction_1.technology.completed = [TECHNOLOGY_IDS.DRONE_COORDINATION];
     setSettlementShortages(state, 'Alpha', 'faction_1', {
-        [RESOURCE_TYPES.AMMUNITION]: { severity: 0.9, amount: 11 },
+        [RESOURCE_TYPES.BULLET_AMMUNITION]: { severity: 0.9, amount: 11 },
     });
     assert.equal(selectNextTechnologyForFaction(state.factions.faction_1, state), TECHNOLOGY_IDS.PRECISION_FIRES);
 });
@@ -120,12 +120,12 @@ test('severe resource shortage prefers economy/supply recovery over blind assaul
 
     // Severe power + ammunition shortage -> prefers shortage-relieving BUILD over blind attack.
     setSettlementShortages(state, 'Alpha', 'faction_1', {
-        [RESOURCE_TYPES.AMMUNITION]: { severity: 0.9, amount: 10 },
+        [RESOURCE_TYPES.BULLET_AMMUNITION]: { severity: 0.9, amount: 10 },
         [RESOURCE_TYPES.POWER]: { severity: 0.8, amount: 9 },
     });
     const profile = summarizeFactionShortageProfile(state, 'faction_1');
     assert.equal(profile.severeShortage, true);
-    assert.equal(profile.dominantResource, RESOURCE_TYPES.AMMUNITION);
+    assert.equal(profile.dominantResource, RESOURCE_TYPES.BULLET_AMMUNITION);
     assert.equal(profile.recommendedBuildingType, 'military_factory');
 
     const recoveredIntent = selectLocalRuleCommandIntent('faction_1', state, { responseLanguage: 'zh' });

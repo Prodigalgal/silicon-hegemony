@@ -101,7 +101,7 @@ test('空军基地油弹不足时拒绝起飞，储备充足后按架次整备�
 
     // 先掏空仓库：基地无法整备出击。
     setSettlementStock(state, city.regionId, {
-        [RESOURCE_TYPES.AMMUNITION]: 0,
+        [RESOURCE_TYPES.SHELL_AMMUNITION]: 0,
         [RESOURCE_TYPES.FUEL]: 0,
     });
     const denied = dispatchAirbaseDroneSortie(sim, state, 'faction_1', {
@@ -112,7 +112,7 @@ test('空军基地油弹不足时拒绝起飞，储备充足后按架次整备�
 
     // 补给车把油弹运抵城区仓库后，出击成功。
     setSettlementStock(state, city.regionId, {
-        [RESOURCE_TYPES.AMMUNITION]: 60,
+        [RESOURCE_TYPES.SHELL_AMMUNITION]: 60,
         [RESOURCE_TYPES.FUEL]: 80,
     });
     const stockBefore = { ...readStock(state, city.regionId) };
@@ -143,7 +143,7 @@ test('空军基地油弹不足时拒绝起飞，储备充足后按架次整备�
 
     assert.equal(sim.airSorties.includes(sortie), false, '整备完成后本架次应结束');
     const stockAfter = readStock(state, city.regionId);
-    assert.equal(Number(stockBefore[RESOURCE_TYPES.AMMUNITION]) - Number(stockAfter[RESOURCE_TYPES.AMMUNITION]),
+    assert.equal(Number(stockBefore[RESOURCE_TYPES.SHELL_AMMUNITION]) - Number(stockAfter[RESOURCE_TYPES.SHELL_AMMUNITION]),
         cost.ammunition, '返场整备应从仓库领取弹药');
     assert.equal(Number(stockBefore[RESOURCE_TYPES.FUEL]) - Number(stockAfter[RESOURCE_TYPES.FUEL]),
         cost.fuel, '返场整备应从仓库领取燃油');

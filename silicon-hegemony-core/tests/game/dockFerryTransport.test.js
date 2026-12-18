@@ -492,6 +492,7 @@ test('2. 码头完工后全链路实景跨岛轮渡：士兵登船渡海登陆 +
     assert.equal(sawFerryReturning, true, '卸兵完成后空载轮渡应自动返航原码头');
 
     // === B. 工兵乘轮渡跨海到东岛荒野拓建新主城 ===
+    state.factions.faction_1.industryResearchIds = ['prim_unit_pioneer'];
     const pioRes = dispatchSandboxPioneerCity(sim, state, 'faction_1', 0.64, 0.36);
     assert.equal(pioRes.ok, true, `完工码头后工兵跨岛拓城应批准，实际=${pioRes.error}`);
     assert.equal(pioRes.viaFerry, true);
