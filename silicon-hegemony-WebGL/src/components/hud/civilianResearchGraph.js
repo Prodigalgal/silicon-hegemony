@@ -290,6 +290,8 @@ export function describeFullDomainResearchGraph(catalog = [], options = {}) {
             byId: allById,
             resolveName,
             language,
+            eraLocked: node.availabilityReason === 'era_locked',
+            requiredEraLabel: node.minimumEraIndex === 3 ? (language === 'en' ? 'Modern' : '现代') : null,
         });
         node.status = lock.status;
         node.lock = lock;

@@ -47,6 +47,7 @@ import { MISSION_TYPES } from '../../game/totalWarSandboxSchema.js';
 import { ensureBattlefieldSimulation } from '../../game/battlefield/battlefieldRegistry.js';
 import { executeStrategicDirective } from '../../game/battlefield/doctrine/strategicDirectives.js';
 import { applyCivilFactoryDispatch } from '../../game/civilFactoryDispatch.js';
+import { useMapSmokeItem } from '../../game/mapSmokeItem.js';
 import { applyCivicTradePolicy } from '../../game/civicTradePolicy.js';
 import { CIVILIAN_TECH_IDS } from '../../game/technologyCatalog.js';
 import { selectResearchTechnology } from '../../game/technologySystem.js';
@@ -132,6 +133,7 @@ export function submitPlayerDirectActions(state, factionId, directActions = [], 
       || actionType === ACTION_TYPES.SANDBOX_BUILD_VEHICLE
       || actionType === ACTION_TYPES.SANDBOX_SELECT_ERA_PLAN
       || actionType === ACTION_TYPES.SANDBOX_SELECT_CIVILIAN_TECH
+      || actionType === ACTION_TYPES.SANDBOX_USE_SMOKE_ITEM
       || actionType === ACTION_TYPES.SANDBOX_SET_CIVIL_FACTORY_MODE
       || actionType === ACTION_TYPES.SANDBOX_SET_CIVIC_TRADE
       || actionType === ACTION_TYPES.SANDBOX_CIVIC_SHUTTLE
@@ -413,6 +415,10 @@ export function submitPlayerDirectActions(state, factionId, directActions = [], 
       if (res.ok) state.battlefieldSummary=sim.buildSummarySnapshot();
       result=res.ok?{ok:true,directOp:{type:actionType,shuttleId:res.id,deduplicated:res.deduplicated===true}}
         :{ok:false,errors:[res.error]};
+    } else if (actionType === ACTION_TYPES.SANDBOX_USE_SMOKE_ITEM) {
+      const res = useMapSmokeItem(state, factionId, item.directAction);
+      result = res.ok ? { ok: true, directOp: { type: actionType, territoryId: res.territoryId, revision: res.revision } }
+        : { ok: false, errors: [res.reason] };
     } else if (actionType===ACTION_TYPES.SANDBOX_SET_CIVIC_TRADE) {
       const res=applyCivicTradePolicy(state,factionId,item.directAction);
       result=res.ok?{ok:true,directOp:{type:actionType,targetFactionId:res.targetFactionId,mode:res.mode,revision:res.revision}}

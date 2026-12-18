@@ -14,6 +14,8 @@ import {
   resolveEconomyModifiers,
   resolveRecruitGeneralCost,
 } from '../game/unifiedModifiers.js';
+import { getTechnologyProfile } from '../game/technologyCatalog.js';
+import { getTechnologyAvailability } from '../game/technologySystem.js';
 import { actionValidationRules } from '../game/actionValidation.js';
 import { getAdjacentTerritories, getFocusedTheaterTerritorySet } from '../game/mapUtils.js';
 import { isRetiredGroundAction, PIXEL_GROUND_FORMATION_ERROR } from '../game/formations/pixelFormationRules.js';
@@ -290,6 +292,17 @@ export function validateRealtimeAction(state, factionId, action) {
   const paramError = validator ? validator(action, state) : `未知 action type: ${action.type}`;
   if (paramError) {
     return { ok: false, reason: paramError };
+  }
+
+  // Era-bound item research must not reserve an action point or enter the queue while locked.
+  if (action.type === ACTION_TYPES.RESEARCH_TECHNOLOGY) {
+    const id = action.technology_id ?? action.technologyId;
+    if (getTechnologyProfile(id)?.minimumEraIndex != null) {
+      const gate = getTechnologyAvailability(faction, id, state);
+      if (!gate.available || faction.technology?.researching) {
+        return { ok: false, reason: gate.reason === 'era_locked' ? '须先进入现代时代。' : '该研究已完成或科研位正忙。' };
+      }
+    }
   }
 
   const theaterValidation = validateTheaterScope(state, action);

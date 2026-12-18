@@ -232,6 +232,8 @@ export default {
     'technology.integrated_air_defense.description': '将防空阵地、雷达和算力连成区域网络，准备反导体系。',
     'technology.strategic_deterrence_protocol.name': '战略威慑协议',
     'technology.strategic_deterrence_protocol.description': '让导弹库存、预警、拦截和升级风险成为可管理体系。',
+    'technology.smoke_projection.name': '烟幕投影',
+    'technology.smoke_projection.description': '进入现代时代后可研究。完成后可使用烟雾弹，在己方地区中心短暂遮挡地图。',
     'technology.crisis_diplomacy.name': '危机外交',
     'technology.crisis_diplomacy.description': '在战争边缘管理停火、联盟和降级通道。',
     'online.title': 'Silicon Hegemony - 在线对战',

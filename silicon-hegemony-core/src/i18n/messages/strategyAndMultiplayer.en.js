@@ -232,6 +232,8 @@ export default {
     'technology.integrated_air_defense.description': 'Link air-defense sites, radar, and compute into a regional network.',
     'technology.strategic_deterrence_protocol.name': 'Strategic Deterrence Protocol',
     'technology.strategic_deterrence_protocol.description': 'Make missile stockpiles, warning, interception, and escalation risk manageable.',
+    'technology.smoke_projection.name': 'Smoke Projection',
+    'technology.smoke_projection.description': 'Unlocks a rechargeable smoke item that briefly obscures the map at a friendly region center. Requires the Modern era.',
     'technology.crisis_diplomacy.name': 'Crisis Diplomacy',
     'technology.crisis_diplomacy.description': 'Manage ceasefires, alliances, and de-escalation channels near the edge of war.',
     'online.title': 'Silicon Hegemony - Online',

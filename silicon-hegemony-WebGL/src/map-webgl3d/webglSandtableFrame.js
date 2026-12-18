@@ -7,9 +7,7 @@ import { makeCivicAudioObserverProjection } from './civicAudioLiveSource.js';
 import { AmbientPresentation, readPresentationProfile } from './ambientPresentation.js';
 import { getStrategicTheme } from '@silicon-hegemony/core/strategic/strategicMapThemes.js';
 import { isFormationEntity, isPhysicalStrategicUnit } from '@silicon-hegemony/core/game/formations/formationCatalog.js';
-import { getVisibleTerritoryIds } from '@silicon-hegemony/core/game/mapUtils.js';
-import { getAlliedFactionIds } from '@silicon-hegemony/core/game/diplomacySystem.js';
-import { computeFactionIntelSuppression } from '@silicon-hegemony/core/game/cognitiveWarfare.js';
+import { projectVisibleMapRegions } from '@silicon-hegemony/core/game/mapRegionVisibility.js';
 import { getBattlefieldSimulation } from '@silicon-hegemony/core/game/battlefield/battlefieldRegistry.js';
 import { sampleBattlefieldPresentation } from '@silicon-hegemony/core/game/battlefield/simulation/battlefieldPresentationReplica.js';
 import { renderWebglOverlayFrame } from './WebglOverlayCanvas.js';
@@ -205,6 +203,7 @@ export function renderFrame(runtime, elapsedSec, dt, actionSec = dt) {
     let visibleTerritoryIds = null;
     let visibleTileIds = null;
     if (runtime.state.fogOfWarEnabled && humanFaction?.id) {
+        const coalitionTarget = runtime.state.data?.coalitionTarget || null;
         const simBucket = Math.floor((Number.isFinite(simNow) ? simNow : 0) / 2000);
         const ownerRev = hasTacticalTiles ? (Number(tacticalTiles?.ownerRevision ?? tacticalTiles?.revision) || 0) : -1;
         const fogCache = runtime._fogCache;
@@ -214,6 +213,7 @@ export function renderFrame(runtime, elapsedSec, dt, actionSec = dt) {
             && fogCache.territoriesRef === territories
             && fogCache.factionsRef === factions
             && fogCache.tiesRef === runtime.state.data?.diplomaticTies
+            && fogCache.coalitionTarget === coalitionTarget
             && fogCache.diploRef === sandbox?.diplomacy
             && fogCache.cogRef === sandbox?.cognitiveOps
             && fogCache.simBucket === simBucket
@@ -227,27 +227,17 @@ export function renderFrame(runtime, elapsedSec, dt, actionSec = dt) {
                 territories,
                 totalWarSandbox: sandbox,
                 diplomaticTies: runtime.state.data?.diplomaticTies || {},
-                coalitionTarget: runtime.state.data?.coalitionTarget || null,
+                coalitionTarget,
                 simulationTimeMs: Number(runtime.state.data?.simulationTimeMs) || 0,
             };
-            const intelStatus = computeFactionIntelSuppression(fullStateCtx, humanFaction.id);
-            visibleTerritoryIds = getVisibleTerritoryIds(
-                humanFaction.id,
-                territories,
-                Array.isArray(humanFaction.scouted_territories) ? humanFaction.scouted_territories : [],
-                { maxHops: intelStatus.effectiveVisibilityHops },
-            );
-            // 军事同盟共享战区侦察视野
-            const allies = getAlliedFactionIds(fullStateCtx, humanFaction.id);
-            allies.forEach((allyId) => {
-                const allyVis = getVisibleTerritoryIds(allyId, territories, [], { maxHops: Math.max(1, intelStatus.effectiveVisibilityHops - 1) });
-                allyVis.forEach((tid) => visibleTerritoryIds.add(tid));
-            });
+            const regionVisibility = projectVisibleMapRegions(fullStateCtx, humanFaction);
+            visibleTerritoryIds = regionVisibility.visibleTerritoryIds;
+            const { allies, effectiveVisibilityHops } = regionVisibility;
 
             if (hasTacticalTiles && campaignMap?.tileAdjacencyById) {
                 const friendlySet = new Set([humanFaction.id, ...allies]);
                 const scoutedSet = new Set(Array.isArray(humanFaction.scouted_territories) ? humanFaction.scouted_territories : []);
-                const maxTileHops = Math.max(2, (intelStatus.effectiveVisibilityHops || 1) * 2);
+                const maxTileHops = Math.max(2, (effectiveVisibilityHops || 1) * 2);
                 const seenTiles = new Set();
                 const queue = [];
                 const ownerByTileId = tacticalTiles.ownerByTileId;
@@ -289,6 +279,7 @@ export function renderFrame(runtime, elapsedSec, dt, actionSec = dt) {
                 territoriesRef: territories,
                 factionsRef: factions,
                 tiesRef: runtime.state.data?.diplomaticTies,
+                coalitionTarget,
                 diploRef: sandbox?.diplomacy,
                 cogRef: sandbox?.cognitiveOps,
                 simBucket,
