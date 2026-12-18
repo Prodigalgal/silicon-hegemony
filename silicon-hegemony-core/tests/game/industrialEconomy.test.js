@@ -101,6 +101,10 @@ test('施工受物资和工时双重限制，坦克出厂后等齐三名实体�
     const loadedStock = getSettlementCargoEndpoint(state, factory.regionId).settlement.storage;
     const materials = GROUND_EQUIPMENT_PROFILES.tank.materials;
     Object.assign(loadedStock, Object.fromEntries(Object.keys(materials).map((type) => [type, 100])));
+    const locked = sim.buildTransportVehicle(state, BLUE, 'tank', { siteId: factory.id });
+    assert.equal(locked.reason, 'unit_research_required');
+    assert.equal(loadedStock.metal, 100);
+    faction.industryResearchIds.push('mod_unit_tank');
     loadedStock.machine_parts = 0;
     assert.equal(sim.buildTransportVehicle(state, BLUE, 'tank', { siteId: factory.id }).ok, false);
     assert.equal(loadedStock.metal, 100);

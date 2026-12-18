@@ -1,3 +1,4 @@
+import { getUnitProductionResearch } from '../../eras/unitProductionResearch.js';
 import { RESOURCE_TYPES as R } from '../../economyResourceCatalog.js';
 import { getFactionEraIndex } from '../../eraCatalog.js';
 import { getIndustryResearchStatus, INDUSTRY_SITE_KINDS as INDUSTRY } from '../../industryCatalog.js';
@@ -37,6 +38,8 @@ export function queueGroundEquipmentProduction(sim, state, factionId, mode, coun
     const faction = state.factions?.[factionId];
     const era = getFactionEraIndex(faction, 3);
     if (!faction || era < profile.minEra) return { ok: false, error: `当前时代尚未解锁${profile.zh}。` };
+    const authorization = getUnitProductionResearch(faction, mode);
+    if (!authorization.ok) return authorization;
     const license = getIndustryResearchStatus(faction, profile.kind, era);
     if (!license.unlocked) return { ok: false, error: `尚未完成${profile.zh}制造科研。` };
     const site = findOperationalFactory(state, factionId, profile.kind, { siteId });

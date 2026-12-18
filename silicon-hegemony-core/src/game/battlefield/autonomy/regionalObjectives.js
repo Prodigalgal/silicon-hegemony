@@ -1,3 +1,4 @@
+import { getUnitProductionResearch } from '../../eras/unitProductionResearch.js';
 import { isAtWar } from '../../diplomacySystem.js';
 import { getFactionEraIndex, isSiteKindUnlockedForEra } from '../../eraCatalog.js';
 import { getIndustryResearchStatus } from '../../industryCatalog.js';
@@ -78,6 +79,10 @@ export function readRegionalObjective(sim, state, factionId, command) {
         if ((ground && era < ground.minEra) || (profile && !isFormationUnlockedInEra(profile, era))
             || (TRANSPORT_MODES.includes(equipmentKind) && !getTransportVehicleProfile(equipmentKind, era))) {
             return BLOCK('当前时代尚未解锁该装备。');
+        }
+        if (ground || profile) {
+            const license = getUnitProductionResearch(faction, equipmentKind);
+            if (!license.ok) return BLOCK(license.error);
         }
         if (ground && !getIndustryResearchStatus(faction, ground.kind, era).unlocked) return BLOCK('尚未完成该装备的前置研究。');
         details = { equipmentKind, count, completedCount: 0, pendingCount: 0 };

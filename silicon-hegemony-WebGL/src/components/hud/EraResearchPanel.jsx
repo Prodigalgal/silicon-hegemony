@@ -14,7 +14,7 @@ import {
     ERA_ADVANCE_PLAN_COUNT,
     ERA_AHEAD_RESEARCH_EFFICIENCY,
     ERA_RESEARCH_BRANCHES,
-    getEraResearchEfficiency,
+    getEraProjectEfficiency,
 } from '@silicon-hegemony/core/game/eraResearchCatalog.js';
 import {
     TECH_CATEGORY_GROUPS,
@@ -29,6 +29,7 @@ const AHEAD_RESEARCH_PERCENT = Math.round(ERA_AHEAD_RESEARCH_EFFICIENCY * 100);
 const CIVILIAN_TECH_SET = new Set(CIVILIAN_TECH_IDS);
 
 function rewardLabel(plan, english) {
+    if (plan.productionKey) return english ? 'Unlocks unit production' : '解锁该兵种生产';
     const { attackBonus, economicOutput, gdpMult, researchSpeed, treasuryBonus } = plan.bonus;
     if (treasuryBonus) return english ? `Treasury +${treasuryBonus}` : `国库 +${treasuryBonus}`;
     if (attackBonus) {
@@ -74,7 +75,8 @@ export default function EraResearchPanel({
     const faction = factionId ? state?.factions?.[factionId] : null;
 
     const catalog = useMemo(() => (era ? getEraStrategicPlans(era.index) : []), [era]);
-    const aheadCatalog = useMemo(() => (era?.nextEraId ? getEraStrategicPlans(era.index + 1) : []), [era]);
+    const aheadCatalog = useMemo(() => (era?.nextEraId
+        ? getEraStrategicPlans(era.index + 1).filter(plan => getEraProjectEfficiency(era.index, plan) > 0) : []), [era]);
     const completedIds = useMemo(() => era?.plans?.completedIds ?? [], [era?.plans?.completedIds]);
     const activePlan = getEraStrategicPlanById(era?.plans?.activePlanId);
     const activeFacilityBlock = activePlan ? getCivicResearchFacilityStatus(state, factionId, activePlan.id).missing : [];
@@ -83,7 +85,7 @@ export default function EraResearchPanel({
     const currentCount = catalog.filter((plan) => completedSet.has(plan.id)).length;
     const showingAhead = ahead && aheadCatalog.length > 0;
     const selectedCatalog = showingAhead ? aheadCatalog : catalog;
-    const activeEfficiency = activePlan && era ? getEraResearchEfficiency(era.index, activePlan.eraIndex) : 1;
+    const activeEfficiency = activePlan && era ? getEraProjectEfficiency(era.index, activePlan) : 1;
     const viewedEfficiency = showingAhead ? ERA_AHEAD_RESEARCH_EFFICIENCY : 1;
 
     const eraGraph = useMemo(() => describeEraResearchGraph(selectedCatalog, {
@@ -322,8 +324,8 @@ export default function EraResearchPanel({
                                                         ? (facilities.length ? (english ? 'Paused' : '已暂停') : (english ? 'Researching' : '研究中'))
                                                         : needed.length > 0 || facilities.length > 0
                                                             ? (english ? 'Locked' : '待解锁')
-                                                            : (english ? 'Select' : '选择');
-                                                const selectable = !done && !active && needed.length === 0 && facilities.length === 0;
+                                                            : (!onSelect ? (english ? 'View only' : '仅查看') : (english ? 'Select' : '选择'));
+                                                const selectable = Boolean(onSelect) && !done && !active && needed.length === 0 && facilities.length === 0;
                                                 return (
                                                     <Box component="li" key={plan.id} sx={{ minWidth: 0 }}>
                                                         <Box

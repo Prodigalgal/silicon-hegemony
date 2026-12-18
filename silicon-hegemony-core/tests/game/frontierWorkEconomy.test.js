@@ -159,6 +159,13 @@ test('和平期征召和转正共用库存下限，延迟结算重验资源，�
     current().food = 12;
     assert.equal(canEquipMilitiaAt(state, factionId, hub), false);
     current().food = 14;
+    const untouched = [state.factions[factionId].money, current().infantry_equipment, current().food];
+    assign(TASK.CIV_ENLIST_MILITIA);
+    assert.equal(canEquipMilitiaAt(state, factionId, hub), false);
+    assert.equal(equipCivilianMilitia(sim, state, request), false);
+    assert.equal(sim.role[i], ROLE.CIVILIAN);
+    assert.deepEqual([state.factions[factionId].money, current().infantry_equipment, current().food], untouched);
+    state.factions[factionId].industryResearchIds = ['prim_unit_militia'];
     assert.ok(canEquipMilitiaAt(state, factionId, hub));
     const before = state.factions[factionId].money;
     assign(TASK.CIV_ENLIST_MILITIA);
@@ -175,6 +182,11 @@ test('和平期征召和转正共用库存下限，延迟结算重验资源，�
     assert.equal(current().food, 13);
     sim.warMask[f] = 1 << sim.factionIdxById.get('faction_2');
     assign(TASK.MILITIA_UPGRADE_REGULAR);
+    assert.equal(promote(), false, 'militia training is not rifleman training');
+    assert.equal(sim.role[i], ROLE.MILITIA);
+    assert.equal(current().infantry_equipment, 4);
+    state.factions[factionId].industryResearchIds.push('prim_unit_rifleman');
+    assign(TASK.MILITIA_UPGRADE_REGULAR);
     assert.ok(promote());
     assert.equal(current().infantry_equipment, 3);
     assert.equal(current().food, 12);
@@ -185,6 +197,7 @@ test('转职时缺工具或武器则保留原职业，同批多人不能领用�
     const hub = sites.find(s => s.kind === 'city');
     const f = sim.factionIdxById.get(factionId);
     const candidates = Array.from(sim.alive.keys()).filter(i => sim.alive[i] && sim.factionIdx[i] === f && sim.role[i] === ROLE.CIVILIAN);
+    state.factions[factionId].industryResearchIds = ['prim_unit_militia'];
     const [first, second, recruit] = candidates;
     assert.ok(Number.isInteger(recruit));
     const storage = () => state.totalWarSandbox.settlements.byId[stock.id].storage;
@@ -211,6 +224,11 @@ test('转职时缺工具或武器则保留原职业，同批多人不能领用�
     assert.equal(equipCivilianMilitia(sim, state, order(recruit, TASK.CIV_ENLIST_MILITIA)), false);
     assert.equal(sim.role[recruit], ROLE.CIVILIAN);
     storage().infantry_equipment = 1;
+    assert.equal(completeWorkforceTraining(sim, state, order(first, TASK.WORKER_TRAIN_PIONEER)), false);
+    assert.equal(sim.role[first], ROLE.WORKER);
+    assert.equal(storage().infantry_equipment, 1);
+    assert.equal(state.factions[factionId].money, before - 15);
+    state.factions[factionId].industryResearchIds.push('prim_unit_pioneer');
     assert.ok(completeWorkforceTraining(sim, state, order(first, TASK.WORKER_TRAIN_PIONEER)));
     assert.equal(sim.role[first], ROLE.PIONEER);
     assert.equal(storage().infantry_equipment, 0);

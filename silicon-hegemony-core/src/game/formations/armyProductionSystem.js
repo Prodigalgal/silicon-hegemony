@@ -7,6 +7,7 @@
  *                 及 AI 自主按经济实力排产扩军。
  */
 
+import { getUnitProductionResearch, hasUnitProductionResearch } from '../eras/unitProductionResearch.js';
 import { RESOURCE_TYPES, normalizeResourceStockpile } from '../economyResourceCatalog.js';
 import {
     FORMATION_BRANCHES,
@@ -172,6 +173,10 @@ export function getFormationProductionQuote(state, factionId, territoryId, branc
         const zh = state.pixelSandboxEnabled ? getPixelModeledUnitName(profile, 'zh') : profile.zhTitle;
         const en = state.pixelSandboxEnabled ? getPixelModeledUnitName(profile, 'en') : profile.enTitle;
         return { ok: false, profile, error: `${zh}需达到${era.zh}。`, errorEn: `${en} requires the ${era.en}.` };
+    }
+    if (isPixelFormationProfile(profile)) {
+        const authorization = getUnitProductionResearch(faction, profile.id);
+        if (!authorization.ok) return { ...authorization, profile };
     }
     const isNaval = profile.domain === 'naval';
     const isAir = profile.domain === 'air';
@@ -585,9 +590,11 @@ function maybeAutoTrainAiArmies(state, nowMs) {
             chosenBranch = FORMATION_BRANCHES.ARMORED_DIVISION;
         } else if (!state.pixelSandboxEnabled && availMoney >= 640 && artyCount < Math.max(1, Math.floor(liveFormations.length / 4))) {
             chosenBranch = FORMATION_BRANCHES.ARTILLERY_BRIGADE;
-        } else if (eraIndex >= 3 && availMoney >= 720 && airCount < 1 && getProductionFacilityLevel(state, home, 'airbase') > 0) {
+        } else if (eraIndex >= 3 && availMoney >= 720 && airCount < 1
+            && hasUnitProductionResearch(faction, FORMATION_BRANCHES.FIGHTER_WING) && getProductionFacilityLevel(state, home, 'airbase') > 0) {
             chosenBranch = FORMATION_BRANCHES.FIGHTER_WING;
         } else if (availMoney >= 860 && navalCount < 2
+            && hasUnitProductionResearch(faction, FORMATION_BRANCHES.DESTROYER)
             && isFormationUnlockedInEra(getFormationProfile(FORMATION_BRANCHES.DESTROYER), eraIndex)) {
             const port = rankedProvinces.find((province) => province.isCoast && getProductionFacilityLevel(state, province, 'navalBase') > 0);
             if (port) {
