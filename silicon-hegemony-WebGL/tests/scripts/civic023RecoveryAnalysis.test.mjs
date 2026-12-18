@@ -11,18 +11,30 @@ const script=fileURLToPath(new URL('../../scripts/analyze-civic-023-recovery.mjs
 const seed='CIVIC-INTAKE-AUDIT-02',region='sector_023',owner='faction_3';
 const row=(t,used,who=owner)=>({t,region,factionId:who,used:{food:used},demand:{food:2},
     harvest:{grain:0},produced:{food:0},after:{food:0,grain:0}});
-function evidence(rows,wallMs=9000){
+const controls={worldAutonomyEnabled:false,localFactionPlannerEnabled:true,llmStrategyEnabled:false};
+const seats=['faction_2','faction_3','faction_4'];
+function evidence(rows,wallMs=9000,deltaMs=60000,worker='baseline'){
     const opening={turnSeed:5,battlefieldSeed:7,rngCursor:9,stepCount:0,simTimeSec:0,gameTimeMs:0};
-    return {meta:{seed,era:'silicon',intakeOutageFixture:false,fixture:{format:'silicon-hegemony-civic-soak/1',
-        fileSha256:'1'.repeat(64),slotSha256:'2'.repeat(64),config:{map:{seed,startingEra:'silicon'}},opening}},
+    const config={map:{seed,startingEra:'silicon',regionCount:48,requestedArchetype:'coastal_rim',archetype:'continental',
+        pixelSandbox:true,frontierFounding:false},controls:{...controls},localRuleFactions:[...seats],
+        run:{runMs:60000,comparisonMs:0,wallLimitMs:420000,traceRoad:false,traceFarm:true,speed:4,
+            viewport:{width:1260,height:800},reducedMotion:'reduce'}};
+    const steps=3000, lastClock={source:'worker',seconds:deltaMs/1000+1,steps:steps+1};
+    return {meta:{seed,era:'silicon',requestedSimMs:60000,controls:{...controls},
+        factions:Object.fromEntries(seats.map(id=>[id,{name:id}])),intakeOutageFixture:false,
+        fixture:{format:'silicon-hegemony-civic-soak/1',fileBytes:700,fileSha256:'1'.repeat(64),bodySha256:'3'.repeat(64),
+            slotSha256:'2'.repeat(64),config,opening}},
         fixtureReadback:{verified:true,slotSha256:'2'.repeat(64),turnSeed:5,
             worker:{battlefieldSeed:7,rngCursor:9,stepCount:0,simTimeSec:0,paused:true}},
-        started:{ms:0,steps:0},finished:{deltaMs:60000,wallMs},lastClock:{source:'worker'},
+        started:{ms:0,steps:0},finished:{deltaMs,wallMs,steps},lastClock,
+        afterPause:{simMs:deltaMs+1000,lastStep:steps+1,workerFatal:null,errors:[],clock:{...lastClock}},
+        workers:['/silicon-hegemony/_next/static/'+worker+'.js'],
         appErrors:[],blockedModelCalls:[],workerErrors:[],
-        probe:{errors:[],workerFatal:null,rows:Object.fromEntries(rows.map((r,i)=>['tick'+i,r])),receipts:{},
+        probe:{currentMs:deltaMs,lastStep:steps,errors:[],workerFatal:null,
+            rows:Object.fromEntries(rows.map((r,i)=>['tick'+i,r])),receipts:{},
             civicOwnershipTimeline:{[region]:[{at:0,owner}]}}};
 }
-function report(t,scenes){
+function report(t,scenes,windowMs=60000){
     const temp=mkdtempSync(join(tmpdir(),'civic-023-report-'));
     const files=[];
     t.after(()=>{
@@ -35,9 +47,9 @@ function report(t,scenes){
     files.push(out);
     for(const [label,scene] of Object.entries(scenes)){
         const path=join(temp,label+'.json');
-        files.push(path); writeFileSync(path,JSON.stringify(scene)); args.push(label,region,path);
+        files.push(path); writeFileSync(path,typeof scene==='string'?scene:JSON.stringify(scene)); args.push(label,region,path);
     }
-    const p=spawnSync(process.execPath,[script,...args],{encoding:'utf8',windowsHide:true,env:{...process.env,CIVIC_AUDIT_WINDOW_MS:'60000'}});
+    const p=spawnSync(process.execPath,[script,...args],{encoding:'utf8',windowsHide:true,env:{...process.env,CIVIC_AUDIT_WINDOW_MS:String(windowMs)}});
     assert.equal(p.status,0,p.stderr);
     const records=Object.fromEntries(JSON.parse(readFileSync(out,'utf8')).map(x=>[x.record.label,x.record]));
     const displayed=Object.fromEntries(JSON.parse(p.stdout).map(x=>[x.label,x]));
@@ -46,7 +58,8 @@ function report(t,scenes){
 
 test('verified exact same opening: count only shared, visible cycles with matching territorial and economy owner and actual intake',t=>{
     const a=evidence([row(10000,2),row(20000,1),row(30000,0),row(40000,0,'faction_4'),row(50000,1),row(60000,0)]);
-    const b=evidence([row(10000,1),row(30000,2),row(40000,0),row(50000,0),row(60000,2)],10000);
+    const b=evidence([row(10000,1),row(30000,2),row(40000,0),row(50000,0),row(60000,2)],10000,63000,'candidate');
+    b.meta.fixture.config.run=Object.fromEntries(Object.entries(b.meta.fixture.config.run).reverse());
     // The ledger still names the former owner after the territory becomes neutral.
     b.probe.civicOwnershipTimeline[region].push({at:50000,owner:null});
     const {records:{base,candidate},displayed}=report(t,{base:a,candidate:b});
@@ -107,4 +120,91 @@ test('a missing food measurement stays unknown; an observed zero remains numeric
     assert.deepEqual([r.zero.observedFoodCycles,r.zero.missed,r.zero.townFoodUsed],[1,1,0]);
     assert.deepEqual([r.mixed.observedFoodCycles,r.mixed.missed,r.mixed.townFoodUsed],[1,0,null]);
     assert.deepEqual(r.zero.comparisons,[]);
+});
+
+test('claims of an identical fixture still need the same complete run, map and seat metadata',t=>{
+    const base=evidence([row(10000,0)]);
+    const other=evidence([row(10000,2)],8000);
+    const alter=(fn)=>{const e=structuredClone(other); fn(e); return e;};
+    const {records:{base:r}}=report(t,{
+        base,
+        speed:alter(e=>{e.meta.fixture.config.run.speed=1;}),
+        trace:alter(e=>{e.meta.fixture.config.run.traceFarm=false;}),
+        unmatchedProbe:alter(e=>{e.meta.granaryLossTrace='worker-checkpoint-v1';}),
+        regionCount:alter(e=>{e.meta.fixture.config.map.regionCount=64;}),
+        seat:alter(e=>{
+            e.meta.fixture.config.localRuleFactions[2]='faction_9';
+            e.meta.factions.faction_9=e.meta.factions.faction_4;
+            delete e.meta.factions.faction_4;
+        }),
+        control:alter(e=>{e.meta.controls.llmStrategyEnabled=true;}),
+        bodyHash:alter(e=>{e.meta.fixture.bodySha256='4'.repeat(64);}),
+        disagreeTarget:alter(e=>{e.meta.requestedSimMs=120000;}),
+    });
+    assert.deepEqual(r.comparisons,[]);
+    const reasons=Object.fromEntries(r.unpairedComparisons.map(x=>[x.against,x.reason]));
+    assert.deepEqual(reasons,{speed:'different-run-configuration',trace:'different-run-configuration',
+        unmatchedProbe:'different-run-configuration',regionCount:'different-run-configuration',seat:'different-run-configuration',
+        control:'invalid-fixture-configuration',bodyHash:'different-opening',disagreeTarget:'invalid-fixture-configuration'});
+});
+
+test('a partial run and a Worker failure at pause are descriptive only; post-finish events are excluded',t=>{
+    const base=evidence([row(10000,0)]);
+    const short=evidence([row(10000,2),row(60000,2),row(70000,0)],8000);
+    short.meta.requestedSimMs=short.meta.fixture.config.run.runMs=120000;
+    short.probe.receipts={now:{at:60000,target:region,delivered:{food:2}},
+        late:{at:70000,target:region,delivered:{food:200}}};
+    short.probe.civicOwnershipTimeline[region].push({at:70000,owner:null});
+    short.probe.farmTrace={[region]:{landLedger:[{at:60000},{at:70000}],
+        sites:{city:[{at:60000,kind:'city'},{at:70000,kind:'city'}]},
+        rowWindows:[{at:60,loads:{}},{at:70,loads:{later:{grain:200}}}]}};
+    const pausedFault=evidence([row(10000,2)],8000);
+    pausedFault.afterPause.workerFatal={message:'synthetic terminal failure'};
+    const pausedError=evidence([row(10000,2)],8000);
+    pausedError.afterPause.errors=['synthetic terminal error'];
+    const openEnded=evidence([row(10000,2)],8000);
+    delete openEnded.afterPause;
+    const falseTerminal=evidence([row(10000,2)],8000);
+    falseTerminal.probe.currentMs=50000;
+    const {records:r,displayed:d}=report(t,{base,short,pausedFault,pausedError,openEnded,falseTerminal},180000);
+    assert.deepEqual(r.base.comparisons,[]);
+    assert.deepEqual(Object.fromEntries(r.base.unpairedComparisons.map(x=>[x.against,x.reason])),{
+        short:'run-incomplete',pausedFault:'run-not-clean',pausedError:'run-not-clean',
+        openEnded:'final-worker-unconfirmed',falseTerminal:'final-worker-unconfirmed'});
+    assert.deepEqual([r.short.observed,r.short.lastMs,r.short.missed,r.short.actualFoodRoad],[2,60000,0,2]);
+    assert.equal(d.short.analysisThroughMs,60000);
+    assert.deepEqual(r.short.territoryEvents,[{at:0,owner}]);
+    assert.deepEqual(r.short.authorityLedger,[{at:60000}]);
+    assert.deepEqual(r.short.siteTimeline.city,[{at:60000,kind:'city'}]);
+    assert.deepEqual(r.short.carriedBoxes,[]);
+});
+
+test('reformatting or key reordering one report does not create an independent run',t=>{
+    const base=evidence([row(10000,0)]);
+    const rewrite=JSON.stringify(base,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)
+        ?Object.fromEntries(Object.entries(v).reverse()):v,2)+'\n';
+    const {records:{base:r,rewrite:copy}}=report(t,{base,rewrite});
+    assert.deepEqual(r.comparisons,[]);
+    assert.deepEqual(r.unpairedComparisons,[{against:'rewrite',reason:'duplicate-evidence'}]);
+    assert.notEqual(r.sourceSHA256,copy.sourceSHA256);
+    assert.equal(r.sourceContentSHA256,copy.sourceContentSHA256);
+});
+
+test('contradictory ownership at one timestamp is ambiguous even if the last message matches',t=>{
+    const base=evidence([row(10000,0)]);
+    const ambiguous=evidence([row(10000,2)],8000);
+    ambiguous.probe.civicOwnershipTimeline[region].push({at:10000,owner:'faction_4'},{at:10000,owner});
+    const {records:{base:r}}=report(t,{base,ambiguous});
+    assert.deepEqual(r.comparisons,[]);
+    assert.deepEqual(r.unpairedComparisons,[{against:'ambiguous',reason:'ambiguous-territory-timeline'}]);
+});
+
+test('paired census stops at the agreed horizon although both reports can describe the measured overshoot',t=>{
+    const base=evidence([row(60000,0),row(70000,0)],7900,71000.5);
+    const candidate=evidence([row(60000,2),row(70000,2)],8100,72000.1,'candidate');
+    // Repeated confirmation of the same ownership is not contradictory.
+    candidate.probe.civicOwnershipTimeline[region].push({at:60000,owner},{at:60000,owner});
+    const {records:{base:a,candidate:b}}=report(t,{base,candidate},120000);
+    assert.deepEqual([a.observed,b.observed,a.lastMs,b.lastMs],[2,2,70000,70000]);
+    assert.deepEqual(a.comparisons,[{against:'candidate',commonCycles:1,thisUnmet:1,otherUnmet:0}]);
 });
