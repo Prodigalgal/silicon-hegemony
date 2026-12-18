@@ -4,7 +4,7 @@ import { Button, Stack, Typography } from '@mui/material';
 import { ACTION_TYPES } from '@silicon-hegemony/core/game/constants.js';
 import {
     boardPieceCharge, boardPieceChargeVersion, boardPieceRejectionLabel,
-    BOARD_PIECE_RESUPPLY_PARTS, getBoardPieceResupplyQuote,
+    BOARD_PIECE_RESUPPLY_AMMUNITION, getBoardPieceResupplyQuote,
 } from '@silicon-hegemony/core/game/formations/boardPieceCharge.js';
 import { submitPlayerOperations } from '@silicon-hegemony/core/store/gameSlice.js';
 import { showSnackbar } from '@silicon-hegemony/core/store/uiSlice.js';
@@ -61,8 +61,8 @@ export function BoardPieceChargeControl({ entity, english, disabled }) {
             </Button>}
         </Stack>
         {!readOnly && !left && <Typography variant="caption" color="text.secondary">
-            {resupplyError ?? (english ? 'Local stock cost: ' + BOARD_PIECE_RESUPPLY_PARTS + ' machine part.'
-                : '消耗本地库存 ' + BOARD_PIECE_RESUPPLY_PARTS + ' 份机械零件。')}
+            {resupplyError ?? (english ? 'Local stock cost: ' + BOARD_PIECE_RESUPPLY_AMMUNITION + ' unit of ammunition.'
+                : '消耗本地库存 ' + BOARD_PIECE_RESUPPLY_AMMUNITION + ' 单位弹药。')}
         </Typography>}
     </Stack>;
 }

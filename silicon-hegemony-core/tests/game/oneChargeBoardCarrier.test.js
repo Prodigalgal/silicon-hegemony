@@ -11,7 +11,7 @@ import { stepStrategicWorldObjectives } from '../../src/game/battlefield/autonom
 import { normalizeTotalWarSandboxState } from '../../src/game/totalWarSandboxSchema.js';
 import { getFormationProductionQuote, advanceArmyProductionQueues } from '../../src/game/formations/armyProductionSystem.js';
 import {
-    boardPieceCharge, boardPieceChargeVersion, getBoardPieceResupplyQuote, BOARD_PIECE_RESUPPLY_PARTS,
+    boardPieceCharge, boardPieceChargeVersion, getBoardPieceResupplyQuote, BOARD_PIECE_RESUPPLY_AMMUNITION,
 } from '../../src/game/formations/boardPieceCharge.js';
 import reducer, { gameLoadedFromSave } from '../../src/store/gameSlice.js';
 import { areGameMapViewModelsEqual, selectDisplayedGameMapViewModel } from '../../src/store/renderSnapshotSelectors.js';
@@ -36,7 +36,7 @@ function open() {
         faction.era.plans.completedIds.push(id);
     }
     const settlementId = state.totalWarSandbox.settlements.byTerritoryId[site.regionId];
-    for (const key of [R.INDUSTRIAL_MATERIALS, R.FUEL, R.METAL, R.MACHINE_PARTS]) {
+    for (const key of [R.INDUSTRIAL_MATERIALS, R.FUEL, R.METAL, R.MACHINE_PARTS, R.AMMUNITION]) {
         state.totalWarSandbox.settlements.byId[settlementId].storage[key] = 5_000;
     }
     return { engine, state, regionId: site.regionId, factory, faction };
@@ -155,7 +155,7 @@ test('normal reducer cold loads show the right marker when two save forks have i
 });
 
 
-test('one-slot resupply uses local inventory only once and rejects stale requests across loads', () => {
+test('one-slot resupply uses pooled local ammunition only once and rejects stale requests across loads', () => {
     const { engine, state: initial, regionId, factoryId, first, second } = manufactureTwo();
     let state = initial;
     const submit = (...actions) => {
@@ -170,12 +170,13 @@ test('one-slot resupply uses local inventory only once and rejects stale request
     const versioned = (type, chargeVersion = boardPieceChargeVersion(entity())) => ({
         type, unit_id: first, territory_id: regionId, produced_at_ms: entity().metadata.producedAtMs, charge_version: chargeVersion,
     });
+    const trackedStocks = () => [stock()[R.AMMUNITION], stock()[R.MACHINE_PARTS]];
     const rejected = (expected, ...actions) => {
-        const before = stock()[R.MACHINE_PARTS];
+        const before = trackedStocks();
         const feedback = submit(...actions);
         assert.equal(feedback.accepted, 0);
         assert.match(feedback.rejectedReasons.join(' '), expected);
-        assert.equal(stock()[R.MACHINE_PARTS], before);
+        assert.deepEqual(trackedStocks(), before, 'rejected actions must not debit either resource');
     };
     const resupply = A.RESUPPLY_BOARD_PIECE_CHARGE, use = A.USE_BOARD_PIECE_CHARGE;
     const oldUse = versioned(use, 0);
@@ -191,7 +192,8 @@ test('one-slot resupply uses local inventory only once and rejects stale request
     assert.equal(boardPieceChargeVersion(entity()), 1);
     const args = { unitId: first, territoryId: regionId, producedAtMs: entity().metadata.producedAtMs, chargeVersion: 1 };
     assert.deepEqual(getBoardPieceResupplyQuote(state, player, args), { ok: true });
-    const before = stock()[R.MACHINE_PARTS];
+    const [ammoBefore, partsBefore] = trackedStocks();
+    assert.ok(ammoBefore > 0 && partsBefore > 0);
     const currentRefill = versioned(resupply);
 
     const setFactory = (status) => { state = { ...state, worldSites: { ...state.worldSites, byId: { ...state.worldSites.byId,
@@ -204,21 +206,32 @@ test('one-slot resupply uses local inventory only once and rejects stale request
     const withStock = state;
     const { settlements } = state.totalWarSandbox;
     const settlementId = settlements.byTerritoryId[regionId];
-    state = { ...state, totalWarSandbox: { ...state.totalWarSandbox, settlements: { ...settlements,
-        byId: { ...settlements.byId, [settlementId]: { ...settlements.byId[settlementId], storage: { ...stock(), [R.MACHINE_PARTS]: 0 } } },
-    } } };
-    assert.equal(getBoardPieceResupplyQuote(state, player, args).reason, 'no_part');
-    rejected(/机械零件不足/, currentRefill);
+    const setStock = (resource, amount) => {
+        const current = state.totalWarSandbox.settlements;
+        state = { ...state, totalWarSandbox: { ...state.totalWarSandbox, settlements: { ...current, byId: {
+            ...current.byId, [settlementId]: { ...current.byId[settlementId], storage: { ...stock(), [resource]: amount } },
+        } } } };
+    };
+    setStock(R.AMMUNITION, 0);
+    assert.deepEqual(trackedStocks(), [0, partsBefore]);
+    assert.equal(getBoardPieceResupplyQuote(state, player, args).reason, 'no_ammunition');
+    rejected(/弹药库存不足/, currentRefill);
+    assert.equal(boardPieceCharge(entity()), 0);
     state = withStock;
+    setStock(R.MACHINE_PARTS, 0);
+    assert.deepEqual(trackedStocks(), [ammoBefore, 0]);
+    assert.deepEqual(getBoardPieceResupplyQuote(state, player, args), { ok: true });
     const forbidden = engine.submitPlayerOperations(state, 'faction_2', [currentRefill]);
     assert.equal(forbidden.playerOperationFeedback.accepted, 0);
-    assert.equal(forbidden.totalWarSandbox.settlements.byId[settlementId].storage[R.MACHINE_PARTS], before);
+    const foreignStock = forbidden.totalWarSandbox.settlements.byId[settlementId].storage;
+    assert.deepEqual([foreignStock[R.AMMUNITION], foreignStock[R.MACHINE_PARTS]], [ammoBefore, 0]);
     rejected(/有效载具/, { ...currentRefill, territory_id: 'invalid' });
     rejected(/有效载具/, { ...currentRefill, produced_at_ms: currentRefill.produced_at_ms + 1 });
     const double = submit(currentRefill, currentRefill);
     assert.equal(double.accepted, 1);
     assert.equal(double.rejected, 1);
-    assert.equal(stock()[R.MACHINE_PARTS], before - BOARD_PIECE_RESUPPLY_PARTS);
+    assert.deepEqual(trackedStocks(), [ammoBefore - BOARD_PIECE_RESUPPLY_AMMUNITION, 0],
+        'the single successful refill debits only ammunition and never parts');
     assert.equal(boardPieceCharge(entity()), 1);
     assert.equal(boardPieceCharge(entity(second)), 1);
     assert.equal(boardPieceChargeVersion(entity()), 2);

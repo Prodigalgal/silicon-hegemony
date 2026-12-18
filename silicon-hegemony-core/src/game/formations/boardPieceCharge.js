@@ -8,15 +8,15 @@ import { getFormationProfile } from './formationCatalog.js';
 
 // One abstract game counter per manufactured vehicle. Replenishment uses
 // ordinary settlement inventory, not any physical equipment or weapon logic.
-export const BOARD_PIECE_RESUPPLY_PARTS = 1;
-const SERVICE_CARGO = Object.freeze({ [RESOURCE_TYPES.MACHINE_PARTS]: BOARD_PIECE_RESUPPLY_PARTS });
+export const BOARD_PIECE_RESUPPLY_AMMUNITION = 1;
+const SERVICE_CARGO = Object.freeze({ [RESOURCE_TYPES.AMMUNITION]: BOARD_PIECE_RESUPPLY_AMMUNITION });
 
 const FAILURES = Object.freeze(Object.fromEntries([
     ['invalid_unit', '请选择己方地区内待命的有效载具，或刷新单位状态。', 'Choose an idle vehicle in owned territory, or refresh unit status.'],
     ['already_empty', '装载已耗尽，需要补给。', 'The slot is empty. Resupply it first.'],
     ['already_full', '装载已满，无需补给。', 'The slot is already full.'],
     ['no_factory', '需要同省有一座在营的己方车辆工厂。', 'An operational owned vehicle factory is required in this province.'],
-    ['no_part', '本地仓库机械零件不足。', 'The local settlement is short of machine parts.'],
+    ['no_ammunition', '本地弹药库存不足。', 'There is not enough ammunition in local stock.'],
 ].map(([reason, error, errorEn]) => [reason, Object.freeze({ ok: false, reason, error, errorEn })])));
 
 export function boardPieceRejectionLabel(error, english) {
@@ -57,7 +57,7 @@ function planBoardPieceResupply(state, factionId, selection) {
     const factory = findOperationalFactory(state, factionId, INDUSTRY_SITE_KINDS.VEHICLE_FACTORY, { territoryId });
     if (!factory) return FAILURES.no_factory;
     const endpoint = getSettlementCargoEndpoint(state, territoryId);
-    if (!canSpendSettlementCargo(endpoint, SERVICE_CARGO)) return FAILURES.no_part;
+    if (!canSpendSettlementCargo(endpoint, SERVICE_CARGO)) return FAILURES.no_ammunition;
     return { ok: true, entity, endpoint };
 }
 
@@ -79,7 +79,7 @@ function writeBoardPieceCharge(state, entity, usesLeft) {
         sourceSystem: usesLeft ? 'board_piece_resupply' : 'board_piece_activation', severity: 'notice',
         factionIds: [factionId], territoryIds: [territoryId], dedupeKey: 'board_piece:' + unitId + ':' + version,
         title: usesLeft ? '载具已完成补给' : '载具完成一次地图行动',
-        summary: usesLeft ? '在本地车辆工厂使用机械零件，恢复 1 格装载。' : '载具留在地图上，装载耗尽后可在车辆工厂补给。',
+        summary: usesLeft ? '消耗本地库存 1 单位弹药，恢复 1 格装载。' : '载具留在地图上，装载耗尽后可在车辆工厂补给。',
         details: { unitId, usesLeft } });
     return { ok: true, unitId, usesLeft };
 }
@@ -94,6 +94,6 @@ export function useBoardPieceCharge(state, factionId, selection) {
 export function resupplyBoardPieceCharge(state, factionId, selection) {
     const plan = planBoardPieceResupply(state, factionId, selection);
     if (!plan.ok) return plan;
-    if (!spendSettlementCargo(state, plan.endpoint, SERVICE_CARGO)) return FAILURES.no_part;
+    if (!spendSettlementCargo(state, plan.endpoint, SERVICE_CARGO)) return FAILURES.no_ammunition;
     return writeBoardPieceCharge(state, plan.entity, 1);
 }
