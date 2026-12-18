@@ -117,7 +117,7 @@ export function defaultObjectiveBudget(state, factionId, command, scope) {
     if (command.kind === GOAL.EQUIPMENT_TARGET) {
         const era = getFactionEraIndex(state.factions[factionId], 3);
         return (GROUND_EQUIPMENT_PROFILES[scope.equipmentKind]?.money
-            ?? getTransportVehicleProfile(scope.equipmentKind, era)?.cost
+            ?? (TRANSPORT_MODES.includes(scope.equipmentKind) ? getTransportVehicleProfile(scope.equipmentKind, era)?.cost : null)
             ?? getFormationProfile(scope.equipmentKind, { strict: true })?.deployCostMoney ?? 0) * scope.count;
     }
     return 0;
@@ -241,7 +241,7 @@ export function stepEquipmentObjective(sim, state, goal) {
     const faction = state.factions[goal.factionId];
     const era = getFactionEraIndex(faction, 3);
     const ground = GROUND_EQUIPMENT_PROFILES[goal.equipmentKind];
-    const transport = getTransportVehicleProfile(goal.equipmentKind, era);
+    const transport = TRANSPORT_MODES.includes(goal.equipmentKind) ? getTransportVehicleProfile(goal.equipmentKind, era) : null;
     if (!ground && !transport && MODELED_EQUIPMENT_PROFILES.some(profile => profile.id === goal.equipmentKind)) {
         return stepModeledEquipmentObjective(sim, state, goal);
     }

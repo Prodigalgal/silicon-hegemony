@@ -30,6 +30,7 @@ export function getTransportMaterialCost(mode, era) {
 }
 
 export function getStrategicFactoryKind(profile) {
+    if (profile.factoryKind) return profile.factoryKind;
     if (profile.domain === 'air') return K.AIRCRAFT_FACTORY;
     if (profile.domain === 'naval') return K.SHIPYARD;
     return K.MISSILE_FACTORY;

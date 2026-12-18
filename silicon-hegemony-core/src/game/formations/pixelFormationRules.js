@@ -9,7 +9,7 @@ import { deckReservations, deckStand, resolveCarrierDeck } from '../missions/air
 export const PIXEL_GROUND_FORMATION_ERROR = '像素沙盘的地面部队由战场单位和军团指挥。请使用驻守防线、巡逻或区域突击。';
 
 export function isPixelFormationProfile(profile) {
-    return profile?.domain === 'air' || profile?.domain === 'naval' || profile?.id === FORMATION_BRANCHES.MISSILE_BRIGADE;
+    return profile?.gameUseCapacity === 1 || profile?.domain === 'air' || profile?.domain === 'naval' || profile?.id === FORMATION_BRANCHES.MISSILE_BRIGADE;
 }
 
 const MODELED_UNIT_NAMES = Object.freeze({

@@ -262,6 +262,7 @@ export const DEFAULT_ART_ASSET_MANIFEST = Object.freeze({
         [TACTICAL_UNIT_ASSET_IDS.ARMOR]: { source: 'procedural', schema: 'vehicle_tri' },
         [TACTICAL_UNIT_ASSET_IDS.ARTILLERY]: { source: 'procedural', schema: 'vehicle_tri' },
         [TACTICAL_UNIT_ASSET_IDS.SUPPORT]: { source: 'procedural', schema: 'vehicle_tri' },
+        [TACTICAL_UNIT_ASSET_IDS.BOARD_EVENT_CARRIER]: { source: 'procedural', schema: 'vehicle_tri' },
         [TACTICAL_UNIT_ASSET_IDS.AIRCRAFT]: { source: 'procedural', schema: 'vehicle_tri' },
         [TACTICAL_UNIT_ASSET_IDS.CARRIER_FIGHTER]: { source: 'procedural', schema: 'vehicle_tri' },
         [TACTICAL_UNIT_ASSET_IDS.BOMBER]: { source: 'procedural', schema: 'vehicle_tri' },
