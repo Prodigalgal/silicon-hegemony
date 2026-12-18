@@ -1,0 +1,83 @@
+:root {
+    --sh-bg: #0b1627;
+    --sh-deck: rgba(11, 22, 39, 0.92);
+    --sh-deck-solid: rgba(11, 22, 39, 0.96);
+    --sh-plate: rgba(17, 32, 54, 0.92);
+    --sh-inset: rgba(7, 15, 28, 0.78);
+
+    --sh-hairline: rgba(168, 189, 212, 0.18);
+    --sh-brass-line: rgba(212, 169, 79, 0.42);
+    --sh-cyan-line: rgba(82, 168, 200, 0.38);
+    --sh-focus-ring: #f0d38a;
+
+    --sh-ink: #f1ece1;
+    --sh-muted: #a8bdd4;
+    --sh-gold: #d4a94f;
+    --sh-gold-bright: #f0d38a;
+    --sh-cyan: #52a8c8;
+    --sh-emerald: #34b885;
+    --sh-amber: #d9902b;
+    --sh-crimson: #d94848;
+
+    /* Backward-compatible semantic aliases */
+    --sh-surface: var(--sh-deck);
+    --sh-surface-solid: var(--sh-deck-solid);
+    --sh-surface-elevated: var(--sh-plate);
+    --sh-border: var(--sh-hairline);
+    --sh-border-accent: var(--sh-brass-line);
+    --sh-rose: var(--sh-crimson);
+
+    --sh-font-display: "Chakra Petch", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    --sh-font-ui: "Inter", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --sh-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+
+    --sh-radius-xs: 3px;
+    --sh-radius-sm: 4px;
+    --sh-radius-md: 6px;
+    --sh-radius-lg: 10px;
+    --sh-shadow-panel: 0 16px 42px rgba(2, 5, 11, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+    --sh-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --sh-dur-fast: 140ms;
+    --sh-dur-med: 220ms;
+
+    --sh-topbar-h: 48px;
+    --sh-rail-w: 48px;
+    --game-bottom-gap: 12px;
+    --game-stack-gap: 8px;
+    --game-toolbar-h: 42px;
+    --game-toolbar-stack-h-fallback: 58px;
+}
+
+html {
+    font-size: 16px;
+}
+
+html[data-ui-scale="compact"] {
+    font-size: 14px;
+}
+
+html[data-ui-scale="large"] {
+    font-size: 17px;
+}
+
+html[data-high-contrast="true"] {
+    --sh-deck: rgba(5, 8, 13, 0.98);
+    --sh-deck-solid: #04070c;
+    --sh-plate: rgba(12, 18, 28, 0.98);
+    --sh-inset: #020408;
+    --sh-hairline: rgba(226, 232, 240, 0.38);
+    --sh-brass-line: rgba(242, 207, 126, 0.72);
+    --sh-cyan-line: rgba(125, 211, 252, 0.72);
+    --sh-ink: #ffffff;
+    --sh-muted: #d6e0ec;
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}

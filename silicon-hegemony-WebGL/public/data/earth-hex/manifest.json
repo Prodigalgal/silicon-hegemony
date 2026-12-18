@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-27T11:57:08.183Z",
+  "sourceFile": "ne_10m_admin_1_states_provinces.geojson",
+  "regionCount": 4561,
+  "worldHexCount": 2123,
+  "countryCount": 253,
+  "files": {
+    "catalog": {
+      "file": "world-catalog.json",
+      "bytes": 602836
+    },
+    "worldMap": {
+      "file": "world-hex-map.json",
+      "bytes": 248622
+    },
+    "countriesAtlas": {
+      "file": "countries-hex-atlas.json",
+      "bytes": 966084
+    }
+  }
+}

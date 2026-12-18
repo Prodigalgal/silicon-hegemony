@@ -1,0 +1,32 @@
+# Machine-local dependencies, build outputs and test diagnostics
+node_modules/
+.next*/
+out/
+dist/
+build/
+target/
+.gradle/
+.cache/
+__pycache__/
+coverage/
+test-results/
+playwright-report/
+.codex/
+.playwright-mcp/
+.mimocode/
+/.worktrees/
+*.log
+
+# Local configuration and credentials
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Running service state, never project source
+/siliconhegemony-backend/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

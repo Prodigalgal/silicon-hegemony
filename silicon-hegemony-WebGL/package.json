@@ -1,0 +1,51 @@
+{
+  "name": "silicon-hegemony-webgl",
+  "private": true,
+  "version": "3.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --hostname 0.0.0.0 --port 5175",
+    "build": "next build",
+    "start": "next start --hostname 0.0.0.0 --port 5175",
+    "lint": "eslint .",
+    "test": "node --experimental-specifier-resolution=node --test",
+    "preview:units": "node scripts/preview-unit-presentation.mjs",
+    "probe:godot": "node scripts/engine-probe/run.mjs",
+    "build:earth-hex": "node scripts/generate-presampled-earth-hex.mjs",
+    "playwright:webgl": "node scripts/playwright-webgl3d-smoke.mjs"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^7.3.5",
+    "@mui/material": "^7.3.5",
+    "@reduxjs/toolkit": "^2.10.1",
+    "@silicon-hegemony/core": "file:../silicon-hegemony-core",
+    "chart.js": "^4.5.1",
+    "d3-geo": "^3.1.1",
+    "earcut": "^3.0.2",
+    "next": "^15.5.14",
+    "openai": "^6.9.1",
+    "react": "^18.2.0",
+    "react-chartjs-2": "^5.3.1",
+    "react-dom": "^18.2.0",
+    "react-redux": "^9.2.0",
+    "reselect": "^5.1.1",
+    "three": "^0.170.0",
+    "topojson-client": "^3.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "eslint": "^9.25.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.19",
+    "globals": "^16.0.0",
+    "playwright": "^1.59.1"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  }
+}
