@@ -3,11 +3,15 @@ import { AIR_MISSION_MODES } from '@silicon-hegemony/core/game/missions/airNaval
 import { MISSION_TYPES } from '@silicon-hegemony/core/game/totalWarSandboxSchema.js';
 import { METRES_PER_WORLD_UNIT } from '@silicon-hegemony/core/game/physicalScale.js';
 
-export function largeWingDetailAllowed(mission, aircraft, target) {
-    return !!aircraft?.id && mission?.type === MISSION_TYPES.AIR_SORTIE && mission.status === 'running' && mission.factionId === aircraft?.factionId
-        && !!mission.metadata?.airFlightPlansById?.[aircraft.id]
-        && (mission.metadata.airRecall === true || (mission.metadata.airMission === AIR_MISSION_MODES.AIR_SUPERIORITY
-            && target?.owner === aircraft.factionId));
+export function largeWingDetailAllowed(mission, aircraft, target, phase) {
+    const factionId = aircraft?.factionId;
+    const metadata = mission?.metadata;
+    if (!aircraft?.id || typeof factionId !== 'string' || !factionId.trim()
+        || mission?.type !== MISSION_TYPES.AIR_SORTIE || mission.status !== 'running' || mission.factionId !== factionId
+        || metadata?.airMission !== AIR_MISSION_MODES.AIR_SUPERIORITY || !metadata.airFlightPlansById?.[aircraft.id]) return false;
+    if (target?.owner === factionId) return true;
+    // A recall can be acknowledged while the original outbound leg is still being drawn.
+    return metadata.airRecall === true && (phase === P.INBOUND || phase === P.FINAL);
 }
 
 const K=(id,seconds,...knots)=>({id,seconds,knots:[[0,0,0,0,0,0],...knots,[1,0,0,0,0,0]]});

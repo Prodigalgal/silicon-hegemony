@@ -12,6 +12,7 @@ import { toPixelModeledUnit } from '@silicon-hegemony/core/game/formations/pixel
 import { COMMAND_INTENT_TYPES as COMMAND, createEmptyTotalWarSandboxState, createWorldEntity, indexWorldEntities,
     MISSION_TYPES, VEHICLE_ENTITY_TYPES as V } from '@silicon-hegemony/core/game/totalWarSandboxSchema.js';
 import { planPhysicalAirMission } from '@silicon-hegemony/core/game/missions/airNaval/airMissionMotion.js';
+import { FLIGHT_PHASES as P } from '@silicon-hegemony/core/game/missions/airNaval/flightTimeline.js';
 import { AIR_MISSION_MODES as MODE, supportsAirMission } from '@silicon-hegemony/core/game/missions/airNaval/theaterControl.js';
 import { advanceTotalWarSandboxMissions, createMissionFromCommandIntent, cancelMission } from '@silicon-hegemony/core/game/totalWarSandboxMissionSystem.js';
 import { WORLD_SITE_KINDS } from '@silicon-hegemony/core/game/sovereignty/worldSiteCatalog.js';
@@ -153,44 +154,97 @@ test('same-faction legal wing patrols show twenty distinct measured cabin and hi
     },null,2));
 });
 
-test('large-wing transfer remains unsupported, missing ownership stays neutral, and true recall is visible without touching the old joints',t=>{
+test('large-wing transfer remains unsupported',()=>{
     const f=fixture(routes[0]);
     assert.equal(supportsAirMission(f.aircraft,MODE.TRANSFER),false);
     const transfer=planPhysicalAirMission(f.state,[f.aircraft.id],'target',{airMission:MODE.TRANSFER,airStationId:'airfield'});
     assert.match(transfer.error,/无法使用航母甲板/);
     assert.equal(transfer.flights,undefined);
-    const prefs=preferences(t), h=harness(routes[0],prefs);
-    t.after(()=>h.dispose());
-    const endClimb=h.plan.itinerary.find(s=>s.phase==='outbound').startSec;
-    let recalled=false,checkedMissing=false,done=false;
-    const returnParts=new Set();
-    for(let k=0;k<2300;k++){
-        h.step();
-        let m=h.current();
-        if(!recalled&&m.status==='running'&&m.progress*h.plan.totalSec>endClimb+3){
-            const before=h.render();
-            assert.equal(largeWingDetailAllowed(m,h.aircraft,undefined),false);
-            const noOwner=h.render({territories:{}});
-            compareHeld(noOwner.h,noOwner.l);
-            assert.equal(noOwner.p.shownDetailId,null);
-            assert.equal(noOwner.p.rotorDetail,null);
-            assert.equal(before.p.detailFlightPhase,'outbound');
-            checkedMissing=true;
-            const result=cancelMission(h.state,h.id,'return-to-own-apron');
-            assert.equal(result.ok,true);
-            m=h.current();assert.equal(m.metadata.airRecall,true);
-            assert.equal(m.status,'running');recalled=true;
-        }
-        const {p,q,a,b,h:actual,l:quiet}=h.render({territories:{}});
-        if(m.status==='completed'||m.status==='cancelled'){done=true;break;}
-        if(recalled&&p.detailFlightPhase==='inbound'&&p.shownDetailId&&delta(a,b)>2e-6){
-            assert.equal(q.shownDetailId,null);
-            for(const slot of controlSlots)
-                if(delta(local(a,actual[slot]),local(b,quiet[slot]))>.0008)returnParts.add(slot);
-        }
+});
+
+test('large-wing whitelist rejects non-owners, unknown phases and unsupported modes',()=>{
+    const {state,aircraft,issue}=fixture(routes[0]), issued=issue();
+    assert.ok(issued.ok);
+    const current=()=>state.totalWarSandbox.missions.byId[issued.mission.id];
+    for(let step=1;step<=80&&current().status!=='running';step++)
+        advanceTotalWarSandboxMissions(state,100,{nowMs:1000+step*100});
+    const mission=current(), own={owner:aircraft.factionId};
+    assert.equal(mission.status,'running');
+    const recalled={...mission,metadata:{...mission.metadata,airRecall:true}};
+    assert.ok(largeWingDetailAllowed(mission,aircraft,own,P.OUTBOUND),'the existing friendly patrol still qualifies');
+    for(const owner of [undefined,null,'','  ']){
+        const unowned={...aircraft,factionId:owner};
+        const ownerless={...mission,factionId:owner};
+        assert.equal(largeWingDetailAllowed(ownerless,unowned,{owner},P.OUTBOUND),false,'no known owner');
+        assert.equal(largeWingDetailAllowed({...recalled,factionId:owner},unowned,undefined,P.INBOUND),false,'recall needs a known owner');
     }
-    assert.ok(checkedMissing&&recalled&&done);
-    assert.equal(returnParts.size,3,'a true recall can still move all local control pieces above the threshold');
+    for(const target of [undefined,{}, {owner:null}, {owner:'different'}]){
+        for(const phase of [undefined,P.TAKEOFF_ROLL,P.CLIMB,P.OUTBOUND,P.ROLLOUT]) {
+            assert.equal(largeWingDetailAllowed(recalled,aircraft,target,phase),false,'recall is still outside the actual return / final leg');
+        }
+        assert.equal(largeWingDetailAllowed(mission,aircraft,target,P.INBOUND),false,'only an official recall is exempt');
+        assert.ok(largeWingDetailAllowed(recalled,aircraft,target,P.INBOUND));
+        assert.ok(largeWingDetailAllowed(recalled,aircraft,target,P.FINAL));
+    }
+    const wrongMode={...recalled,metadata:{...recalled.metadata,airMission:MODE.TRANSFER}};
+    assert.equal(largeWingDetailAllowed(wrongMode,aircraft,own,P.INBOUND),false,'recall does not whitelist another mission mode');
+    assert.equal(largeWingDetailAllowed(wrongMode,aircraft,undefined,P.FINAL),false);
+    assert.equal(largeWingDetailAllowed(recalled,{...aircraft,factionId:'different'},own,P.INBOUND),false,'mission and aircraft must match');
+    assert.equal(largeWingDetailAllowed({...recalled,status:'cancelled'},aircraft,own,P.FINAL),false);
+    assert.equal(largeWingDetailAllowed({...recalled,metadata:{...recalled.metadata,airFlightPlansById:{}}},aircraft,own,P.FINAL),false);
+});
+
+test('official recall with no friendly target stays neutral outbound and accents only the sampled return and final legs',t=>{
+    const prefs=preferences(t), scenarios=[
+        ['missing target',home=>({home})],
+        ['neutral target',(home,target)=>({home,target:{...target,owner:null}})],
+        ['other faction',(home,target)=>({home,target:{...target,owner:'different'}})],
+    ];
+    for(const [label,view] of scenarios){
+        const h=harness(routes[0],prefs), territories=view(h.state.territories.home,h.state.territories.target);
+        const startOutbound=h.plan.itinerary.find(s=>s.phase===P.OUTBOUND).startSec;
+        const parts={inbound:new Set(),final:new Set()};
+        const outbound={before:0,after:0}, animated={inbound:0,final:0}, eligible={inbound:0,final:0};
+        let recalled=false,done=false;
+        try{
+            for(let k=0;k<2300;k++){
+                h.step();
+                let m=h.current();
+                if(!recalled&&m.status==='running'&&m.progress*h.plan.totalSec>startOutbound+3){
+                    const before=h.render({territories});
+                    assert.equal(before.p.detailFlightPhase,P.OUTBOUND);
+                    assert.equal(before.p.shownDetailId,null);
+                    compareHeld(before.h,before.l);
+                    assert.equal(cancelMission(h.state,h.id,'return-to-own-apron').ok,true);
+                    m=h.current();
+                    assert.equal(m.metadata.airRecall,true);
+                    assert.equal(m.status,'running');
+                    recalled=true;
+                }
+                const {p,q,a,b,h:actual,l:quiet}=h.render({territories});
+                if(m.status==='completed'||m.status==='cancelled'){done=true;break;}
+                assert.equal(q.shownDetailId,null);
+                const phase=p.detailFlightPhase;
+                if(phase===P.OUTBOUND)outbound[recalled?'after':'before']++;
+                if(!recalled||(phase!==P.INBOUND&&phase!==P.FINAL)||p.detailFlightContact){
+                    assert.equal(p.shownDetailId,null,label+' must preserve old pose in '+phase+' afterRecall='+recalled);
+                    compareHeld(actual,quiet);
+                    continue;
+                }
+                eligible[phase]++;
+                if(p.shownDetailId&&delta(a,b)>2e-6){
+                    animated[phase]++;
+                    for(const slot of controlSlots)
+                        if(delta(local(a,actual[slot]),local(b,quiet[slot]))>.0008)parts[phase].add(slot);
+                }
+            }
+        }finally{h.dispose();}
+        assert.ok(recalled&&done&&outbound.before>15&&outbound.after>100,label+' flew real outbound frames after recall');
+        assert.ok(animated.inbound>5&&animated.final>5,label+' can still accent the genuine return and final legs');
+        for(const phase of [P.INBOUND,P.FINAL])
+            assert.equal(parts[phase].size,3,label+' still animates all three actual local control pieces in '+phase);
+        t.diagnostic(JSON.stringify({label,outbound,eligible,animated,parts:{inbound:[...parts.inbound],final:[...parts.final]}}));
+    }
 });
 
 test('live zero gains leave the three old control joints unaccented; pause freezes both model layers',async t=>{

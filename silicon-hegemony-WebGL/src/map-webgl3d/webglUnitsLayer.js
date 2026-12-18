@@ -1011,7 +1011,8 @@ export class WebglUnitsLayer {
                     bobY += metresToWorld(detail.heave * 8);
                 }
             } else if (bucket.assetId === TACTICAL_UNIT_ASSET_IDS.BOMBER && physicalFlightPose
-                && largeWingDetailAllowed(item.mission, item.formation, territories?.[item.mission?.targetTerritoryId])) {
+                && largeWingDetailAllowed(item.mission, item.formation, territories?.[item.mission?.targetTerritoryId],
+                    pose.detailFlightPhase)) {
                 const crew = battlefieldSim?.equipmentCrews?.get(item.id);
                 const locked = crew?.accessOpen > .01 || crew?.prevAccessOpen > .01;
                 const duration = item.mission.metadata.durationMs, progress = item.mission.progress;
