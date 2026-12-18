@@ -181,7 +181,7 @@ async function checkReins(t, role, era) {
                 gap(previous, mountedPoint([0, 0.45, -0.05], row, start + link));
                 previous = mountedPoint([0, 0.45, 0.05], row, start + link);
             }
-            const ring = evaluateVoxelLimbTransform(straps[side], head.pivot, [L.HORSE_HEAD, head.amp, 0, 0], anim, time);
+            const ring = evaluateVoxelLimbTransform(straps[side], head.pivot, [L.HORSE_HEAD, head.amp, 0, 0], anim, time, { mount: row });
             gap(previous, ring);
         }
     }

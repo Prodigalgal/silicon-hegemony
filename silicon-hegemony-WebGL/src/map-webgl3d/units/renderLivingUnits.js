@@ -1,4 +1,5 @@
-import { readPresentationProfile } from '../ambientPresentation.js';
+import { writeDraftNeck } from '../../assets/rig/mountedRig.js';
+
 import { sampleVehicleShockPose } from './shockwavePose.js';
 import { getGroundUnitDimensions } from '@silicon-hegemony/core/game/battlefield/groundUnitDimensions.js';
 import { LAND_SEAM_BASE_Y, SANDTABLE_DEPTH, SANDTABLE_WIDTH } from '../webglSandtableLayout.js';
@@ -59,6 +60,8 @@ import { GREETING_SEC } from '@silicon-hegemony/core/game/battlefield/society/ac
 import { isCorpsCaptain } from '@silicon-hegemony/core/game/battlefield/simulation/corpsLeadership.js';
 import { placeCorpsStandard } from './corpsStandards.js';
 import { collectVehicleEgress, sampleVehicleEgress } from './vehicleEgressPose.js';
+
+import { createDetailCursor, resolveDetailActions, sampleActorDetail, readDetailProfile } from './roleActionDetails.js';
 
 const _normalScratch = [0, 1, 0];
 
@@ -166,8 +169,11 @@ export function writeLivingUnitInstances({
     const hasWarmCache = unitLayer._hasSyncedOnce === true;
     const clock = elapsedSec;
     const reducedMotion=globalThis.document?.documentElement?.dataset?.reducedMotion==='true';
-    const limitWave=!readPresentationProfile().motion;
+    const limitDetails=!readDetailProfile().motion;
     const vehicleEgress = collectVehicleEgress(battlefieldSim);
+    const detailCursors = unitLayer._detailCursors ??= [];
+    const detailSnapshot = unitLayer._detailSnapshot ??= {};
+    const detailTime = battlefieldSim.simTimeSec;
     unitLayer._hasSyncedOnce = true;
 
     for (let ai = 0; ai < loopCount; ai += 1) {
@@ -185,11 +191,12 @@ export function writeLivingUnitInstances({
         // 已登上跨岛轮渡的单位在航渡期间隐于船舱内部，离船后自然在彼岸现身（绝不触发伪阵亡特效！）
         const recovery = battlefieldSim.impactRecoveryByUnit?.get(i);
         const recovering = recovery && recovery.uid === battlefieldSim.unitUid[i] && recovery.untilSec > battlefieldSim.simTimeSec;
-        const vehicleWave = recovering ? sampleVehicleShockPose(recovery,battlefieldSim.unitUid[i],battlefieldSim.simTimeSec,limitWave) : null;
+        const vehicleWave = recovering ? sampleVehicleShockPose(recovery,battlefieldSim.unitUid[i],battlefieldSim.simTimeSec,limitDetails) : null;
         if ((recovering && !vehicleWave) || isVisitHidden(visit) || (!exitingVehicle && battlefieldSim.embarkedFerryId?.[i] >= 0)
             || (climbing && stationedCrew?.cartScale && crewMember.uid === battlefieldSim.unitUid[i])
             || ((climbing || crewMember?.phase === 'dismounting') && ridesOpenDeck(battlefieldSim, stationedCrew, crewMember))) {
             unitLayer._wasAlive[i] = 0;
+            if (detailCursors[i]) detailCursors[i].uid = null;
             continue;
         }
         const interpX = hasPrev ? prevX[i] + (x[i] - prevX[i]) * alpha : x[i];
@@ -622,10 +629,55 @@ export function writeLivingUnitInstances({
             rollZ += Math.sin(phase) * 0.075 * moveBlend;
             pitchX += 0.15;
         }
+        // Presentation only. Contact, special actions and impairment always retain
+        // their existing authored pose (and hand/foot targets). Slot reuse is UID-guarded.
+        const detailCursor = detailCursors[i] ??= createDetailCursor();
+        detailSnapshot.palette = bucket.detailPalette ??= resolveDetailActions({entityKind:'ground', role:rCode,
+            isVehicle, isMounted:isMountedCavalry, rigProfileId:bucket.rigProfileId});
+        detailSnapshot.moving = targetMoveBlend > 0.12;
+        detailSnapshot.grounded=true;
+        detailSnapshot.worldX=wx; detailSnapshot.worldZ=wz; detailSnapshot.height=baseElev; detailSnapshot.yaw=interpYaw;
+        detailSnapshot.speed=Math.min(3,metresPerSecond / Math.max(.1,walk));
+        detailSnapshot.reversing=isVehicle && groundLongitudinalSpeed(vxi,vyi,interpYaw)<-.1;
+        detailSnapshot.phase=tState; detailSnapshot.load=cKind; detailSnapshot.fatigue=battlefieldSim.fatigue?.[i];
+        detailSnapshot.peer=peer;
+        if (!limitDetails && !simplifiedAnim && hasNormalSampler && detailCursor.input.t!==detailTime) {
+            sampleSurfaceNormal(px,py,_normalScratch);
+            detailCursor.bank=-( _normalScratch[0]*cosInterpYaw - _normalScratch[2]*sinInterpYaw );
+            detailCursor.grade=-( _normalScratch[0]*sinInterpYaw + _normalScratch[2]*cosInterpYaw );
+        }
+        detailSnapshot.bank=hasNormalSampler?detailCursor.bank:undefined;
+        detailSnapshot.grade=hasNormalSampler?detailCursor.grade:undefined;
+        detailSnapshot.guard = handling?'carry':crewMember||passengerTransfer||cab||visit?'dock':work||service||isFarming?'work':'busy';
+        detailSnapshot.simplified = simplifiedAnim || limitDetails;
+        detailSnapshot.reducedMotion = reducedMotion;
+        detailSnapshot.protectedPose = Boolean(recovering || medicalPose || mobilityAid || wound?.missingLimbs || handling || visit || crewMember
+            || passengerTransfer || cab || exitPose || work || isFarming || digging || service || cKind !== CARRY_KINDS.NONE
+            || suppBlend > 0.12 || stance > 0.1 || flinch > 0.01 || recoil > 0.01 || atkKind !== ATTACK_ANIM_KINDS.NONE
+            || (limbActionMode !== ANIM_ACTION_MODES.NONE && limbActionMode !== ANIM_ACTION_MODES.REST));
+        const roleDetail = sampleActorDetail(detailSnapshot, uid, detailTime, detailCursor);
+        if (roleDetail) {
+            // A fitted chariot transmits these accents through its draft neck, never through the
+            // terrain normal sent to its axle/hitch/hoof solver.
+            if (!bucket.mount?.rig?.axle) {
+                pitchX += roleDetail.pitch;
+                rollZ += roleDetail.roll;
+            }
+            if (!isVehicle && !isMountedCavalry && roleDetail.arm && roleDetail.limb > 0.001) {
+                limbActionMode = roleDetail.arm;
+                limbActionAmt = roleDetail.limb;
+            }
+        }
         const presence = isVehicle || isMountedCavalry ? null : resolveHumanPresence(unitLayer._attention, battlefieldSim, i,
             rCode, clock, interpYaw, moveBlend, limbActionMode, limbActionAmt, peer, visit, crewMember, medicalPose?.patient, suppBlend,
             bucket.animation);
         if (presence) {
+            if (roleDetail) {
+                // Gaze is an artist-editable live binding, not just a gain on the old idle glance.
+                const gazeWeight = bucket.animation?.gaze ?? 1;
+                presence.yaw += roleDetail.gazeYaw * gazeWeight;
+                presence.pitch += roleDetail.gazePitch * gazeWeight;
+            }
             pitchX += presence.lean * idleBlend;
             rollZ += presence.sway * idleBlend;
             if (cargo?.rest && cargo.rest.floor - baseElev > metresToWorld(1.04)) {
@@ -741,7 +793,14 @@ export function writeLivingUnitInstances({
         if (lower) bucket.rigControlsAttr.setW(slot, bucket.rigControlsAttr.getW(slot) - 0.18 * Math.min(1, lower) - 0.73 * prone);
         if (bucket.mount?.rig) {
             const gaze = Math.max(-0.85, Math.min(0.85, angleDiff(interpYaw, interpTurretYaw)));
+            // The axle solver intentionally removes additive chassis tilt. The draft horse can
+            // still look around a grade or balance its neck without moving a wheel, hoof or hitch.
             bucket.rigControlsAttr.setZ(slot, gaze);
+            if (bucket.mount.rig.axle && bucket.mount.rig.reins) {
+                const pitch = Math.max(-0.23,Math.min(0.23,4*(roleDetail?.pitch || 0)));
+                const turn = Math.max(-0.20,Math.min(0.20,3*(roleDetail?.roll || 0)));
+                writeDraftNeck(bucket.mount,slot,bucket.mount.rig.reins.head.pivot,pitch,turn);
+            }
             writeMountedPose(bucket, battlefieldSim, i, slot, wx, wz, baseElev, interpYaw, motionPhase,
                 metresPerSecond, pitchX, rollZ, unitLayer._limbTimeUniform.value, sampleSurfaceElev);
         }

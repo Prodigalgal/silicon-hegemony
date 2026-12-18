@@ -17,7 +17,7 @@ export function writeMountedReins(bucket, slot, time, grips) {
     for (let side = 0; side < 2; side++) {
         if (grips) start.copy(grips[side]);
         end.fromArray(evaluateVoxelLimbTransform(straps[side], head.pivot,
-            [L.HORSE_HEAD, head.amp ?? 1, head.phaseOff ?? 0, 0], anim, time));
+            [L.HORSE_HEAD, head.amp ?? 1, head.phaseOff ?? 0, 0], anim, time, { mount: row }));
         const slack = Math.max(0.018, 0.13 - start.distanceTo(end) * 0.15);
         a.copy(start);
         for (let n = 1; n <= REIN_LINKS; n++) {

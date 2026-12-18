@@ -5,7 +5,9 @@ import { LIMB_IDS as L } from './rigConstants.js';
 export const RIDER_SPINE = 12;
 export const REIN_LINKS = 6;
 export const FIRST_REIN = RIDER_SPINE + 1;
-const BONES = FIRST_REIN + 2 * REIN_LINKS;
+// Append only: the twelve leg segments, rider and both six-link reins keep every old index.
+export const DRAFT_HEAD = FIRST_REIN + 2 * REIN_LINKS;
+const BONES = DRAFT_HEAD + 1;
 const ROW = BONES * 16;
 
 export function describeMount(bundle, dimensions) {
@@ -56,6 +58,10 @@ export function describeMount(bundle, dimensions) {
 
 export function createMountPalette(capacity) {
     const data = new Float32Array(capacity * ROW);
+    for (let i=0;i<capacity;i++) {
+        const o=i*ROW+DRAFT_HEAD*16;
+        data[o]=data[o+5]=data[o+10]=data[o+15]=1;
+    }
     const texture = new DataTexture(data, BONES * 4, capacity, RGBAFormat, FloatType);
     texture.magFilter = texture.minFilter = NearestFilter;
     texture.needsUpdate = true;
@@ -73,6 +79,26 @@ export function boneRow(mount, slot) {
 
 export function writeMountBone(mount, slot, bone, matrix) {
     matrix.toArray(mount.data, slot * ROW + bone * 16);
+}
+
+// A rigid, bind-space offset around the live neck pivot. For a neutral pose this is identity.
+export function writeDraftNeck(mount, slot, pivot, pitch = 0, yaw = 0) {
+    const d=mount.data, o=slot*ROW+DRAFT_HEAD*16;
+    if(!pitch && !yaw){
+        // Common low/unchanged path: no trigonometry, no per-frame allocation.
+        if(d[o+2] || d[o+9]) {
+            d.fill(0,o,o+16); d[o]=d[o+5]=d[o+10]=d[o+15]=1;
+        }
+        return;
+    }
+    const cp=Math.cos(pitch), sp=Math.sin(pitch), cy=Math.cos(yaw), sy=Math.sin(yaw);
+    const x=pivot[0], y=pivot[1], z=pivot[2];
+    d[o]=cy; d[o+1]=0; d[o+2]=-sy;
+    d[o+4]=sy*sp; d[o+5]=cp; d[o+6]=cy*sp;
+    d[o+8]=sy*cp; d[o+9]=-sp; d[o+10]=cy*cp;
+    d[o+12]=x-d[o]*x-d[o+4]*y-d[o+8]*z;
+    d[o+13]=y-d[o+5]*y-d[o+9]*z;
+    d[o+14]=z-d[o+2]*x-d[o+6]*y-d[o+10]*z;
 }
 
 export function mountedPoint(pos, row, bone) {
