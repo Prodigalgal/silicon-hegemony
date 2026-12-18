@@ -17,9 +17,16 @@ export function getSettlementCargoEndpoint(state, territoryId) {
     return { territory, settlement };
 }
 
-export function getOperationalSettlementWarehouse(state, siteId, factionId, { territoryId, settlementId } = {}) {
+// Only pure road ration cargo opts into the civilian intake-enabled rule.
+export function isRationCargo(cargo) {
+    const contents = Object.entries(cargo ?? {}).filter(([, amount]) => amount > 0);
+    return contents.length > 0 && contents.every(([resource]) => resource === RESOURCE_TYPES.FOOD || resource === RESOURCE_TYPES.GRAIN);
+}
+
+export function getOperationalSettlementWarehouse(state, siteId, factionId, { territoryId, settlementId, requireEnabled = false } = {}) {
     const site = siteId ? state.worldSites?.byId?.[siteId] : null;
-    if (!site || site.ownerFactionId !== factionId || site.status !== 'operational' || site.decommission || (site.hp ?? 1) <= 0) return null;
+    if (!site || site.ownerFactionId !== factionId || site.status !== 'operational' || site.decommission
+        || (requireEnabled && site.disabled) || (site.hp ?? 1) <= 0) return null;
     const control = querySovereigntyAtPlane(state, site.planeX, site.planeY);
     if (!control.isPassable || control.ownerFactionId !== factionId) return null;
     const regionId = site.regionId ?? control.regionId;
@@ -56,6 +63,7 @@ export function holdShipmentForWarehouseSpace(sim, state, convoy, arrivalSiteId,
     if (shipment.constructionSiteId || convoy.shipmentRecovery || !isActiveAutonomyGoal(goal)) return false;
     const destination = warehouse ?? getOperationalSettlementWarehouse(state, arrivalSiteId, shipment.targetFactionId, {
         territoryId: shipment.targetTerritory, settlementId: shipment.targetSettlementId,
+        requireEnabled: convoy.mode === 'road' && isRationCargo(shipment.cargo),
     });
     if (!destination || canStoreShipmentCargo(destination, shipment.cargo)) {
         if (convoy.shipmentCapacityWait) {
@@ -226,12 +234,14 @@ export function receiveSettlementShipment(sim, state, {
         return;
     }
     const allied = factionId === shipment.targetFactionId || areFactionsAllied(state, factionId, shipment.targetFactionId);
+    const requireEnabled = mode === 'road' && isRationCargo(shipment.cargo);
     const destination = !toSite && action === 'deliver' && allied
         ? getOperationalSettlementWarehouse(state, arrivalSiteId, shipment.targetFactionId, {
             territoryId: shipment.targetTerritory,
             settlementId: shipment.targetSettlementId,
+            requireEnabled,
         }) : null;
-    const recoveredAt = action === 'recover' ? getOperationalSettlementWarehouse(state, arrivalSiteId, factionId) : null;
+    const recoveredAt = action === 'recover' ? getOperationalSettlementWarehouse(state, arrivalSiteId, factionId, { requireEnabled }) : null;
     if (convoy && destination && holdShipmentForWarehouseSpace(sim, state, convoy, arrivalSiteId, destination)) {
         convoy.payloadDelivered = false;
         return;
@@ -318,7 +328,7 @@ export function receiveSettlementShipment(sim, state, {
     if (convoy && delivered && !hasRemainder && shipment.circuitNext && action==='deliver') {
         const next=shipment.circuitNext;
         const warehouse=getOperationalSettlementWarehouse(state,next.receivingSiteId,factionId,
-            {territoryId:next.targetTerritory,settlementId:next.targetSettlementId});
+            {territoryId:next.targetTerritory,settlementId:next.targetSettlementId,requireEnabled:isRationCargo(next.cargo)});
         if (!continueCivilRoadCircuit(sim,state,convoy,shipment,warehouse?.site)) {
             beginRoadShipmentRecovery(sim,convoy,'civic_circuit_stop_unavailable');
         }

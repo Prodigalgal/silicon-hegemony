@@ -7,7 +7,8 @@ import { sendRoadConvoyToParkingLot, validateRoadWaypointsOnDryLand } from './co
 import { collectRoadCargoWarehouses } from './roadCargoWarehouses.js';
 import { constructionDestination } from './constructionReceipt.js';
 import { isCivicWarehouseRoadJob } from './civicWarehouseHandoff.js';
-import { beginRoadShipmentRecovery, canStoreShipmentCargo, closeSettlementShipment, getOperationalSettlementWarehouse } from './settlementCargo.js';
+import { beginRoadShipmentRecovery, canStoreShipmentCargo, closeSettlementShipment, getOperationalSettlementWarehouse,
+    isRationCargo } from './settlementCargo.js';
 
 const RECOVERY_REPLAN_SEC = 1.5;
 const RECOVERY_WAIT_SEC = 9;
@@ -87,6 +88,7 @@ function findRoadReceivingWarehouse(state, convoy, factionId, options = {}) {
         territoryId: options.territoryId,
         settlementId: options.settlementId,
         resource: resources.length === 1 ? resources[0] : null,
+        requireEnabled: isRationCargo(cargo),
     }).filter((endpoint) => endpoint.site.id !== options.excludeSiteId && canStoreShipmentCargo(endpoint, cargo));
     const distance = ({ site }) => Math.hypot(site.planeX - convoy.x, site.planeY - convoy.y);
     candidates.sort((a, b) => Number(b.site.id === options.preferredSiteId) - Number(a.site.id === options.preferredSiteId)
@@ -215,11 +217,13 @@ export function stepRoadSettlementShipment(sim, state, convoy, index, deferState
     const work = !recovery && shipment.constructionSiteId;
     const site = work && constructionDestination(state, convoy.factionId, shipment);
     if (work && !site) return beginRoadShipmentRecovery(sim, convoy, 'construction_changed');
+    const requireEnabled = isRationCargo(shipment.cargo);
     const warehouse = site ? { site } : authorized && (recovery
-        ? getOperationalSettlementWarehouse(state, recovery.siteId, convoy.factionId)
+        ? getOperationalSettlementWarehouse(state, recovery.siteId, convoy.factionId, { requireEnabled })
         : getOperationalSettlementWarehouse(state, convoy.targetSiteId, shipment.targetFactionId, {
             territoryId: shipment.targetTerritory,
             settlementId: shipment.targetSettlementId,
+            requireEnabled,
         }));
     if (!warehouse) {
         if (authorized && !recovery && redirectToSettlementWarehouse(sim, state, convoy)) return true;

@@ -12,14 +12,14 @@ const specializedWarehouses = {
     ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(resource => [resource, AMMO_DEPOT])),
 };
 
-export function collectRoadCargoWarehouses(state, factionId, { territoryId, settlementId, resource = null } = {}) {
+export function collectRoadCargoWarehouses(state, factionId, { territoryId, settlementId, resource = null, requireEnabled = false } = {}) {
     const warehouses = [];
     for (const site of Object.values(state.worldSites?.byId ?? {})) {
         if (!site || site.ownerFactionId !== factionId || site.status !== 'operational') continue;
         if (territoryId && site.regionId && site.regionId !== territoryId) continue;
         if (site.kind !== CITY && site.kind !== SUPPLY_DEPOT
             && (!resource || site.kind !== specializedWarehouses[resource])) continue;
-        const endpoint = getOperationalSettlementWarehouse(state, site.id, factionId, { territoryId, settlementId });
+        const endpoint = getOperationalSettlementWarehouse(state, site.id, factionId, { territoryId, settlementId, requireEnabled });
         if (endpoint) warehouses.push(endpoint);
     }
     return warehouses;
