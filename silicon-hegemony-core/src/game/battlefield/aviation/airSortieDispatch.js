@@ -5,6 +5,7 @@ import { getFactionEraIndex } from '../../eraCatalog.js';
 import { computeAirbaseRunwayPlan } from './airbaseRunwayGeometry.js';
 import { getStrategicRunwayRemaining } from '../../missions/airNaval/airMissionMotion.js';
 import { RESOURCE_TYPES } from '../../economyResourceCatalog.js';
+import { readAirfieldStoresBalance } from '../../airfieldInventory.js';
 import { getSettlementCargoEndpoint } from '../logistics/settlementCargo.js';
 
 export const MAX_ACTIVE_SORTIES = 18;
@@ -240,7 +241,7 @@ export function dispatchAirbaseDroneSortie(sim, state, factionId, {
     const depot = getSettlementCargoEndpoint(state, base.regionId);
     if (depot && depot.territory.owner === factionId) {
         const stock = depot.settlement.storage || {};
-        if ((Number(stock[RESOURCE_TYPES.AMMUNITION]) || 0) < rearmCost.ammunition * spawnNum) {
+        if (readAirfieldStoresBalance(stock, fEra) < rearmCost.ammunition * spawnNum) {
             return { ok: false, error: '空军基地弹药储备不足，需补给车队运抵' };
         }
         if ((Number(stock[RESOURCE_TYPES.FUEL]) || 0) < rearmCost.fuel * spawnNum) {
