@@ -1,3 +1,4 @@
+import { createDetailCursor, resolveDetailActions, sampleActorDetail, readDetailProfile } from '../units/roleActionDetails.js';
 import { buildWeldedRailNetworkGeometries } from './webglRailNetworkGeometry.js';
 import { writeTruckCargoGate, writeTruckMotion } from './webglTruckRig.js';
 import { commitDraftCart, writeDraftCart, roadMotionAmount } from './draftCartRig.js';
@@ -5,9 +6,9 @@ import { FERRY_MOORED_Y, writePassengerRamp } from './passengerRampRendering.js'
 import { metresToWorld } from '@silicon-hegemony/core/game/physicalScale.js';
 import { sampleRailTrail } from '@silicon-hegemony/core/game/battlefield/navigation/routeGeometry.js';
 import { BATTLEFIELD_STEP_DT } from '@silicon-hegemony/core/game/battlefield/battlefieldCatalog.js';
-import { commitInstancedRange, LAND_SEAM_BASE_Y, planeXToWorldX, planeYToWorldZ, SEA_LEVEL_Y, worldToPlane } from '../webglSandtableLayout.js';
+import { commitInstancedRange, LAND_SEAM_BASE_Y, planeXToWorldX, planeYToWorldZ, SEA_LEVEL_Y, SANDTABLE_WIDTH, SANDTABLE_DEPTH, worldToPlane } from '../webglSandtableLayout.js';
 import { roadContactPlane, sampleForwardSlopePitch } from './roadSupport.js';
-import { truckRide } from './truckSuspension.js';
+import { truckContactPlane, truckRide } from './truckSuspension.js';
 import { hasRoadFreight } from '../../assets/animation/cargoContact.js';
 import { writeCartBoxes } from './cartFreight.js';
 import { getFactionEraIndex } from '@silicon-hegemony/core/game/eraCatalog.js';
@@ -128,11 +129,12 @@ export function sync(convoyLayer, {
     const gbMaxPx = hasFrustum ? groundBounds.maxPx + 0.03 : 2;
     const gbMinPy = hasFrustum ? groundBounds.minPy - 0.03 : -1;
     const gbMaxPy = hasFrustum ? groundBounds.maxPy + 0.03 : 2;
+    const limitDetails=!readDetailProfile().motion;
     if (isPaused) {
         const gbKey = hasFrustum
             ? `${Math.round(gbMinPx * 100)}:${Math.round(gbMaxPx * 100)}:${Math.round(gbMinPy * 100)}:${Math.round(gbMaxPy * 100)}`
             : 'all';
-        const pSig = `${battlefieldSim?.stepCount ?? 0}|${convoys.length}|${airSorties.length}|${supplyCrates.length}|${paratrooperDrops.length}|${railSig}|${gbKey}|${convoyLayer.assetRegistry.revision}`;
+        const pSig = `${battlefieldSim?.stepCount ?? 0}|${convoys.length}|${airSorties.length}|${supplyCrates.length}|${paratrooperDrops.length}|${railSig}|${gbKey}|${convoyLayer.assetRegistry.revision}|${+limitDetails}`;
         if (pSig === convoyLayer._lastPausedSig) {
             return convoyLayer.renderedCount;
         }
@@ -612,7 +614,38 @@ export function sync(convoyLayer, {
                 cartN += 1;
             } else if (truckN < MAX_CONVOYS_PER_MODE) {
                 const truckScale = getSurfaceConvoyBodyScale(c, cEraEff);
-                const contact = truckRide(sampleSurfaceElev, wx, wz, cYaw, truckScale, elev, c, alpha);
+                // This lane is enabled only for the actual six-wheel truck. Other road, rail,
+                // air and ferry representations keep their pre-existing roots and contact constraints.
+                const cursors=convoyLayer._truckDetailCursors??=[];
+                const cursor=cursors[truckN]??=createDetailCursor();
+                const snap=convoyLayer._truckDetailSnapshot??={palette:resolveDetailActions({entityKind:'convoy',assetId:ASSET.SUPPORT_TRUCK})};
+                const t=battlefieldSim.simTimeSec;
+                snap.reducedMotion=limitDetails;snap.grounded=true;
+                snap.worldX=planeXToWorldX(c.x);snap.worldZ=planeYToWorldZ(c.y);snap.height=elev;snap.yaw=c.yaw;
+                snap.speed=Number.isFinite(c.moveSpeedRatio)?c.moveSpeedRatio:undefined;
+                snap.phase=c.status;snap.load=c.carriedUnitCount;
+                snap.guard=c.passengerTransfer||crewDoor>.01?'dock':'carry';
+                const moved=Number.isFinite(c.prevX)&&Number.isFinite(c.prevY)&&(Math.abs(c.x-c.prevX)+Math.abs(c.y-c.prevY)>1e-7);
+                snap.moving=isEnroute&&(Number.isFinite(c.moveSpeedRatio)?c.moveSpeedRatio>.04:moved);
+                snap.protectedPose=!!c.passengerTransfer||!!c.cargoHandling||crewDoor>.01||cargoDoor>.01||!isEnroute||c.status==='crashing'||prevCv.flash>.06;
+                if(hasElevFn && !limitDetails && (cursor.terrainTick!==t || cursor.terrainUid!==cId)){
+                    const r=metresToWorld(.62),sy=Math.sin(c.yaw??0),cy=Math.cos(c.yaw??0),alt=sampleSurfaceElev(c.x,c.y);
+                    cursor.terrainGrade=(sampleSurfaceElev(c.x+r*sy/SANDTABLE_WIDTH,c.y+r*cy/SANDTABLE_DEPTH)-alt)/r;
+                    cursor.terrainBank=(sampleSurfaceElev(c.x+r*cy/SANDTABLE_WIDTH,c.y-r*sy/SANDTABLE_DEPTH)-alt)/r;
+                    cursor.terrainTick=t;cursor.terrainUid=cId;
+                }
+                snap.grade=hasElevFn?cursor.terrainGrade:undefined;snap.bank=hasElevFn?cursor.terrainBank:undefined;
+                const detail=sampleActorDetail(snap,cId,t,cursor);
+                let contact;
+                if(detail && !c.passengerTransfer && !(c.gateProgress>0||c.prevGateProgress>0)){
+                    // The same six-strut solver compensates for the optional visual body attitude.
+                    // A deployed boarding ramp still owns the complete parked transform.
+                    const spring=c.suspension,p=Math.max(-.021,Math.min(.021,detail.pitch)),r=Math.max(-.025,Math.min(.025,detail.roll));
+                    const visual=convoyLayer._detailTruckSpring??={};
+                    visual.prevPitch=(spring?.prevPitch??spring?.pitch??0)+p;visual.pitch=(spring?.pitch??0)+p;
+                    visual.prevRoll=(spring?.prevRoll??spring?.roll??0)+r;visual.roll=(spring?.roll??0)+r;
+                    contact=truckContactPlane(sampleSurfaceElev,wx,wz,cYaw,truckScale,elev,visual,alpha);
+                }else contact=truckRide(sampleSurfaceElev,wx,wz,cYaw,truckScale,elev,c,alpha);
                 dummy.rotation.order = 'YXZ';
                 dummy.position.set(wx, contact.y, wz);
                 dummy.rotation.set(contact.pitch, cYaw, contact.roll);
