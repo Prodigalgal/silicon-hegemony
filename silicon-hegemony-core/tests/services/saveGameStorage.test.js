@@ -13,6 +13,8 @@ import {
     writeSaveSlot,
 } from '../../src/services/saveGameStorage.js';
 
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES } from '../../src/game/economyResourceCatalog.js';
+
 class MemoryStorage {
     items = new Map();
 
@@ -143,4 +145,27 @@ test('sanitizeGameForLoad 会迁移旧存档中的 totalWarSandbox 索引', () =
     assert.deepEqual(Object.keys(loaded.totalWarSandbox.entities.byId), ['unit_1']);
     assert.deepEqual(loaded.totalWarSandbox.entities.byTerritoryId.territory_a, ['unit_1']);
     assert.deepEqual(loaded.totalWarSandbox.entities.byFactionId.faction_1, ['unit_1']);
+});
+
+test('loading a pooled-ammunition save preserves its balance in era-appropriate bins once', () => {
+    const game = createRootState().game.game;
+    game.factions.faction_1.era = { index: 0 };
+    game.factions.faction_2.era = { index: 3 };
+    game.totalWarSandbox = {
+        settlements: { byId: {
+            early: { id: 'early', territoryId: 'territory_a', factionId: 'faction_1', storage: { ammunition: 10, food: 12 } },
+            modern: { id: 'modern', territoryId: 'territory_b', factionId: 'faction_2', storage: { ammunition: 25.5 } },
+        } },
+    };
+    const loaded = sanitizeGameForLoad(game);
+    const { early, modern } = loaded.totalWarSandbox.settlements.byId;
+    assert.equal(early.storage[RESOURCE_TYPES.ARROW_AMMUNITION], 6);
+    assert.equal(early.storage[RESOURCE_TYPES.JAVELIN_AMMUNITION], 4);
+    assert.equal(early.storage[RESOURCE_TYPES.BULLET_AMMUNITION], 0);
+    assert.equal(early.storage.food, 12);
+    assert.equal(modern.storage.ammunition, undefined);
+    assert.ok(modern.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] > 0);
+    assert.equal(AMMUNITION_RESOURCE_TYPES.reduce((total, resource) => total + Math.round(modern.storage[resource] * 100), 0), 2550);
+    assert.equal(game.totalWarSandbox.settlements.byId.modern.storage.ammunition, 25.5);
+    assert.deepEqual(sanitizeGameForLoad(loaded).totalWarSandbox.settlements.byId.modern.storage, modern.storage);
 });

@@ -3,6 +3,8 @@
  * @description 本地实时制存档槽位服务。
  */
 
+import { AMMUNITION_RESOURCE_TYPES, divideAmmunitionBudget, RESOURCE_TYPES } from '../game/economyResourceCatalog.js';
+import { getFactionEraIndex } from '../game/eras/eraIndex.js';
 import { getTechnologyProfile } from '../game/technologyCatalog.js';
 import { normalizeFactionTechnologyState } from '../game/technologySystem.js';
 import { normalizeTotalWarSandboxState } from '../game/totalWarSandboxSchema.js';
@@ -129,6 +131,19 @@ export function getSaveSlot(slotId, storage) {
     });
 }
 
+function migrateLegacySettlementAmmunition(game) {
+    const settlements = game.totalWarSandbox?.settlements;
+    for (const town of Object.values(settlements?.byId ?? settlements ?? {})) {
+        const stock = town?.storage;
+        const pooled = stock?.[RESOURCE_TYPES.AMMUNITION];
+        if (!Number.isFinite(pooled) || pooled <= 0) continue;
+        // A save with typed stock already records its authoritative balances.
+        if (AMMUNITION_RESOURCE_TYPES.some(resource => stock[resource] > 0)) continue;
+        const owner = town.factionId ?? game.territories?.[town.territoryId]?.owner;
+        Object.assign(stock, divideAmmunitionBudget(pooled, getFactionEraIndex(game.factions?.[owner])));
+    }
+}
+
 export function sanitizeGameForSave(game) {
     if (!game) {
         return null;
@@ -138,6 +153,7 @@ export function sanitizeGameForSave(game) {
     delete cloned.battlefieldSnapshot;
     cloned.animationQueue = [];
     cloned.isPaused = true;
+    migrateLegacySettlementAmmunition(cloned);
     cloned.totalWarSandbox = normalizeTotalWarSandboxState(cloned.totalWarSandbox);
     // 旧存档没有 aiControls 字段，显式补齐为默认全开，避免读档后门控行为漂移。
     cloned.aiControls = normalizeAiControlSwitches(cloned.aiControls);
