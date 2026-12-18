@@ -372,6 +372,10 @@ export function spawnProjectileImpactEffects({ impactKind, projectileKind, surfa
     const budget = resolveCombatVfxBudget({ combatVfxBudget, vfxQuality, reducedMotion });
     if (!budget.enabled) return false;
 
+    // The contact fragments stay on the actor; the authored ground wave is
+    // the existing pooled dust skirt, not a second explosion or overlay.
+    const actorWave = !armorBlock && !armorRicochet && !shield && budget.allowContactClouds && !budget.reducedMotion
+        && (surface === S.VEHICLE || surface === S.UNIT);
     if (water) {
         spawnWaterImpact({
             models, volume, at: { ...at, y: at.y + 0.003 }, profile,
@@ -435,6 +439,11 @@ export function spawnProjectileImpactEffects({ impactKind, projectileKind, surfa
                 random,
             });
         }
+    }
+
+    if (isBoulder && actorWave) {
+        volume?.spawnBoulderImpact?.(wx, groundY, wz, { scale: scale * 0.64 * budget.explosionScale,
+            yaw, groundContact: true, style: CLOUD.SOIL, random });
     }
 
     if (shield) {
@@ -505,7 +514,7 @@ export function spawnProjectileImpactEffects({ impactKind, projectileKind, surfa
         });
     }
 
-    if (blast) spawnBlast(volume, blast, at, blastScale, energy, terrain, air, budget);
+    if (blast) spawnBlast(volume, blast, actorWave ? { ...at, y: groundY } : at, blastScale, energy, terrain || actorWave, air, budget);
     if (terrain && blast && !energy && budget.allowScorchDecals) {
         const scorch = (blast === 'missile' || blast === 'shell' ? 0.34 : 0.16) * blastScale;
         gpuParticles?.spawnScorchDecal?.(wx, groundY, wz, scorch, 13 + variation * 6);

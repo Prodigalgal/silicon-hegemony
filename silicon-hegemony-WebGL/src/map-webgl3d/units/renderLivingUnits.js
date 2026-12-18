@@ -1,3 +1,6 @@
+import { readPresentationProfile } from '../ambientPresentation.js';
+import { sampleVehicleShockPose } from './shockwavePose.js';
+import { getGroundUnitDimensions } from '@silicon-hegemony/core/game/battlefield/groundUnitDimensions.js';
 import { LAND_SEAM_BASE_Y, SANDTABLE_DEPTH, SANDTABLE_WIDTH } from '../webglSandtableLayout.js';
 import { angleDiff, centerBodyMatrix, lerpAngle, writeYXZMatrix, writeYXZMatrixSC } from './voxelUnitMatrices.js';
 import {
@@ -58,6 +61,23 @@ import { placeCorpsStandard } from './corpsStandards.js';
 import { collectVehicleEgress, sampleVehicleEgress } from './vehicleEgressPose.js';
 
 const _normalScratch = [0, 1, 0];
+
+// Rotate the already grounded visual about its body centre, not a wheel. This
+// is a transient presentation transform; terrain contact and simulation stay authoritative.
+export function applyVehicleWaveToHull(root, off, bucket, height, wave) {
+    const sx=bucket.widthScale, sy=bucket.heightScale, sz=bucket.lengthScale;
+    const cx=bucket.bodyCenterX||0, cz=bucket.bodyCenterZ||0, cy=(height*.5-bucket.groundOffset)/sy;
+    const sr=Math.sin(wave.roll), cr=Math.cos(wave.roll), sp=Math.sin(wave.pitch), cp=Math.cos(wave.pitch);
+    for (let n=0;n<3;n++) {
+        const x=root[off+n], y=root[off+4+n], z=root[off+8+n];
+        const nx=cr*x+sr*(sx/sy)*y;
+        const ny=-sr*cp*(sy/sx)*x+cr*cp*y+sp*(sy/sz)*z;
+        const nz=sr*sp*(sz/sx)*x-cr*sp*(sz/sy)*y+cp*z;
+        root[off+12+n]+=cx*(x-nx)+cy*(y-ny)+cz*(z-nz);
+        root[off+n]=nx; root[off+4+n]=ny; root[off+8+n]=nz;
+    }
+    root[off+13]+=height*wave.lift;
+}
 
 export function writeLivingUnitInstances({
     unitLayer,
@@ -146,6 +166,7 @@ export function writeLivingUnitInstances({
     const hasWarmCache = unitLayer._hasSyncedOnce === true;
     const clock = elapsedSec;
     const reducedMotion=globalThis.document?.documentElement?.dataset?.reducedMotion==='true';
+    const limitWave=!readPresentationProfile().motion;
     const vehicleEgress = collectVehicleEgress(battlefieldSim);
     unitLayer._hasSyncedOnce = true;
 
@@ -164,7 +185,8 @@ export function writeLivingUnitInstances({
         // 已登上跨岛轮渡的单位在航渡期间隐于船舱内部，离船后自然在彼岸现身（绝不触发伪阵亡特效！）
         const recovery = battlefieldSim.impactRecoveryByUnit?.get(i);
         const recovering = recovery && recovery.uid === battlefieldSim.unitUid[i] && recovery.untilSec > battlefieldSim.simTimeSec;
-        if (recovering || isVisitHidden(visit) || (!exitingVehicle && battlefieldSim.embarkedFerryId?.[i] >= 0)
+        const vehicleWave = recovering ? sampleVehicleShockPose(recovery,battlefieldSim.unitUid[i],battlefieldSim.simTimeSec,limitWave) : null;
+        if ((recovering && !vehicleWave) || isVisitHidden(visit) || (!exitingVehicle && battlefieldSim.embarkedFerryId?.[i] >= 0)
             || (climbing && stationedCrew?.cartScale && crewMember.uid === battlefieldSim.unitUid[i])
             || ((climbing || crewMember?.phase === 'dismounting') && ridesOpenDeck(battlefieldSim, stationedCrew, crewMember))) {
             unitLayer._wasAlive[i] = 0;
@@ -173,8 +195,10 @@ export function writeLivingUnitInstances({
         const interpX = hasPrev ? prevX[i] + (x[i] - prevX[i]) * alpha : x[i];
         const interpY = hasPrev ? prevY[i] + (y[i] - prevY[i]) * alpha : y[i];
         const exitPose = sampleVehicleEgress(egress, interpX, interpY);
-        const px = exitPose?.x ?? interpX;
-        const py = exitPose?.y ?? interpY;
+        const landing = vehicleWave && Array.isArray(recovery.landing)
+            && recovery.landing.length === 2 && recovery.landing.every(Number.isFinite) ? recovery.landing : null;
+        const px = landing ? interpX + (landing[0]-interpX)*vehicleWave.travel : (exitPose?.x ?? interpX);
+        const py = landing ? interpY + (landing[1]-interpY)*vehicleWave.travel : (exitPose?.y ?? interpY);
         if (hasFrustumBounds && (px < gbMinPx || px > gbMaxPx || py < gbMinPy || py > gbMaxPy)) {
             if (!unitLayer._wasAlive[i]) {
                 unitLayer._wasAlive[i] = 1;
@@ -654,6 +678,7 @@ export function writeLivingUnitInstances({
         if (bucket.mount?.rig?.axle) {
             fitChariotAxle(hArr, off, bucket, sinInterpYaw, cosInterpYaw, baseElev, sampleSurfaceElev);
         }
+        if (vehicleWave) applyVehicleWaveToHull(hArr,off,bucket,getGroundUnitDimensions(rCode,clampedEra).height,vehicleWave);
         const lower = canLower && !prop && !doorReach && !medicalPose && !mobilityAid && groundedFeet ? stance : 0;
         const prone = Math.max(0, lower - 1);
         let trail = 0;
@@ -676,7 +701,7 @@ export function writeLivingUnitInstances({
         }
 
         // 车辆独立炮塔 360° 追踪 / 炮管独立后坐复进 / 防空雷达扫描
-        if (!bucket.independentWeaponJoints && (Math.abs(accentExtraBackZ) > 0.001 || accentExtraYaw !== 0 || accentExtraPitch !== 0)) {
+        if (!vehicleWave && !bucket.independentWeaponJoints && (Math.abs(accentExtraBackZ) > 0.001 || accentExtraYaw !== 0 || accentExtraPitch !== 0)) {
             const effAccentYaw = interpYaw + accentExtraYaw;
             const syaw = Math.sin(effAccentYaw);
             const cy = Math.cos(effAccentYaw);
