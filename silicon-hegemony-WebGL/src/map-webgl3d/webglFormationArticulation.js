@@ -19,6 +19,7 @@ export function writeFormationArticulation(bucket, item, root, pose, index, { ac
     const motion = bucket.motion ?? formationMotion(bucket.assetId);
     const air = motion?.gearHeight != null ? motion : null;
     const naval = motion?.swellSpeed != null ? motion : null;
+    const elevatorGain = air?.elevator ?? 0.68, aileronGain = air?.aileron ?? 0.80;
     const ship = SHIP_MOTION_PROFILES[item.formation?.type];
     const abovePad = (pose.heightAbovePad ?? 0) * METRES_PER_WORLD_UNIT;
     const flight = clamp01(abovePad / Math.max(1, air?.gearHeight ?? 12));
@@ -41,8 +42,8 @@ export function writeFormationArticulation(bucket, item, root, pose, index, { ac
 
     const channels = {
         access: access * (1 - flight),
-        elevator: (pose.airPitch ?? 0) * -(air?.elevator ?? 0.68),
-        aileron: (pose.bankRoll ?? 0) * (air?.aileron ?? 0.80),
+        elevator: -(pose.airPitch ?? 0) * elevatorGain,
+        aileron: (pose.bankRoll ?? 0) * aileronGain,
         gear: pose.flightGear ?? (air?.gearHeight ? flight : 0),
         foldWing: pose.wingFold ?? 0,
         arrestHook: pose.hook ?? 0,
@@ -58,6 +59,25 @@ export function writeFormationArticulation(bucket, item, root, pose, index, { ac
         portScrew: 2 * Math.PI * (sailed + yawTravel) / shaftPitch,
         starboardScrew: -2 * Math.PI * (sailed - yawTravel) / shaftPitch,
     };
+    // Readable secondary movement only on a mounted channel from the real
+    // asset. No channels for weapons, mission logic or targeting are changed.
+    if (pose.detailPose) {
+        const d=pose.detailPose;
+        const hasChannel=name=>VEHICLE_PART_SLOTS.some(slot=>{
+            const mesh=bucket[slot],data=mesh?.geometry.userData;
+            const part=mesh?.userData.vehiclePart??data?.vehiclePart;
+            return part?.channel===name && (!data?.visibleChannel || channels[data.visibleChannel]);
+        });
+        // The additive track uses the same live motion gains as the primary track. Normalizing
+        // by the original default gain preserves the authored detail at the default setting.
+        if (air && !pose.detailFlightContact && hasChannel('aileron'))
+            channels.aileron += d.roll * .72 * aileronGain / .80;
+        if (air && !pose.detailFlightContact && hasChannel('elevator'))
+            channels.elevator -= (d.pitch * .62 + (d.trim ?? 0)) * elevatorGain / .68;
+        if (naval && radius > 0 && hasChannel('rudder') && Math.abs(pose.turnRate ?? 0) > .01)
+            channels.rudder = Math.max(-radius, Math.min(radius, channels.rudder + d.roll * .28 + (d.trim ?? 0)));
+        if (ship && pose.depth>0 && hasChannel('divePlane')) channels.divePlane+=d.pitch*.35+(d.trim??0);
+    }
     if (bucket.assetId === ASSET.BOMBER && item.mission?.type === 'AIR_SORTIE' && operating) {
         const sinceTarget = pose.secondsFromStation;
         channels.bombBay = item.mission.metadata?.airRecall ? 0 : Number.isFinite(sinceTarget)

@@ -1,3 +1,8 @@
+import { AIRCRAFT_MOTION_PROFILES, SHIP_MOTION_PROFILES } from '@silicon-hegemony/core/game/formations/physicalFormationProfiles.js';
+
+import { hasQualifiedFormationDetail, sampleFormationService } from '../assets/animation/actionDetails/formationService.js';
+
+import { createDetailCursor, resolveDetailActions, sampleActorDetail, readDetailProfile } from './units/roleActionDetails.js';
 /**
  * @file webglUnitsLayer.js
  * @description 3D 沙盘精致微缩军队模型渲染层（InstancedMesh 合批）：
@@ -676,6 +681,7 @@ export class WebglUnitsLayer {
         const seenIds = new Set();
         const dummy = this.dummy;
         const deckFrames = new Map();
+        const limitDetails = !readDetailProfile().motion;
         const isCarrier = (item) => item.formation?.type === VEHICLE_ENTITY_TYPES.CARRIER;
         if (staged.some(isCarrier)) staged.sort((a, b) => Number(isCarrier(b)) - Number(isCarrier(a)));
 
@@ -938,6 +944,56 @@ export class WebglUnitsLayer {
             } else if (movingAnim || (isPaused && anchor.isMoving)) {
                 bobY = Math.abs(Math.sin(phase)) * 0.034 * unitScale;
                 pitchX = Math.sin(phase) * 0.032;
+            }
+
+            // Root pose applies to the primary body AND its visible articulated parts.
+            // Frozen campaign/Worker time keeps this layer inert on pause and replay.
+            if (hasQualifiedFormationDetail(bucket.assetId)) {
+                const cursor = pose.detailCursor ??= createDetailCursor();
+                const snap = pose.detailSettings ??= {};
+                snap.palette = bucket.detailPalette ??= resolveDetailActions({entityKind:'formation',assetId:bucket.assetId});
+                snap.moving = Boolean(pose.isPhysicallyMoving || anchor.isMoving);
+                snap.worldX=pose.wx; snap.worldZ=pose.wz; snap.height=pose.wy;
+                const waterProfile=navalModel && SHIP_MOTION_PROFILES[item.formation?.type];
+                const flightProfile=physicalFlightPose && AIRCRAFT_MOTION_PROFILES[item.formation?.type];
+                snap.yaw=pose.yaw;
+                // Normalize *animation* turn power to this model. A real large-hull turn is not a
+                // foot-scale yaw change; this selects a visible secondary accent only.
+                snap.turnRate=waterProfile?pose.turnRate/Math.max(.01,waterProfile.turningSpeed/waterProfile.turnRadius):pose.turnRate;
+                snap.grade=physicalFlightPose?pose.airPitch:navalModel?pose.divePitch:undefined;
+                snap.bank=physicalFlightPose?pose.bankRoll:undefined;
+                snap.speed=physicalFlightPose && Number.isFinite(pose.detailFlightSpeed)?pose.detailFlightSpeed/Math.max(1,flightProfile?.maneuverSpeed??40)
+                    :navalModel && Number.isFinite(pose.navalSpeed)?pose.navalSpeed/Math.max(1,waterProfile?.turningSpeed??7):undefined;
+                snap.phase=physicalFlightPose?pose.detailFlightPhase:item.mission?.status;
+                snap.afloat=Boolean(navalModel); snap.guard='dock';
+                snap.reducedMotion = limitDetails;
+                snap.protectedPose = Boolean((physicalFlightPose && pose.detailFlightContact)
+                    || battlefieldSim?.equipmentCrews?.get(item.id)?.accessOpen > 0.01);
+                const durationMs=item.mission?.metadata?.durationMs, progress=item.mission?.progress;
+                const campaignSeconds=Number.isFinite(durationMs)&&Number.isFinite(progress)?durationMs*progress/1000:NaN;
+                const detailTime = Number.isFinite(battlefieldSim?.simTimeSec)?battlefieldSim.simTimeSec:campaignSeconds;
+                const basic=sampleActorDetail(snap,item.id,detailTime,cursor);
+                const voyage=item.mission?.metadata?.navalVoyagesById?.[item.id];
+                snap.flight=physicalFlightPose;snap.water=Boolean(navalModel);
+                snap.rotor=item.formation?.type===VEHICLE_ENTITY_TYPES.HELICOPTER;
+                snap.gear=pose.flightGear;snap.hook=pose.hook;snap.climbRate=flightProfile?.climbRate;
+                snap.vertical=pose.detailVerticalSpeed;snap.depth=pose.depth??0;
+                snap.divePitch=pose.divePitch??0;snap.voyage=Boolean(pose.voyageKey);
+                snap.station=Boolean(voyage && Number.isFinite(voyage.onStationSec) && progress*voyage.totalSec>=voyage.onStationSec);
+                let service=sampleFormationService(pose.serviceAccent??={},snap,item.id,detailTime);
+                // Genuine observed navigation always interrupts a cosmetic idle/glide trace.
+                if(service?.ambient && basic && cursor.cue!=='rest' && cursor.cue!=='joinTravel'){
+                    pose.serviceAccent.clip=null;pose.serviceAccent.stableAt=detailTime;service=null;
+                }
+                const gesture=service??basic;
+                pose.detailPose = gesture;
+                pose.shownDetailId=service?.id??(basic?cursor.id:null);
+                pose.shownDetailCue=service?.cue??(basic?cursor.cue:null);
+                if (gesture) {pitchX+=gesture.pitch;rollZ+=gesture.roll;bobY+=metresToWorld((gesture.heave??0)*8);}
+            } else {
+                pose.detailPose = null;
+                pose.shownDetailId = null;
+                pose.shownDetailCue = null;
             }
 
             const airScaleMul = item.bucketKey === 'aircraft' && !item.model ? (pose.airScale ?? 0.92) : 1.0;

@@ -1,7 +1,13 @@
 import { metresToWorld, METRES_PER_WORLD_UNIT } from '@silicon-hegemony/core/game/physicalScale.js';
-import { sampleFormationFlight } from '@silicon-hegemony/core/game/missions/airNaval/flightTimeline.js';
+import { FLIGHT_PHASES, sampleFormationFlight } from '@silicon-hegemony/core/game/missions/airNaval/flightTimeline.js';
 import { planeToWorld, SEA_LEVEL_Y } from './webglSandtableLayout.js';
 import { CARRIER_DECK } from '@silicon-hegemony/core/game/missions/airNaval/carrierDeck.js';
+import { FLIGHT_DECK_COUPLING_HEIGHT } from './flightDeckPose.js';
+
+const AIRBORNE_DETAIL_PHASES = new Set([FLIGHT_PHASES.CLIMB, FLIGHT_PHASES.OUTBOUND, FLIGHT_PHASES.INBOUND,
+    FLIGHT_PHASES.FINAL, FLIGHT_PHASES.VERTICAL_TAKEOFF, FLIGHT_PHASES.HOVER, FLIGHT_PHASES.VERTICAL_LANDING]);
+// Keep the picture still slightly beyond the timeline's first gear retraction height (2.6 game metres).
+const WHEEL_CONTACT_MARGIN = metresToWorld(3);
 
 export function followAircraftCourse(pose, anchor, mission, bucket, ground, dt, speedScale, paused, sampleSurfaceElev) {
     const plan = anchor.flightPlan;
@@ -21,6 +27,11 @@ export function followAircraftCourse(pose, anchor, mission, bucket, ground, dt, 
         pose.secondsFromStation = null;
     }
     pose.flightKey = key;
+    // Expose the already sampled mission phase to visual details only.
+    pose.detailFlightPhase = sample.phase;
+    pose.detailOnPad = sample.onGround === true;
+    pose.detailFlightSpeed = sample.speedMetres;
+    pose.detailVerticalSpeed = sample.verticalSpeed;
     pose.yaw = sample.yaw ?? pose.yaw;
     pose.airPitch = sample.pitch ?? 0;
     pose.bankRoll = sample.bank ?? 0;
@@ -52,6 +63,12 @@ export function followAircraftCourse(pose, anchor, mission, bucket, ground, dt, 
         ground += ((Number.isFinite(end) ? end : ground + metresToWorld(plan.gradeDelta)) - ground) * blend;
     }
     pose.carrierId = (blend > 0.5 ? arrival : departure).carrierId;
+    // The assigned carrier is also the altitude datum far from the ship. It is not a contact flag.
+    // Leave the existing heave/heel coupling and parked wheel/gear poses entirely alone.
+    const nearDeck = pose.carrierId && pose.heightAbovePad < FLIGHT_DECK_COUPLING_HEIGHT;
+    const nearWheels = pose.flightGear < 1 && pose.heightAbovePad < WHEEL_CONTACT_MARGIN;
+    pose.detailFlightContact = sample.onGround !== false || !Number.isFinite(sample.altitudeMetres)
+        || !AIRBORNE_DETAIL_PHASES.has(sample.phase) || Boolean(nearDeck || nearWheels);
     pose.deckBay = !plan ? anchor.deckBay : null;
     [pose.wx, pose.wy, pose.wz] = planeToWorld(sample.planeX, sample.planeY,
         ground + pose.heightAbovePad + (bucket.metric?.groundOffset ?? 0) + contactOffset + 0.004);
