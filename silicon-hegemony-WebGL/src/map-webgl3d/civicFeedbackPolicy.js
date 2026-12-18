@@ -3,7 +3,7 @@ import { CIVILIAN_TECH_EFFECTS } from '@silicon-hegemony/core/game/civilianTechn
 const CIVIC_SITES = new Set([
     'city', 'residential_block', 'hospital', 'farmstead', 'granary', 'material_warehouse',
     'sawmill', 'smelter', 'masonry_kiln', 'machine_works', 'civilian_factory', 'refinery',
-    'power_plant', 'data_center', 'chip_fab', 'market', 'port', 'rail_terminal',
+    'power_plant', 'data_center', 'chip_fab', 'market', 'port', 'rail_terminal', 'rail_works',
 ]);
 const CIVIC_CARGO = new Set([
     'food', 'grain', 'medicine', 'wood', 'logs', 'stone', 'metal', 'masonry', 'machine_parts',
