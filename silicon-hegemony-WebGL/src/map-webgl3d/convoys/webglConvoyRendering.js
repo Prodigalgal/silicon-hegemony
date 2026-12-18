@@ -5,6 +5,8 @@ import { buildWeldedRailNetworkGeometries } from './webglRailNetworkGeometry.js'
 import { writeTruckCargoGate, writeTruckMotion } from './webglTruckRig.js';
 import { commitDraftCart, writeDraftCart, roadMotionAmount } from './draftCartRig.js';
 import { sampleWoodenCartDetail } from './woodenCartActions.js';
+import { sampleCivicRailDetail } from './civicRailDetails.js';
+import { resetCivicRailRig, commitCivicRailRig, writeCivicRailRig } from './civicRailDetailRig.js';
 import { FERRY_MOORED_Y, writePassengerRamp } from './passengerRampRendering.js';
 import { metresToWorld } from '@silicon-hegemony/core/game/physicalScale.js';
 import { sampleRailTrail } from '@silicon-hegemony/core/game/battlefield/navigation/routeGeometry.js';
@@ -81,6 +83,8 @@ export function sync(convoyLayer, {
     const paratrooperDrops = battlefieldSim?.paratrooperDrops || [];
     const railCorridors = battlefieldSim?.railCorridors || [];
     if (!enabled || (convoys.length === 0 && airSorties.length === 0 && supplyCrates.length === 0 && paratrooperDrops.length === 0 && railCorridors.length === 0)) {
+        resetCivicRailRig(convoyLayer);
+        commitCivicRailRig(convoyLayer);
         convoyLayer.group.visible = false;
         convoyLayer.renderedCount = 0;
         convoyLayer.renderedFerries = 0;
@@ -146,6 +150,7 @@ export function sync(convoyLayer, {
         convoyLayer._lastPausedSig = '';
     }
 
+    resetCivicRailRig(convoyLayer);
     convoyLayer._vfxFrameCounter += 1;
     if (convoyLayer._limbTimeUniform) {
         convoyLayer._limbTimeUniform.value = elapsedSec;
@@ -428,6 +433,28 @@ export function sync(convoyLayer, {
             const prevTravel = c.prevRailTravel ?? travel;
             const rollTravel = prevTravel + (travel - prevTravel) * alpha;
             writeConvoyParts(convoyLayer, ASSET.LOCOMOTIVE, trainN, dummy.matrix, { access: crewDoor }, rollTravel, trainScale);
+            if (!limitDetails && convoyLayer.trainMesh.geometry.userData.civicRailDetailRig) {
+                const track = (convoyLayer._civicRailTracks ??= [])[trainN] ??= {};
+                const source = c.shipment?.originSiteId, destination = c.hubDestinationSiteId;
+                const lineOperates = !!source && !!destination && railCorridors.some(line => line.id === c.corridorId
+                    && line.status === 'operational' && line.factionId === c.factionId
+                    && ((line.fromSiteId === source && line.toSiteId === destination)
+                        || (line.toSiteId === source && line.fromSiteId === destination)));
+                const detail = sampleCivicRailDetail(track, c, battlefieldSim.simTimeSec, {
+                    blocked: !lineOperates || crewDoor > 0 || crew?.accessOpen > 0 || crew?.prevAccessOpen > 0,
+                    sampleSurfaceElev, scale: trainScale,
+                });
+                if (detail) {
+                    const registry=convoyLayer.assetRegistry;
+                    if (convoyLayer._civicRailAnimationRevision !== registry.revision) {
+                        convoyLayer._civicRailAnimationRevision=registry.revision;
+                        convoyLayer._civicRailAnimation=registry.getUnitAnimation(ASSET.LOCOMOTIVE);
+                    }
+                    const wheel=convoyLayer._convoyPartModels[ASSET.LOCOMOTIVE].meshes.articulated?.userData.wheels;
+                    if (wheel)writeCivicRailRig(convoyLayer, MAX_CONVOYS_PER_MODE, dummy.matrix, detail, wheel.getX(trainN),
+                        convoyLayer._civicRailAnimation);
+                }
+            }
             convoyLayer.trainMesh.setColorAt(trainN, col);
 
             // 动态编挂 1~3 节随车货厢：沿实际铁路弯道曲线回溯排布 + 轨面坡度俯仰，杜绝过弯甩尾穿轨！
@@ -1031,6 +1058,7 @@ export function sync(convoyLayer, {
     commit(convoyLayer.trainMesh, trainN);
     commit(convoyLayer.trainTrimMesh, trainN);
     commit(convoyLayer.trainAccentMesh, trainN);
+    commitCivicRailRig(convoyLayer);
     commit(convoyLayer.wagonMesh, wagonN);
     commit(convoyLayer.wagonTrimMesh, wagonN);
     commit(convoyLayer.planeMesh, planeN);

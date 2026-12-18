@@ -57,6 +57,8 @@ export function createLocomotiveBundle() {
         box(0.312, 0.08, 0.11, { y: 0.28, z: -0.19 }),
     ];
     const bundle = makeBundle(primary, secondary, accent);
+    // The overlay is fitted only to this authored silhouette, never to an unknown replacement.
+    bundle.primary.userData.civicRailDetailRig = true;
     bundle.articulated = makeAxleWheelGeometry({ axles: [0.22, 0.02, -0.20], gauge: 0.15902, radius: 0.062, width: 0.045 });
     bundle.access = setVehiclePart(box(0.013, 0.169, 0.135, { x: -0.150, y: 0.236, z: -0.201 }),
         'access', 'y', [-0.15, 0.236, -0.133], { amount: 1.35 });

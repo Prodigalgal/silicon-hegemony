@@ -19,8 +19,9 @@ export function mergeUnitPresentation(base, patch, eraMap) {
     const validIds = new Set(Object.values(eraMap).flat().map(({ assetId }) => assetId));
     const result = { ...base };
     for (const [id, fields] of Object.entries(patch)) {
-        const woodenCart = id === CONVOY_ASSET_IDS.WOODEN_CART;
-        if (!woodenCart && !validIds.has(id) && !isFormationModel(id)) throw new Error(`Unknown unit asset "${id}"`);
+        const convoyArt = id === CONVOY_ASSET_IDS.WOODEN_CART ? 'Wooden cart'
+            : id === CONVOY_ASSET_IDS.LOCOMOTIVE ? 'Civilian locomotive' : null;
+        if (!convoyArt && !validIds.has(id) && !isFormationModel(id)) throw new Error(`Unknown unit asset "${id}"`);
         if (fields === null) { delete result[id]; continue; }
         record(fields, id);
         if (isFormationModel(id)) {
@@ -29,12 +30,12 @@ export function mergeUnitPresentation(base, patch, eraMap) {
         }
         const next = { ...base?.[id] };
         for (const [key, values] of Object.entries(fields)) {
-            if (woodenCart && key !== 'animation') throw new Error(`Unknown wooden cart component "${key}"`);
+            if (convoyArt && key !== 'animation') throw new Error(`Unknown ${convoyArt.toLowerCase()} component "${key}"`);
             if (key !== 'clips' && key !== 'mounts' && !Object.hasOwn(components, key)) throw new Error(`Unknown unit component "${id}.${key}"`);
             if (values === null) { delete next[key]; continue; }
             record(values, id + '.' + key);
-            if (woodenCart && Object.keys(values).some(setting => setting !== 'gaze' && setting !== 'gesture'))
-                throw new Error('Wooden cart animation only accepts gaze and gesture');
+            if (convoyArt && Object.keys(values).some(setting => setting !== 'gaze' && setting !== 'gesture'))
+                throw new Error(`${convoyArt} animation only accepts gaze and gesture`);
             if (key === 'mounts') {
                 next.mounts = mergeVehicleMounts(next.mounts, values);
                 continue;
