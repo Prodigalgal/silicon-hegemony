@@ -24,6 +24,8 @@ export function freightLegEtaSec(leg, history) {
     let weight = 2;
     let samples = 0;
     for (const row of history) {
+        // Later circuit stops retain the original warehouse ID, not the timed segment's origin.
+        if (row.circuitLeg > 0) continue;
         if (row.status !== 'delivered' || row.mode !== leg.transportMode || row.originSiteId !== leg.originSiteId
             || row.targetTerritory !== leg.targetTerritory || !(row.travelSec > 0) || !Number.isFinite(row.travelSec)) continue;
         total += Math.max(leg.etaSec * 0.75, Math.min(leg.etaSec * 6, row.travelSec));
