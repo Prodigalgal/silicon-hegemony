@@ -147,8 +147,8 @@ export const FORMATION_BRANCH_PROFILES = Object.freeze({
     [FORMATION_BRANCHES.HEAVY_EVENT_CARRIER]: Object.freeze({
         id: FORMATION_BRANCHES.HEAVY_EVENT_CARRIER, entityType: VEHICLE_ENTITY_TYPES.HEAVY_EVENT_CARRIER,
         symbolKey: 'logistics', codePrefix: 'HC', zhTitle: '重型导弹发射车', enTitle: 'Heavy Missile Carrier',
-        role: 'single_use_piece', domain: 'land', gameUseCapacity: 1, factoryKind: 'vehicle_factory',
-        capabilityZh: '一次性地图行动，用后载具保留', capabilityEn: 'One map action; the vehicle remains afterwards',
+        role: 'board_event_carrier', domain: 'land', gameUseCapacity: 1, factoryKind: 'vehicle_factory',
+        capabilityZh: '每次装载可行动一次，耗尽后可在车辆工厂补给', capabilityEn: 'One map action per load; resupply at a vehicle factory',
         minEraIndex: 3, productionFacility: 'militaryFactory', baseStrength: 1,
         maxAp: 2, apRegenPerCycle: 0, hp: ENTITY_DEFAULT_STATS[VEHICLE_ENTITY_TYPES.HEAVY_EVENT_CARRIER].hp,
         deployCostMoney: 520, manpowerCost: 800, materialsCost: 50, fuelCost: 6,

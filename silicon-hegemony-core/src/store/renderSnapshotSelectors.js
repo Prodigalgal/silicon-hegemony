@@ -19,6 +19,7 @@ const displayedMapViewCache = {
     startView: null,
     turnSeed: null,
     campaignSeed: null,
+    battlefieldSessionId: null,
     sovereigntyField: null,
     tacticalTiles: null,
     worldSites: null,
@@ -61,6 +62,7 @@ export const selectDisplayedGameMapViewModel = createSelector(
             && displayedMapViewCache.startView === displayedGame.startView
             && displayedMapViewCache.turnSeed === displayedGame.turnSeed
             && displayedMapViewCache.campaignSeed === (displayedGame.campaignMap?.seed ?? null)
+            && displayedMapViewCache.battlefieldSessionId === (displayedGame.battlefieldSessionId ?? null)
             && displayedMapViewCache.sovereigntyField === (displayedGame.sovereigntyField ?? null)
             && displayedMapViewCache.tacticalTiles === (displayedGame.tacticalTiles ?? null)
             && displayedMapViewCache.worldSites === (displayedGame.worldSites ?? null)
@@ -86,6 +88,7 @@ export const selectDisplayedGameMapViewModel = createSelector(
             displayedMapViewCache.startView = displayedGame.startView;
             displayedMapViewCache.turnSeed = displayedGame.turnSeed;
             displayedMapViewCache.campaignSeed = displayedGame.campaignMap?.seed ?? null;
+            displayedMapViewCache.battlefieldSessionId = displayedGame.battlefieldSessionId ?? null;
             displayedMapViewCache.sovereigntyField = displayedGame.sovereigntyField ?? null;
             displayedMapViewCache.tacticalTiles = displayedGame.tacticalTiles ?? null;
             displayedMapViewCache.worldSites = displayedGame.worldSites ?? null;
@@ -113,6 +116,8 @@ export function buildGameMapViewSignature(game, mapMode = 'POLITICAL', selectedT
         selectedTerritoryId || '',
         game.turnSeed || '',
         game.campaignMap?.seed || '',
+        // Entity revision counters start over on load; never reuse a view across sessions.
+        game.battlefieldSessionId ?? '',
         `sov:${game.sovereigntyField?.revision ?? 0}:${game.sovereigntyField?.activeFrontCells?.length ?? 0}`,
         `bf:${game.battlefieldSummary?.revision ?? 0}:${game.battlefieldSummary?.totalAlive ?? 0}:${game.battlefieldSummary?.corps?.length ?? 0}:${game.battlefieldSummary?.activeProjectiles ?? 0}:${game.battlefieldSummary?.activeConvoys ?? 0}`,
         `tiles:${game.tacticalTiles?.revision ?? 0}:${Object.keys(game.tacticalTiles?.combatByTileId || {}).length}`,

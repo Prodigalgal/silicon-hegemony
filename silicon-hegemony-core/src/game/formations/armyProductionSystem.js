@@ -490,7 +490,7 @@ function spawnCompletedFormation(state, order, nowMs) {
             role: profile.role,
             stance: FORMATION_STANCES.DEFEND,
             producedAtMs: nowMs,
-            ...(profile.gameUseCapacity === 1 ? { gameUsesLeft: 1 } : {}),
+            ...(profile.gameUseCapacity === 1 ? { gameUsesLeft: 1, gameChargeVersion: 0 } : {}),
         },
     });
     if (state.pixelSandboxEnabled) {

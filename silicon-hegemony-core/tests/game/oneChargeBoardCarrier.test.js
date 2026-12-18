@@ -10,7 +10,11 @@ import { recordEquipmentObjectiveResult } from '../../src/game/battlefield/auton
 import { stepStrategicWorldObjectives } from '../../src/game/battlefield/autonomy/autonomyGoals.js';
 import { normalizeTotalWarSandboxState } from '../../src/game/totalWarSandboxSchema.js';
 import { getFormationProductionQuote, advanceArmyProductionQueues } from '../../src/game/formations/armyProductionSystem.js';
-import { boardPieceCharge } from '../../src/game/formations/boardPieceCharge.js';
+import {
+    boardPieceCharge, boardPieceChargeVersion, getBoardPieceResupplyQuote, BOARD_PIECE_RESUPPLY_PARTS,
+} from '../../src/game/formations/boardPieceCharge.js';
+import reducer, { gameLoadedFromSave } from '../../src/store/gameSlice.js';
+import { areGameMapViewModelsEqual, selectDisplayedGameMapViewModel } from '../../src/store/renderSnapshotSelectors.js';
 import { getTransportVehicleProfile } from '../../src/game/battlefield/transportFleet.js';
 import { defaultObjectiveBudget, MODELED_EQUIPMENT_PROFILES } from '../../src/game/battlefield/autonomy/regionalObjectives.js';
 
@@ -70,29 +74,35 @@ test('real road transport keeps its transport budget and queue instead of becomi
     assert.equal(state.totalWarSandbox.productionQueue.some(o => o.branch === 'road'), false);
 });
 
-test('normal equipment objective manufactures two independent pieces; one use is durable through a cold sandbox reload', () => {
-    const fixture = open();
-    const { engine, regionId } = fixture;
-    let state = fixture.state;
-    const submit = (actions) => { state = engine.submitPlayerOperations(state, player, actions); return state.playerOperationFeedback; };
-    assert.equal(submit([{ type: A.SANDBOX_AUTONOMY_GOAL, kind: 'equipment_target', regionIds: [regionId],
-        equipmentKind: branch, count: 2, moneyBudget: 5000, cargoBudget: 1000, requestId: 'two-board-pieces' }]).accepted, 1);
+function manufactureTwo() {
+    const { engine, state: start, regionId, factory } = open();
+    const state = engine.submitPlayerOperations(start, player, [{ type: A.SANDBOX_AUTONOMY_GOAL,
+        kind: 'equipment_target', regionIds: [regionId], equipmentKind: branch, count: 2,
+        moneyBudget: 5000, cargoBudget: 1000, requestId: 'two-board-pieces' }]);
+    assert.equal(state.playerOperationFeedback.accepted, 1);
     const sim = getBattlefieldSimulation(state.battlefieldSessionId);
     const completeOne = (tick) => {
         sim.simTimeSec = tick;
         stepStrategicWorldObjectives(sim, state);
         const order = state.totalWarSandbox.productionQueue.find(job => job.branch === branch);
         assert.ok(order, 'objective must actually pay for and queue a vehicle');
-        // Complete the normal factory queue (not an editor spawn); report its receipt to the objective.
         const { completed } = advanceArmyProductionQueues(state, order.durationMs + 1, tick * 1000 + 0.125,
             (id, ok) => recordEquipmentObjectiveResult(sim, id, ok));
         assert.equal(completed.length, 1);
         return completed[0].id;
     };
-    const first = completeOne(21);
-    const second = completeOne(42);
+    return { engine, state, regionId, factoryId: factory.id, first: completeOne(21), second: completeOne(42) };
+}
+
+const coldLoad = (state) => reducer(undefined, gameLoadedFromSave({ game: JSON.parse(JSON.stringify(state)) }));
+
+test('normal equipment objective manufactures two independent pieces; empty state survives a cold sandbox reload', () => {
+    const { engine, state: initial, regionId, first, second } = manufactureTwo();
+    let state = initial;
+    const submit = (actions) => { state = engine.submitPlayerOperations(state, player, actions); return state.playerOperationFeedback; };
     const get = (id) => state.totalWarSandbox.entities.byId[id];
-    const cmd = { type: A.USE_BOARD_PIECE_CHARGE, unit_id: first, territory_id: regionId, produced_at_ms: get(first).metadata.producedAtMs };
+    const cmd = { type: A.USE_BOARD_PIECE_CHARGE, unit_id: first, territory_id: regionId,
+        produced_at_ms: get(first).metadata.producedAtMs, charge_version: 0 };
     assert.equal(boardPieceCharge(get(first)), 1);
     assert.equal(boardPieceCharge(get(second)), 1);
     assert.equal(submit([{ ...cmd, territory_id: 'wrong' }]).accepted, 0);
@@ -120,4 +130,108 @@ test('normal equipment objective manufactures two independent pieces; one use is
     assert.equal(boardPieceCharge(restored.totalWarSandbox.entities.byId[first]), 0);
     assert.equal(boardPieceCharge(restored.totalWarSandbox.entities.byId[second]), 1);
     assert.equal(freshEngine.submitPlayerOperations(restored, player, [cmd]).playerOperationFeedback.accepted, 0);
+});
+
+
+test('normal reducer cold loads show the right marker when two save forks have identical entity revisions', () => {
+    const { engine, state, regionId, first, second } = manufactureTwo();
+    const fork = (id) => {
+        const saved = engine.submitPlayerOperations(state, player, [{ type: A.USE_BOARD_PIECE_CHARGE, unit_id: id,
+            territory_id: regionId, produced_at_ms: state.totalWarSandbox.entities.byId[id].metadata.producedAtMs, charge_version: 0 }]);
+        assert.equal(saved.playerOperationFeedback.accepted, 1);
+        return coldLoad(saved);
+    };
+    const a = fork(first);
+    const b = fork(second);
+    assert.equal(a.game.totalWarSandbox.render.entityRevision, b.game.totalWarSandbox.render.entityRevision);
+    assert.notEqual(a.game.battlefieldSessionId, b.game.battlefieldSessionId);
+    const values = (game) => [first, second].map(id => boardPieceCharge(game.totalWarSandbox.entities.byId[id]));
+    assert.deepEqual(values(a.game), [0, 1]);
+    assert.deepEqual(values(b.game), [1, 0]);
+    const left = selectDisplayedGameMapViewModel({ game: a });
+    const right = selectDisplayedGameMapViewModel({ game: b });
+    assert.equal(areGameMapViewModelsEqual(left, right), false, 'must publish the correct loaded marker for each save');
+    assert.deepEqual(values(right.data), [1, 0]);
+});
+
+
+test('one-slot resupply uses local inventory only once and rejects stale requests across loads', () => {
+    const { engine, state: initial, regionId, factoryId, first, second } = manufactureTwo();
+    let state = initial;
+    const submit = (...actions) => {
+        state = engine.submitPlayerOperations(state, player, actions);
+        return state.playerOperationFeedback;
+    };
+    const stock = () => {
+        const { settlements } = state.totalWarSandbox;
+        return settlements.byId[settlements.byTerritoryId[regionId]].storage;
+    };
+    const entity = (id = first) => state.totalWarSandbox.entities.byId[id];
+    const versioned = (type, chargeVersion = boardPieceChargeVersion(entity())) => ({
+        type, unit_id: first, territory_id: regionId, produced_at_ms: entity().metadata.producedAtMs, charge_version: chargeVersion,
+    });
+    const rejected = (expected, ...actions) => {
+        const before = stock()[R.MACHINE_PARTS];
+        const feedback = submit(...actions);
+        assert.equal(feedback.accepted, 0);
+        assert.match(feedback.rejectedReasons.join(' '), expected);
+        assert.equal(stock()[R.MACHINE_PARTS], before);
+    };
+    const resupply = A.RESUPPLY_BOARD_PIECE_CHARGE, use = A.USE_BOARD_PIECE_CHARGE;
+    const oldUse = versioned(use, 0);
+    assert.equal(boardPieceCharge(entity()), 1);
+    rejected(/已满/, versioned(resupply));
+    assert.equal(submit(oldUse).accepted, 1);
+    assert.equal(boardPieceCharge(entity()), 0);
+    assert.equal(boardPieceChargeVersion(entity()), 1);
+
+    const saved = coldLoad(state);
+    state = saved.game;
+    assert.equal(boardPieceCharge(entity()), 0, 'loading does not resupply');
+    assert.equal(boardPieceChargeVersion(entity()), 1);
+    const args = { unitId: first, territoryId: regionId, producedAtMs: entity().metadata.producedAtMs, chargeVersion: 1 };
+    assert.deepEqual(getBoardPieceResupplyQuote(state, player, args), { ok: true });
+    const before = stock()[R.MACHINE_PARTS];
+    const currentRefill = versioned(resupply);
+
+    const setFactory = (status) => { state = { ...state, worldSites: { ...state.worldSites, byId: { ...state.worldSites.byId,
+        [factoryId]: { ...state.worldSites.byId[factoryId], status },
+    } } }; };
+    setFactory('ruined');
+    assert.equal(getBoardPieceResupplyQuote(state, player, args).reason, 'no_factory');
+    rejected(/车辆工厂/, currentRefill);
+    setFactory('operational');
+    const withStock = state;
+    const { settlements } = state.totalWarSandbox;
+    const settlementId = settlements.byTerritoryId[regionId];
+    state = { ...state, totalWarSandbox: { ...state.totalWarSandbox, settlements: { ...settlements,
+        byId: { ...settlements.byId, [settlementId]: { ...settlements.byId[settlementId], storage: { ...stock(), [R.MACHINE_PARTS]: 0 } } },
+    } } };
+    assert.equal(getBoardPieceResupplyQuote(state, player, args).reason, 'no_part');
+    rejected(/机械零件不足/, currentRefill);
+    state = withStock;
+    const forbidden = engine.submitPlayerOperations(state, 'faction_2', [currentRefill]);
+    assert.equal(forbidden.playerOperationFeedback.accepted, 0);
+    assert.equal(forbidden.totalWarSandbox.settlements.byId[settlementId].storage[R.MACHINE_PARTS], before);
+    rejected(/有效载具/, { ...currentRefill, territory_id: 'invalid' });
+    rejected(/有效载具/, { ...currentRefill, produced_at_ms: currentRefill.produced_at_ms + 1 });
+    const double = submit(currentRefill, currentRefill);
+    assert.equal(double.accepted, 1);
+    assert.equal(double.rejected, 1);
+    assert.equal(stock()[R.MACHINE_PARTS], before - BOARD_PIECE_RESUPPLY_PARTS);
+    assert.equal(boardPieceCharge(entity()), 1);
+    assert.equal(boardPieceCharge(entity(second)), 1);
+    assert.equal(boardPieceChargeVersion(entity()), 2);
+    assert.equal(state.worldEvents.filter(e => e.sourceSystem === 'board_piece_resupply').length, 1);
+
+    state = coldLoad(state).game;
+    assert.equal(boardPieceCharge(entity()), 1, 'successful resupply persists');
+    assert.equal(boardPieceChargeVersion(entity()), 2);
+    rejected(/有效载具/, oldUse);
+    rejected(/已满/, versioned(resupply));
+    assert.equal(submit(versioned(use)).accepted, 1);
+    assert.equal(boardPieceCharge(entity()), 0);
+    assert.equal(boardPieceChargeVersion(entity()), 3);
+    assert.equal(state.worldEvents.filter(e => e.sourceSystem === 'board_piece_activation').length, 2);
+    rejected(/有效载具/, currentRefill);
 });

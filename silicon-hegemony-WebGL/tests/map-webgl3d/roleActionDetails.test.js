@@ -50,7 +50,9 @@ test('actual live registry covers every unlocked role and era, each formation, p
         counts.push(n);
     }
     assert.deepEqual(counts,[13,16,19,20,20]);
-    for(const assetId of Object.values(T))assert.ok(resolveDetailActions({entityKind:'formation',assetId})?.clips.length>=20,assetId);
+    const formationAssets=Object.values(T);
+    for(const assetId of formationAssets) assert.ok(resolveDetailActions({entityKind:'formation',assetId})?.clips.length>=20,assetId);
+    assert.equal(resolveDetailActions({entityKind:'formation',assetId:T.BOARD_EVENT_CARRIER}),DETAIL_PALETTES.road);
     const notPowered=[C.AIRDROP_CRATE,C.CARGO_WAGON,C.FUEL_TANKER,C.MUNITIONS_BOXCAR];
     for(const assetId of Object.values(C)){
         const p=resolveDetailActions({entityKind:'convoy',assetId});
@@ -59,7 +61,7 @@ test('actual live registry covers every unlocked role and era, each formation, p
     }
     for(const era of [0,2,3,4]) assert.ok(resolveDetailActions({entityKind:'shuttle',era}).travel.length>=20);
     assert.equal(resolveDetailActions({entityKind:'unknown'}),null);
-    t.diagnostic(combo+' live ground combinations / '+cells+' authored role-era repertoire cells (not a live-trigger count); 15 formation, 7 self-propelled convoy and 4 shuttle variants.');
+    t.diagnostic(combo+' bound ground combinations / '+cells+' authored role-era repertoire cells; '+formationAssets.length+' bound formation palettes, 7 self-propelled convoy and 4 shuttle variants. Not audited runtime action counts.');
 });
 
 test('unchanged flat cruise is not a synthetic bump, load shift or idle gesture clock',()=>{

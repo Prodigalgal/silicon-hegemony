@@ -41,7 +41,7 @@ import { dispatchRailSupplyTrain } from '../../game/tactical/tacticalRailLogisti
 import { dispatchProvincePioneer } from '../../game/tactical/tacticalProvinceFounding.js';
 import { planDirectSandboxRailCorridor, requestCivicRoadShuttle } from '../../game/battlefield/sandboxLogistics.js';
 import { dispatchSettlementSupplyOrder } from '../../game/battlefield/logistics/settlementSupplyOrders.js';
-import { useBoardPieceCharge } from '../../game/formations/boardPieceCharge.js';
+import { resupplyBoardPieceCharge, useBoardPieceCharge } from '../../game/formations/boardPieceCharge.js';
 import { cancelArmyProduction, enqueueArmyProduction } from '../../game/formations/armyProductionSystem.js';
 import { hasTacticalTileMap } from '../../game/tactical/tacticalTileState.js';
 import { MISSION_TYPES } from '../../game/totalWarSandboxSchema.js';
@@ -123,6 +123,7 @@ export function submitPlayerDirectActions(state, factionId, directActions = [], 
       || actionType === ACTION_TYPES.DISPATCH_RAIL_SUPPLY
       || actionType === ACTION_TYPES.FOUND_PROVINCE
       || actionType === ACTION_TYPES.USE_BOARD_PIECE_CHARGE
+      || actionType === ACTION_TYPES.RESUPPLY_BOARD_PIECE_CHARGE
       || actionType === ACTION_TYPES.PRODUCE_FORMATION
       || actionType === ACTION_TYPES.CANCEL_FORMATION_PRODUCTION
       || actionType === ACTION_TYPES.SANDBOX_ASSAULT_SECTOR
@@ -488,9 +489,10 @@ export function submitPlayerDirectActions(state, factionId, directActions = [], 
           result = { ok: false, errors: [res.error || '动态像素沙盒战略指令执行失败'] };
         }
       }
-    } else if (actionType === ACTION_TYPES.USE_BOARD_PIECE_CHARGE) {
-      const outcome = useBoardPieceCharge(state, factionId, item.directAction);
-      result = outcome.ok ? { ok: true, directOp: { type: actionType, unitId: outcome.unitId, usesLeft: 0 } }
+    } else if (actionType === ACTION_TYPES.USE_BOARD_PIECE_CHARGE || actionType === ACTION_TYPES.RESUPPLY_BOARD_PIECE_CHARGE) {
+      const apply = actionType === ACTION_TYPES.USE_BOARD_PIECE_CHARGE ? useBoardPieceCharge : resupplyBoardPieceCharge;
+      const outcome = apply(state, factionId, item.directAction);
+      result = outcome.ok ? { ok: true, directOp: { type: actionType, unitId: outcome.unitId, usesLeft: outcome.usesLeft } }
         : { ok: false, errors: [outcome.error] };
     } else if (actionType === ACTION_TYPES.PRODUCE_FORMATION) {
       result = startPlayerFormationProduction(state, factionId, item.directAction);
