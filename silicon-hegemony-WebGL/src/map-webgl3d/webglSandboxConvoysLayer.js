@@ -9,6 +9,7 @@
 import { CONVOY_ASSET_IDS, getDefaultArtAssetRegistry } from '../assets/index.js';
 import * as THREE from 'three';
 import { sync } from './convoys/webglConvoyRendering.js';
+import { disposeCivicRailRig } from './convoys/civicRailDetailRig.js';
 import { initMeshes } from './convoys/webglConvoyMeshes.js';
 import { bindTruckRigGeometry, refreshFreightFinish } from './convoys/webglTruckRig.js';
 import { freightTailgate } from '../assets/vehicles/freightBody.js';
@@ -152,6 +153,7 @@ export class WebglSandboxConvoysLayer {
     dispose() {
         this._unsubAssets?.();
         this._unsubAssets = null;
+        disposeCivicRailRig(this);
         disposeConvoyParts(this);
         [
             this.cartTrimMesh,
