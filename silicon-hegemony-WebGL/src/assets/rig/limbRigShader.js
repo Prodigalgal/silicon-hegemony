@@ -411,6 +411,9 @@ void applyVoxelLimbToPosAndNormal(inout vec3 p, inout vec3 n) {
     computeVoxelLimbPose(limbId, amp, phaseOff, kneeDrop, aAnimState, uLimbTime, rx, ry, rz, kneeRx, trans);
     float phase = aAnimState.x + phaseOff;
     refineBipedPose(limbId, mode, aAnimState.z, aAnimState.y, phase, rx, ry, rz, kneeRx);
+#ifdef VOXEL_DRAFT_ACCENTS
+    if (draft && limbId == ${LIMB_IDS.HORSE_TAIL}.0) rx += aDraftAccent.w;
+#endif
     if (limbId == ${LIMB_IDS.HEAD}.0) {
         ry += aRigControls.z;
         rx += aRigControls.w;

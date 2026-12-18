@@ -4,6 +4,7 @@ import { createDetailCursor, resolveDetailActions, sampleActorDetail, readDetail
 import { buildWeldedRailNetworkGeometries } from './webglRailNetworkGeometry.js';
 import { writeTruckCargoGate, writeTruckMotion } from './webglTruckRig.js';
 import { commitDraftCart, writeDraftCart, roadMotionAmount } from './draftCartRig.js';
+import { sampleWoodenCartDetail } from './woodenCartActions.js';
 import { FERRY_MOORED_Y, writePassengerRamp } from './passengerRampRendering.js';
 import { metresToWorld } from '@silicon-hegemony/core/game/physicalScale.js';
 import { sampleRailTrail } from '@silicon-hegemony/core/game/battlefield/navigation/routeGeometry.js';
@@ -615,7 +616,21 @@ export function sync(convoyLayer, {
 
                 const waitingForDriver = c.crewKey && crew?.members?.[0]?.phase !== 'seated';
                 const draftSpeed = waitingForDriver ? 0 : motionAmp;
-                writeDraftCart(convoyLayer, cartN, dummy.matrix, cartScale, c, draftSpeed, alpha, contact, waitingForDriver, crew);
+                let detail, animation;
+                if (!limitDetails && convoyLayer.cartTrimMesh.geometry.userData.draftTransportDetailRig) {
+                    const tracks = convoyLayer._woodenCartTracks ??= [];
+                    const track = tracks[cartN] ??= {};
+                    if (convoyLayer._cartAnimationRevision !== convoyLayer.assetRegistry.revision) {
+                        convoyLayer._cartAnimation = convoyLayer.assetRegistry.getUnitAnimation(ASSET.WOODEN_CART);
+                        convoyLayer._cartAnimationRevision = convoyLayer.assetRegistry.revision;
+                    }
+                    animation = convoyLayer._cartAnimation;
+                    detail = sampleWoodenCartDetail(track, c, battlefieldSim.simTimeSec, {
+                        blocked: waitingForDriver || draftSpeed <= 0 || crew?.accessOpen > 0 || crew?.prevAccessOpen > 0,
+                        sampleSurfaceElev, scale: cartScale,
+                    });
+                }
+                writeDraftCart(convoyLayer, cartN, dummy.matrix, cartScale, c, draftSpeed, alpha, contact, waitingForDriver, crew, detail, animation);
                 const dirX = Math.sin(cYaw);
                 const dirZ = Math.cos(cYaw);
 

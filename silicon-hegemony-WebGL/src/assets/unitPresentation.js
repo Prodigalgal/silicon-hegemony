@@ -5,6 +5,7 @@ import { mergeClips } from './animation/humanClips.js';
 import { validateFinish } from './vehicles/coachwork.js';
 import { mergeVehicleMounts } from './rig/vehicleSkeleton.js';
 import { isFormationModel, mergeFormationPresentation } from './rig/formationRig.js';
+import { CONVOY_ASSET_IDS } from './artAssetContracts.js';
 
 const components = { costume: validateWardrobe, skeleton: validateFigureRig, animation: validateUnitAnimation, finish: validateFinish };
 
@@ -18,7 +19,8 @@ export function mergeUnitPresentation(base, patch, eraMap) {
     const validIds = new Set(Object.values(eraMap).flat().map(({ assetId }) => assetId));
     const result = { ...base };
     for (const [id, fields] of Object.entries(patch)) {
-        if (!validIds.has(id) && !isFormationModel(id)) throw new Error(`Unknown unit asset "${id}"`);
+        const woodenCart = id === CONVOY_ASSET_IDS.WOODEN_CART;
+        if (!woodenCart && !validIds.has(id) && !isFormationModel(id)) throw new Error(`Unknown unit asset "${id}"`);
         if (fields === null) { delete result[id]; continue; }
         record(fields, id);
         if (isFormationModel(id)) {
@@ -27,9 +29,12 @@ export function mergeUnitPresentation(base, patch, eraMap) {
         }
         const next = { ...base?.[id] };
         for (const [key, values] of Object.entries(fields)) {
+            if (woodenCart && key !== 'animation') throw new Error(`Unknown wooden cart component "${key}"`);
             if (key !== 'clips' && key !== 'mounts' && !Object.hasOwn(components, key)) throw new Error(`Unknown unit component "${id}.${key}"`);
             if (values === null) { delete next[key]; continue; }
             record(values, id + '.' + key);
+            if (woodenCart && Object.keys(values).some(setting => setting !== 'gaze' && setting !== 'gesture'))
+                throw new Error('Wooden cart animation only accepts gaze and gesture');
             if (key === 'mounts') {
                 next.mounts = mergeVehicleMounts(next.mounts, values);
                 continue;

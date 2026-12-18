@@ -49,7 +49,7 @@ export class WebglSandboxConvoysLayer {
         if (sharedAnimAttr) {
             const rigState = prev.getAttribute('aRigState');
             const rigControls = prev.getAttribute('aRigControls');
-            for (const name of ['aDraftContact', 'aDraftSole']) {
+            for (const name of ['aDraftContact', 'aDraftSole', 'aDraftAccent']) {
                 const attribute = prev.getAttribute(name);
                 if (!attribute) continue;
                 prev.deleteAttribute(name);
