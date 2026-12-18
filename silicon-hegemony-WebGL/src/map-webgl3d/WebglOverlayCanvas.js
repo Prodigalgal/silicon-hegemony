@@ -17,6 +17,7 @@ import { isRailEntryBuilt, isRailEntryIntact, isRailEntryUnderConstruction, reso
 import { TACTICAL_DEFENSE_CATALOG } from '@silicon-hegemony/core/game/tactical/tacticalTileOrders.js';
 import { resolveBuildingTileSynergy } from '@silicon-hegemony/core/game/terrainProductionBonuses.js';
 import { drawSpatialCoordinatePreviews } from './webglSpatialOverlay.js';
+import { drawMapSmokeScreens } from './overlay/drawMapSmokeScreens.js';
 import { drawCivicFreightLink } from './overlay/drawCivicFreightLink.js';
 
 export function renderWebglOverlayFrame(ctx, {
@@ -967,6 +968,10 @@ export function renderWebglOverlayFrame(ctx, {
             outBubbleHitBoxes,
         });
     }
+
+    // A stationary, board-space veil occupies the overlay above map art, below selection UI.
+    if (pixelSandboxEnabled) drawMapSmokeScreens(ctx, { factions, simulationTimeMs, campaignMap, regionElevById,
+        camera, width, height, visibleTerritoryIds, sampleSurfaceElev });
 
     // 7. Shift+拖拽 框选编队选框
     if (marqueeBox && Number.isFinite(marqueeBox.x0) && Number.isFinite(marqueeBox.x1)) {

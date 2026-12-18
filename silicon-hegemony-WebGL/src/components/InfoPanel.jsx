@@ -18,6 +18,7 @@ import CommandChronicleFeed from './hud/CommandChronicleFeed.jsx';
 import EraResearchPanel from './hud/EraResearchPanel.jsx';
 import FactionDetails from './FactionDetails';
 import PlayerActionPanel from './PlayerActionPanel';
+import MapSmokeItemCard from './hud/MapSmokeItemCard.jsx';
 import AiIntelligencePanel from './hud/AiIntelligencePanel.jsx';
 import DiplomaticCablesPanel from './hud/DiplomaticCablesPanel.jsx';
 import CivicTradePolicyRow from './hud/CivicTradePolicyRow.jsx';
@@ -873,6 +874,9 @@ function InfoPanel({
 
             {hasHumanPlayer ? (
                 <TabPanel value={displayedActiveTab} index="command">
+                    {liveGame?.pixelSandboxEnabled && humanFaction?.id && (
+                        <MapSmokeItemCard factionId={humanFaction.id} isEn={isEn} />
+                    )}
                     <PlayerActionPanel />
                 </TabPanel>
             ) : null}

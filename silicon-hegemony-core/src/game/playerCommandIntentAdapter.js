@@ -646,6 +646,10 @@ export function buildDirectPlayerAction(action = {}, factionId, metadata = {}) {
         };
     }
 
+    if (action.type === ACTION_TYPES.SANDBOX_USE_SMOKE_ITEM) {
+        return { type: action.type, factionId, territoryId: action.territory_id,
+            expectedRevision: action.expectedRevision, originalActionType: action.type };
+    }
     if (action.type===ACTION_TYPES.SANDBOX_CIVIC_SHUTTLE) {
         return {type:action.type,factionId,originId:normalizeString(action.origin_site_id)??'',
             destinationId:normalizeString(action.destination_site_id)??'',withAssistant:action.withAssistant===true,

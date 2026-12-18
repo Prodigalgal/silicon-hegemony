@@ -15,6 +15,7 @@ export const TECHNOLOGY_DOMAINS = Object.freeze({
 
 export const TECHNOLOGY_IDS = Object.freeze({
     MODULAR_CITY_SERVICES: 'modular_city_services',
+    SMOKE_PROJECTION: 'smoke_projection',
     SMART_GRID: 'smart_grid',
     AUTOMATED_LOGISTICS: 'automated_logistics',
     CIVIC_MATERIALS_STANDARDS: 'civic_materials_standards',
@@ -203,6 +204,13 @@ export const TECHNOLOGY_PROFILES = Object.freeze({
         },
         risks: ['arms_race_pressure'],
         aiTags: ['missile', 'deterrence', 'escalation'],
+    }),
+    [TECHNOLOGY_IDS.SMOKE_PROJECTION]: Object.freeze({
+        id: TECHNOLOGY_IDS.SMOKE_PROJECTION,
+        domain: TECHNOLOGY_DOMAINS.CONVENTIONAL_MILITARY,
+        tier: 1, minimumEraIndex: 3,
+        nameKey: 'technology.smoke_projection.name', descriptionKey: 'technology.smoke_projection.description',
+        cost: 90, prerequisites: [], unlocks: ['map_smoke_item'], modifiers: {}, risks: [], aiTags: [],
     }),
     [TECHNOLOGY_IDS.CRISIS_DIPLOMACY]: Object.freeze({
         id: TECHNOLOGY_IDS.CRISIS_DIPLOMACY,

@@ -3,7 +3,7 @@
  * @description Runtime technology state, research selection, progress ticks, and completion effects.
  */
 
-import { isComputeEraActive } from './eras/eraIndex.js';
+import { getFactionEraIndex, isComputeEraActive } from './eras/eraIndex.js';
 import { formatCivicPrerequisiteError, getCivicResearchFacilityStatus } from './civicPrerequisites.js';
 import {
     TECHNOLOGY_PROFILES,
@@ -93,6 +93,10 @@ export function getTechnologyAvailability(faction, technologyId, state) {
             reason: 'completed',
             missingPrerequisites: [],
         };
+    }
+
+    if (profile.minimumEraIndex != null && getFactionEraIndex(faction, -1) < profile.minimumEraIndex) {
+        return { available: false, reason: 'era_locked', missingPrerequisites: [] };
     }
 
     const missingPrerequisites = profile.prerequisites.filter((prerequisiteId) => !completed.has(prerequisiteId));

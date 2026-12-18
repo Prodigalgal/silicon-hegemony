@@ -4,6 +4,7 @@ import {
     hashSettlementEconomyState,
     hashTerritoryRenderState,
 } from '../game/renderSignatureHash.js';
+import { activeMapSmoke } from '../game/mapSmokeItem.js';
 import { createSelector } from '@reduxjs/toolkit';
 
 const cachedTerritoryHashByMode = new Map();
@@ -117,7 +118,7 @@ export function buildGameMapViewSignature(game, mapMode = 'POLITICAL', selectedT
         `bf:${game.battlefieldSummary?.revision ?? 0}:${game.battlefieldSummary?.totalAlive ?? 0}:${game.battlefieldSummary?.corps?.length ?? 0}:${game.battlefieldSummary?.activeProjectiles ?? 0}:${game.battlefieldSummary?.activeConvoys ?? 0}`,
         `tiles:${game.tacticalTiles?.revision ?? 0}:${Object.keys(game.tacticalTiles?.combatByTileId || {}).length}`,
         `sites:${game.worldSites?.revision ?? 0}`,
-        buildFactionVisualSignature(game.factions),
+        buildFactionVisualSignature(game.factions, game.simulationTimeMs),
         buildTerritoryVisualSignature(game.territories, mapMode),
         buildIdListSignature(game.mapDisplayTerritoryIds),
         buildIdListSignature(game.playableTerritoryIds),
@@ -129,7 +130,7 @@ export function buildGameMapViewSignature(game, mapMode = 'POLITICAL', selectedT
     ].join('||');
 }
 
-function buildFactionVisualSignature(factions = {}) {
+function buildFactionVisualSignature(factions = {}, nowMs) {
     return Object.keys(factions || {}).sort().map((factionId) => {
         const faction = factions[factionId] || {};
         return [
@@ -137,6 +138,7 @@ function buildFactionVisualSignature(factions = {}) {
             faction.name || '',
             faction.color || '',
             faction.isHuman ? 1 : 0,
+            activeMapSmoke(faction, nowMs)?.revision ?? 0,
         ].join(':');
     }).join('|');
 }

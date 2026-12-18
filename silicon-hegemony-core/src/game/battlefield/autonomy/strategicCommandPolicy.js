@@ -109,6 +109,12 @@ export function isStrategicGoalInput(action, type = 'AUTONOMY_GOAL') {
 
 export function strategicPlayerActionError(action) {
     if (action?.type === A.SANDBOX_AUTONOMY_GOAL) return strategicGoalError(action, A.SANDBOX_AUTONOMY_GOAL);
+    if (action?.type === A.SANDBOX_USE_SMOKE_ITEM) {
+        return fieldError(action, ['type', 'territory_id', 'expectedRevision'])
+            || (typeof action.territory_id === 'string' && action.territory_id.trim()
+                && Number.isSafeInteger(action.expectedRevision) && action.expectedRevision >= 0
+                ? null : '请选择己方地区，并刷新道具状态。');
+    }
     if (action?.type===A.SANDBOX_CIVIC_SHUTTLE) {
         return fieldError(action,['type','origin_site_id','destination_site_id','withAssistant','requestId']);
     }
