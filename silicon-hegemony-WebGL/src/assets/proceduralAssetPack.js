@@ -192,6 +192,7 @@ import {
     createStrategicShipBundle,
     createSubmarineBundle,
 } from './strategicUnitGeometries.js';
+import { createEventCarrierPieceBundle } from './eventCarrierPiece.js';
 import { createBomberBundle } from '../map-webgl3d/models/detailedFormationModels.js';
 import { createCarrierFighterBundle } from '../map-webgl3d/models/carrierFighter.js';
 
@@ -392,6 +393,7 @@ export const PROCEDURAL_ASSET_FACTORIES = Object.freeze({
     [TACTICAL_UNIT_ASSET_IDS.ARMOR]: { schema: 'vehicle_tri', factory: createTankUnitBundle },
     [TACTICAL_UNIT_ASSET_IDS.ARTILLERY]: { schema: 'vehicle_tri', factory: createArtilleryUnitBundle },
     [TACTICAL_UNIT_ASSET_IDS.SUPPORT]: { schema: 'vehicle_tri', factory: createSupportTruckBundle },
+    [TACTICAL_UNIT_ASSET_IDS.BOARD_EVENT_CARRIER]: { schema: 'vehicle_tri', factory: createEventCarrierPieceBundle },
     [TACTICAL_UNIT_ASSET_IDS.AIRCRAFT]: { schema: 'vehicle_tri', factory: createJetFighterBundle },
     [TACTICAL_UNIT_ASSET_IDS.CARRIER_FIGHTER]: { schema: 'vehicle_tri', factory: createCarrierFighterBundle },
     [TACTICAL_UNIT_ASSET_IDS.BOMBER]: { schema: 'vehicle_tri', factory: createBomberBundle },
