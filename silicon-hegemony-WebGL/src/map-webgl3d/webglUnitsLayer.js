@@ -417,6 +417,9 @@ export class WebglUnitsLayer {
             ...parts,
             hasParts: Object.keys(parts).length > 0,
             assetId,
+            classicTravelBinding: assetId === TACTICAL_UNIT_ASSET_IDS.INFANTRY
+                && this.assetRegistry.usesBuiltInGeometry?.(assetId) === true
+                && ['primary', 'secondary', 'accent'].every(slot => bundle[slot]?.userData.classicInfantryTravel === true),
             scaleBoost: def.scaleBoost,
             metric,
             formations: specializedAssetId ? [] : null,
@@ -1059,7 +1062,7 @@ export class WebglUnitsLayer {
             bucket.secondary.setMatrixAt(idx, dummy.matrix);
             bucket.accent.setMatrixAt(idx, dummy.matrix);
             if (bucket.assetId === TACTICAL_UNIT_ASSET_IDS.INFANTRY) {
-                const route = bucket.primary.geometry.userData.classicInfantryTravel === true
+                const route = bucket.classicTravelBinding
                     ? classicFigureRoute(item, humanFactionId, territories, campaignMap, limitDetails, onlySpecialized) : null;
                 if (route || pose.classicInfantryCursor) {
                     const detail = sampleClassicFigureTravel(pose.classicInfantryCursor ??= {}, item, route,

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Matrix4, Mesh, Raycaster, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { extractGeometryBundleFromObject3D } from '../../src/assets/gltfBundleLoader.js';
 import { ArtAssetRegistry } from '../../src/assets/index.js';
 import { TACTICAL_UNIT_ASSET_IDS as A } from '../../src/assets/artAssetContracts.js';
 import { WebglUnitsLayer } from '../../src/map-webgl3d/webglUnitsLayer.js';
@@ -8,6 +9,9 @@ import {
     CLASSIC_INFANTRY_BINDINGS, createClassicInfantryTravelGeometry, createInfantrySquadBundle,
 } from '../../src/map-webgl3d/models/detailedFormationModels.js';
 import { createMissionFromCommandIntent, advanceTotalWarSandboxMissions } from '@silicon-hegemony/core/game/totalWarSandboxMissionSystem.js';
+import { createInitialGameState, START_LOCATION_MODE } from '@silicon-hegemony/core/game/utils.js';
+import { findLandHexPath } from '@silicon-hegemony/core/game/campaignMap/hexPathing.js';
+import { resolveFormationAnchorPlane } from '@silicon-hegemony/core/strategic/strategicMapFlagsRenderer.js';
 import {
     COMMAND_INTENT_TYPES as C, VEHICLE_ENTITY_TYPES as V, UNIT_ENTITY_TYPES as U,
     createEmptyTotalWarSandboxState, createWorldEntity, indexWorldEntities,
@@ -391,4 +395,204 @@ test('replacing the display asset does not reuse the old travel bindings', t => 
     const bucket = layer.buckets.infantry;
     assert.deepEqual(mtx(bucket.primary).elements,mtx(bucket.secondary).elements);
     assert.deepEqual(mtx(bucket.primary).elements,mtx(bucket.accent).elements);
+});
+
+function drainToClassicDetail(layer, state) {
+    assert(send(state).ok);
+    for (let frame = 1; frame < 100; frame++) {
+        clock(state, frame * 80);
+        render(layer, state);
+        if (readPose(layer)) return;
+    }
+    assert.fail('the original, operative procedural display must show a detail before swapping it');
+}
+
+test('real partial glTF importer preserves authored slots even when primary has the complete old binding', async t => {
+    prefs(t);
+    const registry = new ArtAssetRegistry(), layer = new WebglUnitsLayer({ assetRegistry: registry });
+    t.after(() => { layer.dispose(); registry.dispose(); });
+    const state = world('left');
+    drainToClassicDetail(layer, state);
+    const old = layer.buckets.infantry.classicInfantryRig;
+    const fallback = registry.acquireGeometryBundle(A.INFANTRY);
+    const scene = new Group();
+    const material = new MeshBasicMaterial();
+    const named = ['secondary','accent'];
+    for (let i = 0; i < named.length; i++) {
+        const mesh = new Mesh(new BoxGeometry(.13 + i * .12, .11, .2), material);
+        mesh.name = 'slot_' + named[i];
+        mesh.position.set(.2 - i * .3, .42 + .11 * i, -.14);
+        scene.add(mesh);
+    }
+    const combined = extractGeometryBundleFromObject3D(scene, 'vehicle_tri', { assetId: A.INFANTRY, fallbackBundle: fallback });
+    t.after(() => {
+        material.dispose();
+        for (const mesh of scene.children) mesh.geometry.dispose();
+        for (const geometry of [...Object.values(fallback), ...Object.values(combined)]) geometry.dispose();
+    });
+    assert.equal(combined.primary.userData.classicInfantryTravel,true,'the stock primary was cloned by the real importer');
+    assert.deepEqual(combined.primary.attributes.position.array,fallback.primary.attributes.position.array);
+    for (const slot of named) {
+        assert.notDeepEqual(combined[slot].attributes.position.array,fallback[slot].attributes.position.array,'authored ' + slot);
+    }
+    assert(registry.registerRuntimeBundleOverride(A.INFANTRY,combined,{ source: 'gltf' }));
+    assert(Object.values(old.parts).every(piece => piece.parent === null),'no stale alternate meshes remain');
+    let motionFrames = 0;
+    for (let frame = 1; frame <= 16; frame++) {
+        clock(state,state.simulationTimeMs + 80);
+        assert.equal(render(layer,state),1);
+        const actor = state.totalWarSandbox.entities.byId.squad;
+        assert.equal(actor.territoryId,'start');
+        if (layer._poseByUnitId.get('squad').isPhysicallyMoving) motionFrames++;
+        const bucket = layer.buckets.infantry;
+        const root = mtx(bucket.primary);
+        const hidden = named.filter(slot => Math.abs(mtx(bucket[slot]).determinant()) < 1e-8);
+        assert.deepEqual(hidden,[],'the live route must not hide authored vertices');
+        for (const slot of named) {
+            assert.equal(bucket[slot].count,1);
+            assert.deepEqual(bucket[slot].geometry.attributes.position.array,combined[slot].attributes.position.array);
+            assert.deepEqual(mtx(bucket[slot]).elements,root.elements);
+        }
+        assert.equal(bucket.classicInfantryRig,undefined);
+        assert.equal(readPose(layer),null);
+    }
+    assert(motionFrames >= 8,'negative check observes genuine movement, not idle');
+
+    await registry.applyManifestPatch({assets:{[A.INFANTRY]:{source:'procedural'}}},{loadExternalModels:false});
+    assert(registry.usesBuiltInGeometry(A.INFANTRY),'restoring the original factory must requalify the whole bundle');
+    let stockMotionReturned = false;
+    for (let i = 0; i < 20; i++) {
+        clock(state,state.simulationTimeMs + 80);
+        render(layer,state);
+        if (readPose(layer)) { stockMotionReturned = true; break; }
+    }
+    assert(stockMotionReturned && layer.buckets.infantry.classicInfantryRig?.count === 1);
+});
+
+test('generated classic hex voyages never show a bend opposite the visible root turn', t => {
+    const settings = prefs(t);
+    const owner = 'faction_1', from = 'sector_012', to = 'sector_022';
+    const results = [];
+    const stepMs = 1000 / 60;
+    for (const [src, dest, conflictFrame] of [[from,to,479],[to,from,884]]) {
+        const state = createInitialGameState([{name:'Sample',isHuman:true},{name:'Neighbour',isHuman:false}], {
+            startMode: START_LOCATION_MODE.PROCEDURAL_CAMPAIGN,
+            mapSeed: 'CLASSIC-TRAVEL-04', regionCount: 24, archetype: 'coastal_rim',
+            pixelSandbox: false, frontierFounding: false,
+        });
+        const { campaignMap, territories, factions, tacticalTiles, totalWarSandbox: sandbox } = state;
+        const actor = Object.values(sandbox.entities.byId)
+            .find(entity => entity.factionId === owner && entity.territoryId === src && entity.type === U.INFANTRY);
+        assert(actor && territories[dest]?.owner === owner);
+        const order = createMissionFromCommandIntent(state,{ type: C.MOVE, factionId: owner, sourceTerritories: [src],
+            targetTerritory: dest, entityPolicy: { entityIds: [actor.id], count: 1 } }, {nowMs: 0});
+        assert(order.ok,order.errors?.join(' '));
+        const firstTile = actor.tileId || campaignMap.regionsById[src].hubTileId;
+        const endTile = campaignMap.regionsById[dest].hubTileId;
+        const track = findLandHexPath(campaignMap,firstTile,endTile, {
+            allowedPredicate: id => id === firstTile || id === endTile || tacticalTiles.ownerByTileId[id] === owner,
+            preferRail: true, maxSteps: 64,
+        });
+        assert.equal(track?.length,5, 'the order follows the real hex detour');
+        const high = new WebglUnitsLayer(), low = new WebglUnitsLayer();
+        t.after(() => { high.dispose(); low.dispose(); });
+        const counts = { hex: 0, bends: 0, aligned: 0, seen: new Set(), opposite: [], atConflict: null };
+        for (let step = 0; step < 1600; step++) {
+            const time = step * stepMs;
+            clock(state,time);
+            const mission = sandbox.missions.byId[order.mission.id];
+            const input = { campaignMap, territories, sandbox, tacticalTiles, factions,
+                humanFactionId: owner, elapsedSec: time / 1000, dt: stepMs / 1000 };
+            const anchor = resolveFormationAnchorPlane(sandbox.entities.byId[actor.id],input);
+            settings.civicFxQuality = 'high';
+            const rendered = high.sync(input);
+            settings.civicFxQuality = 'low';
+            assert.equal(low.sync(input),rendered);
+            assert.deepEqual(high.getSmoothedUnitWorldPos(actor.id),low.getSmoothedUnitWorldPos(actor.id),'display root is unchanged');
+            if (anchor?.anchorTileId && mission.status === 'running') counts.hex++;
+            const pose = high._poseByUnitId.get(actor.id);
+            const sample = pose?.classicInfantryCursor?.sample;
+            if (step === conflictFrame) counts.atConflict = {
+                step, anchor: anchor?.anchorTileId, rootTurn: pose?.turnRate, progress: mission.progress,
+                shown: sample?.score.id ?? null,
+            };
+            if (sample) {
+                counts.seen.add(sample.score.id);
+                if (sample.score.cue === 'bend') {
+                    counts.bends++;
+                    const direction = (sample.reflected ? -1 : 1) * pose.turnRate;
+                    if (direction < -.32) counts.opposite.push([step,sample.score.id,direction]);
+                    if (direction > .32) counts.aligned++;
+                }
+            }
+            if (mission.status === 'completed') break;
+        }
+        assert.equal(sandbox.entities.byId[actor.id].territoryId,dest);
+        assert(counts.hex >= 300);
+        assert(counts.bends > 7 && counts.aligned > 3,'do not disable the whole bend family');
+        assert(counts.atConflict?.anchor && Math.abs(counts.atConflict.rootTurn) > .32,'known disagreement was actually observed');
+        results.push({ src,dest, ...counts });
+    }
+    t.diagnostic(JSON.stringify(results.map(({seen,opposite,...row}) => ({
+        ...row, observed: seen.size, opposite: opposite.length, firstOpposite: opposite[0] ?? null,
+    }))));
+    for (const counts of results) {
+        assert.deepEqual(counts.opposite,[],'no real bend sample may contradict a strong local turn');
+        assert.equal(counts.atConflict.shown,null,'the reported real detour frame must preserve the old display');
+    }
+});
+
+test('full imported art and runtime stock clones have no retrofit, regardless of the source label', t => {
+    prefs(t);
+    for (const kind of ['full glTF','runtime copy']) {
+        const registry = new ArtAssetRegistry();
+        const stock = registry.acquireGeometryBundle(A.INFANTRY);
+        assert(registry.usesBuiltInGeometry(A.INFANTRY));
+        let authored = stock;
+        if (kind === 'full glTF') {
+            const scene = new Group(), material = new MeshBasicMaterial();
+            for (const [i, slot] of single.entries()) {
+                const mesh = new Mesh(new BoxGeometry(.3 + i * .1, .1, .18),material);
+                mesh.name = 'slot_' + slot;
+                mesh.position.set(.14 * i, .22 + .13 * i, 0);
+                scene.add(mesh);
+            }
+            authored = extractGeometryBundleFromObject3D(scene,'vehicle_tri',{ assetId: A.INFANTRY, fallbackBundle: stock });
+            for (const slot of single) assert.notDeepEqual(authored[slot].attributes.position.array,stock[slot].attributes.position.array);
+            for (const mesh of scene.children) mesh.geometry.dispose();
+            material.dispose();
+        } else {
+            assert(single.every(slot => authored[slot].userData.classicInfantryTravel === true));
+            // A legitimate runtime copy can retain all markers but supply its
+            // own local art as well as any descriptive source label.
+            authored.secondary.translate(.025,.05,.014);
+        }
+        assert(registry.registerRuntimeBundleOverride(A.INFANTRY,authored,{ source: kind === 'full glTF' ? 'gltf' : 'procedural' }));
+        assert.equal(registry.usesBuiltInGeometry(A.INFANTRY),false);
+        // Construct *after* registration to also cover a cold layer that never
+        // heard the replace event.
+        const layer = new WebglUnitsLayer({ assetRegistry: registry });
+        t.after(() => {
+            layer.dispose(); registry.dispose();
+            for (const geometry of new Set([...Object.values(stock),...Object.values(authored)])) geometry.dispose();
+        });
+        const state = world('right');
+        assert(send(state).ok);
+        let framesInMotion = 0;
+        for (let i = 0; i < 90; i++) {
+            clock(state,i*80);
+            assert.equal(render(layer,state),1);
+            const bucket = layer.buckets.infantry;
+            assert.equal(bucket.classicInfantryRig,undefined,kind);
+            assert.equal(readPose(layer) ?? null,null);
+            if (!layer._poseByUnitId.get('squad').isPhysicallyMoving) continue;
+            framesInMotion++;
+            const root = mtx(bucket.primary);
+            for (const slot of single) {
+                assert.deepEqual(bucket[slot].geometry.attributes.position.array,authored[slot].attributes.position.array,slot+' '+kind);
+                assert.deepEqual(mtx(bucket[slot]).elements,root.elements);
+            }
+        }
+        assert(framesInMotion > 60,kind + ' really moved');
+    }
 });

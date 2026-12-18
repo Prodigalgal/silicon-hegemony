@@ -202,6 +202,13 @@ export class ArtAssetRegistry {
         return clone ? cloneGeometryBundle(built) : built;
     }
 
+    // Check the active bundle, not a manifest declaration or a source label
+    // supplied by a runtime caller. Some overrides clone built-in slots.
+    usesBuiltInGeometry(assetId) {
+        const entry = this._cache.get(assetId);
+        return entry?.source === 'procedural' && entry.runtimeOverride !== true;
+    }
+
     /**
      * 运行时直接热替换单个资产的几何体包（自动校验槽位与骨骼并补齐外部非绑定模型的刚体骨骼）。
      */
@@ -230,6 +237,7 @@ export class ArtAssetRegistry {
         this._cache.set(assetId, {
             bundle: cloned,
             source,
+            runtimeOverride: true,
             schema: targetSchema,
             url,
             updatedAt: Date.now(),

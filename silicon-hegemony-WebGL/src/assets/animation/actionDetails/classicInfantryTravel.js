@@ -138,7 +138,15 @@ export function sampleClassicFigureTravel(cursor, item, route, moving, paused, y
             ? curveWindow(arrival, (progress - .76) / .19)
             : (waypointWindow(route, progress, item.anchor)
                 ?? (Math.abs(yawRate ?? 0) < .64 ? steadyWindow(item.id, progress * m.metadata.durationMs / 1000) : null));
-    if (!window || window.phase <= 1e-4 || window.phase >= .9999) { cursor.sample = null; return null; }
+    // A hex detour can briefly turn the displayed group the other way than its
+    // strategic waypoint suggests. Keep the old display in that interval rather
+    // than playing a confident accent against a measured turn.
+    const oppositeLocalTurn = window?.score.cue === 'bend' && Number.isFinite(yawRate)
+        && (window.reflected ? -yawRate : yawRate) < -.32;
+    if (!window || oppositeLocalTurn || window.phase <= 1e-4 || window.phase >= .9999) {
+        cursor.sample = null;
+        return null;
+    }
 
     const body = cursor.body ??= new Float32Array(CLASSIC_FIGURE_CHANNELS);
     body.fill(0);

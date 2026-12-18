@@ -109,7 +109,7 @@ function buildInfantrySquad(travelDetail) {
         pack: box(0.10, 0.12, 0.06, { y: -0.03, z: -0.015 }),
     };
     const bundle = makeBundle(primary, secondary, accent);
-    bundle.primary.userData.classicInfantryTravel = true;
+    for (const geometry of Object.values(bundle)) geometry.userData.classicInfantryTravel = true;
     return bundle;
 }
 
