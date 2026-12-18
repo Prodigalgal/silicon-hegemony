@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "generatedAt": "2026-05-03T05:46:37.212Z",
+  "source": {
+    "file": "../ne_10m_admin_1_states_provinces.geojson",
+    "sha256": "22d0e3ad85eb3e27f17cabf8ba2d50e554fbc27a87796ff891d958185da62fb5",
+    "featureCount": 4596
+  },
+  "assets": {
+    "territoryCatalog": {
+      "count": 4561,
+      "file": "territory-catalog.json",
+      "type": "json"
+    },
+    "territoryIds": {
+      "count": 4561,
+      "file": "territory-ids.json",
+      "type": "json"
+    },
+    "centerPositions": {
+      "byteLength": 54732,
+      "count": 4561,
+      "file": "center-positions.f32.bin",
+      "itemSize": 3,
+      "type": "Float32Array"
+    },
+    "centerTerritoryIndexes": {
+      "byteLength": 18244,
+      "count": 4561,
+      "file": "center-territory-indexes.u32.bin",
+      "itemSize": 1,
+      "type": "Uint32Array"
+    },
+    "fillPositions": {
+      "byteLength": 46230120,
+      "count": 3852510,
+      "file": "fill-positions.f32.bin",
+      "itemSize": 3,
+      "type": "Float32Array"
+    },
+    "fillTerritoryIndexesByTriangle": {
+      "byteLength": 5136680,
+      "count": 1284170,
+      "file": "fill-territory-indexes.u32.bin",
+      "itemSize": 1,
+      "type": "Uint32Array"
+    },
+    "pickingBuckets": {
+      "count": 491,
+      "file": "picking-buckets.json",
+      "type": "json",
+      "bucketCount": 491,
+      "bucketSizeDegrees": 10,
+      "polygonCount": 8353,
+      "schemaVersion": 1
+    }
+  },
+  "lods": [
+    {
+      "key": "high",
+      "label": "High precision close zoom boundary geometry",
+      "maxCameraDistance": 2.2,
+      "boundaryPositions": {
+        "byteLength": 10264968,
+        "count": 855414,
+        "file": "boundary-positions-high.f32.bin",
+        "itemSize": 3,
+        "type": "Float32Array"
+      },
+      "meta": {
+        "globe": {
+          "boundaryStep": 3,
+          "estimatedBoundaryVertices": 2549510,
+          "actualBoundaryVertices": 855414
+        }
+      }
+    },
+    {
+      "key": "medium",
+      "label": "Medium precision mid zoom boundary geometry",
+      "maxCameraDistance": 3.6,
+      "minCameraDistance": 2.2,
+      "boundaryPositions": {
+        "byteLength": 3911976,
+        "count": 325998,
+        "file": "boundary-positions-medium.f32.bin",
+        "itemSize": 3,
+        "type": "Float32Array"
+      },
+      "meta": {
+        "globe": {
+          "boundaryStep": 8,
+          "estimatedBoundaryVertices": 2549510,
+          "actualBoundaryVertices": 325998
+        }
+      }
+    },
+    {
+      "key": "low",
+      "label": "Low precision far zoom boundary geometry",
+      "minCameraDistance": 3.6,
+      "boundaryPositions": {
+        "byteLength": 1487520,
+        "count": 123960,
+        "file": "boundary-positions-low.f32.bin",
+        "itemSize": 3,
+        "type": "Float32Array"
+      },
+      "meta": {
+        "globe": {
+          "boundaryStep": 22,
+          "estimatedBoundaryVertices": 2549510,
+          "actualBoundaryVertices": 123960
+        }
+      }
+    }
+  ],
+  "meta": {
+    "fill": {
+      "polygonCount": 8353,
+      "skippedPolygonCount": 0,
+      "sourceTriangleCount": 1261850,
+      "outputTriangleCount": 1284170,
+      "maxTriangleEdgeDegrees": 9,
+      "maxSubdivisionDepth": 5
+    },
+    "picking": {
+      "bucketCacheBytes": 294881,
+      "bucketCount": 491,
+      "bucketSizeDegrees": 10,
+      "buildDurationMs": 142,
+      "polygonCount": 8353,
+      "schemaVersion": 1
+    }
+  }
+}

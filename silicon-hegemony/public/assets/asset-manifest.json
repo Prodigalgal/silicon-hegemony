@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "generatedAt": "2026-05-02",
+  "assetPolicy": {
+    "projectBoundAssets": "所有被代码引用的素材必须位于 public/assets/ 下，不能依赖临时目录。",
+    "generationRecord": "所有生成素材必须在 docs/assets/2026-05-02-generated-vfx-prompts.md 中记录 prompt、用途和状态。",
+    "performanceBudget": "首批 VFX 素材优先控制在 1024x1024 或更小，运行时按需加载。"
+  },
+  "assets": [
+    {
+      "id": "vfx-impact-ring",
+      "status": "planned",
+      "path": "/assets/vfx/impact-ring.png",
+      "type": "vfx-texture",
+      "usage": "攻击命中、首都受击、战斗结果冲击波",
+      "recommendedSize": "1024x1024",
+      "source": "gpt-image-2 planned"
+    },
+    {
+      "id": "vfx-cyber-scan",
+      "status": "planned",
+      "path": "/assets/vfx/cyber-scan.png",
+      "type": "vfx-texture",
+      "usage": "赛博地图模式、节点扫描、情报/侦察反馈",
+      "recommendedSize": "1024x1024",
+      "source": "gpt-image-2 planned"
+    },
+    {
+      "id": "vfx-action-trail",
+      "status": "planned",
+      "path": "/assets/vfx/action-trail.png",
+      "type": "vfx-texture",
+      "usage": "移动路径、补给线流动、行动预览尾迹",
+      "recommendedSize": "1024x512",
+      "source": "gpt-image-2 planned"
+    },
+    {
+      "id": "ui-command-panel-surface",
+      "status": "planned",
+      "path": "/assets/ui/command-panel-surface.png",
+      "type": "ui-texture",
+      "usage": "HUD 命令面板背景纹理与微弱科技噪声",
+      "recommendedSize": "1536x1024",
+      "source": "gpt-image-2 planned"
+    }
+  ]
+}
