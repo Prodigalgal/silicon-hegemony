@@ -3,7 +3,7 @@
  * @description 战役模式开局编组与定居点初始化：使用师/军团级编制（含行动点）+ 领地融合设施，彻底替代上万像素小人。
  */
 
-import { RESOURCE_TYPES } from '../economyResourceCatalog.js';
+import { divideAmmunitionBudget, RESOURCE_TYPES } from '../economyResourceCatalog.js';
 import { getFactionEraIndex, isSiteKindUnlockedForEra } from '../eraCatalog.js';
 import {
     BUILDING_ENTITY_TYPES,
@@ -122,7 +122,7 @@ export function buildCampaignTotalWarSandboxState(territories = {}, factions = {
         syncTerritoryFieldsFromFacilities(territory, facilities);
 
         if (territory.owner) {
-            const settlement = buildCampaignSettlement(territory, facilities, pixelSandbox && eraIndex >= 3);
+            const settlement = buildCampaignSettlement(territory, facilities, pixelSandbox && eraIndex >= 3, eraIndex);
             if (settlement) allSettlements.push(settlement);
             allEntities.push(...buildTerritoryFacilityAnchors(territory));
         }
@@ -155,7 +155,7 @@ export function buildCampaignTotalWarSandboxState(territories = {}, factions = {
     return sandbox;
 }
 
-function buildCampaignSettlement(territory, facilities, advancedStart) {
+function buildCampaignSettlement(territory, facilities, advancedStart, eraIndex) {
     const population = Math.max(100000, Number(territory.population) || 500000);
     const popScale = Math.max(0.5, Math.min(4.8, Math.pow(population / 1000000, 0.36)));
     return createSettlement({
@@ -182,7 +182,7 @@ function buildCampaignSettlement(territory, facilities, advancedStart) {
             [RESOURCE_TYPES.MACHINE_PARTS]: territory.is_capital ? 18 : 6,
             [RESOURCE_TYPES.INFANTRY_EQUIPMENT]: territory.is_capital ? 24 : 8,
             [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: Math.min(540, Math.round(88 + facilities.civilianFactory * 26 + (territory.is_capital ? 45 : 0) + popScale * 16)),
-            [RESOURCE_TYPES.AMMUNITION]: Math.min(340, Math.round(56 + facilities.militaryFactory * 20 + (territory.is_capital ? 38 : 16))),
+            ...divideAmmunitionBudget(Math.min(340, Math.round(56 + facilities.militaryFactory * 20 + (territory.is_capital ? 38 : 16))), eraIndex, 0),
             [RESOURCE_TYPES.MEDICINE]: Math.min(190, Math.round(36 + popScale * 18)),
             [RESOURCE_TYPES.CHIPS]: Math.min(150, Math.round(20 + facilities.serverNode * 10 + (territory.is_capital ? 18 : 6))),
             [RESOURCE_TYPES.COMPUTE]: Math.min(260, Math.round(28 + facilities.serverNode * 18 + (territory.is_capital ? 28 : 8))),

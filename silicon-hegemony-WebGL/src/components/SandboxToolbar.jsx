@@ -54,7 +54,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { useI18n } from '../i18n/I18nContext.jsx';
 import { listCrisisProfiles } from '@silicon-hegemony/core/game/crisisCatalog.js';
-import { RESOURCE_TYPES } from '@silicon-hegemony/core/game/economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES } from '@silicon-hegemony/core/game/economyResourceCatalog.js';
 import { BATTLEFIELD_ROLES, ROLE_SPEC_BY_CODE } from '@silicon-hegemony/core/game/battlefield/battlefieldCatalog.js';
 import { ERA_ORDER, getEraDefinition, getEraRoleSpec, getFactionEraIndex } from '@silicon-hegemony/core/game/eraCatalog.js';
 import { BUILDABLE_SITE_COST_MAP, SITE_KIND_LABELS, WORLD_SITE_KINDS } from '@silicon-hegemony/core/game/sovereignty/worldSiteCatalog.js';
@@ -113,7 +113,10 @@ const RESOURCE_TOOLS = Object.freeze([
     { key: 'res:power', kind: SANDBOX_INJECTION_KINDS.RESOURCE, resourceType: RESOURCE_TYPES.POWER, icon: BoltIcon, labelKey: 'sandbox.resource.power' },
     { key: 'res:fuel', kind: SANDBOX_INJECTION_KINDS.RESOURCE, resourceType: RESOURCE_TYPES.FUEL, icon: LocalShippingIcon, labelKey: 'sandbox.resource.fuel' },
     { key: 'res:industrial_materials', kind: SANDBOX_INJECTION_KINDS.RESOURCE, resourceType: RESOURCE_TYPES.INDUSTRIAL_MATERIALS, icon: FactoryIcon, labelKey: 'sandbox.resource.industrial_materials' },
-    { key: 'res:ammunition', kind: SANDBOX_INJECTION_KINDS.RESOURCE, resourceType: RESOURCE_TYPES.AMMUNITION, icon: GpsFixedIcon, labelKey: 'sandbox.resource.ammunition' },
+    ...AMMUNITION_RESOURCE_TYPES.map(resourceType => ({
+        key: 'res:' + resourceType, kind: SANDBOX_INJECTION_KINDS.RESOURCE, resourceType,
+        icon: GpsFixedIcon, labelKey: 'sandbox.resource.' + resourceType,
+    })),
     { key: 'res:medicine', kind: SANDBOX_INJECTION_KINDS.RESOURCE, resourceType: RESOURCE_TYPES.MEDICINE, icon: ShieldIcon, labelKey: 'sandbox.resource.medicine' },
     { key: 'res:chips', kind: SANDBOX_INJECTION_KINDS.RESOURCE, resourceType: RESOURCE_TYPES.CHIPS, icon: MemoryIcon, labelKey: 'sandbox.resource.chips' },
     { key: 'res:compute', kind: SANDBOX_INJECTION_KINDS.RESOURCE, resourceType: RESOURCE_TYPES.COMPUTE, icon: MemoryIcon, labelKey: 'sandbox.resource.compute' },

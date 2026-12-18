@@ -3,7 +3,9 @@
  * @description 势力及定居点的库存、产出与消耗明细账本。
  */
 
+import { settlementAmmunitionDemand } from '../settlementAmmunitionDemand.js';
 import {
+    AMMUNITION_RESOURCE_TYPES,
     RESOURCE_PROFILES,
     RESOURCE_TYPES,
     RESOURCE_TYPE_VALUES,
@@ -32,7 +34,13 @@ const LINE_LABELS = Object.freeze({
     civic_power_plant: { zh: '民用发电站', en: 'Civic Power Plant' },
     fuel_refining: { zh: '石化炼油产线', en: 'Fuel Refining' },
     materials_plant: { zh: '重工材料冶炼厂', en: 'Materials Plant' },
-    ammunition_workshop: { zh: '军工弹药车间', en: 'Ammo Workshop' },
+    ammunition_workshop: { zh: '子弹产线', en: 'Bullet line' },
+    shell_workshop: { zh: '炮弹产线', en: 'Shell line' },
+    missile_workshop: { zh: '导弹产线', en: 'Missile line' },
+    arrow_ammunition_workshop: { zh: '箭矢产线', en: 'Arrow line' },
+    javelin_ammunition_workshop: { zh: '标枪产线', en: 'Javelin line' },
+    stone_ammunition_workshop: { zh: '投石产线', en: 'Stone projectile line' },
+    pellet_ammunition_workshop: { zh: '早期弹丸产线', en: 'Early shot line' },
     medical_supply: { zh: '医药卫生生产线', en: 'Medical Supply' },
     chip_fab: { zh: '半导体芯片晶圆厂', en: 'Chip Fab' },
     data_center: { zh: '智算数据中心', en: 'Data Center' },
@@ -54,7 +62,13 @@ const RESOURCE_META = Object.freeze({
     [RESOURCE_TYPES.MACHINE_PARTS]: { zh: '机械零件', en: 'Machine Parts', icon: 'factory' },
     [RESOURCE_TYPES.INFANTRY_EQUIPMENT]: { zh: '步兵装备', en: 'Infantry Equipment', icon: 'ammo' },
     [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: { zh: '工业材料', en: 'Materials', icon: 'factory' },
-    [RESOURCE_TYPES.AMMUNITION]: { zh: '弹药', en: 'Ammunition', icon: 'ammo' },
+    [RESOURCE_TYPES.BULLET_AMMUNITION]: { zh: '子弹', en: 'Bullets', icon: 'ammo' },
+    [RESOURCE_TYPES.SHELL_AMMUNITION]: { zh: '炮弹', en: 'Shells', icon: 'ammo' },
+    [RESOURCE_TYPES.MISSILE_AMMUNITION]: { zh: '导弹', en: 'Missiles', icon: 'ammo' },
+    [RESOURCE_TYPES.ARROW_AMMUNITION]: { zh: '箭矢', en: 'Arrows', icon: 'ammo' },
+    [RESOURCE_TYPES.JAVELIN_AMMUNITION]: { zh: '标枪', en: 'Javelins', icon: 'ammo' },
+    [RESOURCE_TYPES.STONE_AMMUNITION]: { zh: '投石', en: 'Stones', icon: 'ammo' },
+    [RESOURCE_TYPES.PELLET_AMMUNITION]: { zh: '早期弹丸', en: 'Early shot', icon: 'ammo' },
     [RESOURCE_TYPES.MEDICINE]: { zh: '医疗', en: 'Medicine', icon: 'med' },
     [RESOURCE_TYPES.CHIPS]: { zh: '芯片', en: 'Chips', icon: 'chip' },
     [RESOURCE_TYPES.COMPUTE]: { zh: '算力', en: 'Compute', icon: 'compute' },
@@ -204,10 +218,10 @@ export function buildSettlementResourceLedger(state, settlementOrTerritoryId, te
     // 2. 民生、驻军、作战、设施与算力节点消耗拆解
     const counts = resolveSettlementEntityBreakdown(sandbox, territoryId);
     const missionIds = sandbox.missions?.byTerritoryId?.[territoryId] || [];
-    const activeMissionCount = missionIds
+    const activeMissions = missionIds
         .map((mid) => sandbox.missions?.byId?.[mid])
-        .filter((m) => m && !['completed', 'failed', 'cancelled'].includes(m.status))
-        .length;
+        .filter((m) => m && !['completed', 'failed', 'cancelled'].includes(m.status));
+    const activeMissionCount = activeMissions.length;
     const population = Math.max(0, Number(settlement.population ?? territory.population) || 0);
     const popUnits = computeEffectivePopulationUnits(population);
     const industry = settlement.industry || {};
@@ -257,15 +271,16 @@ export function buildSettlementResourceLedger(state, settlementOrTerritoryId, te
     addItemToMap(sinksByRes.industrial_materials, 'bldg', '城防基础设施维护', 'Buildings Upkeep', counts.buildings * 0.10);
 
     // 弹药
-    const armyAmmo = counts.hasFormations
-        ? (counts.infantryDiv * 0.55 + counts.mechDiv * 0.90 + counts.nonFormUnits * 0.22 + counts.nonFormVeh * 0.26) * combatSurge * ammoTechMult
-        : (counts.nonFormUnits * 0.22 + counts.nonFormVeh * 0.26) * combatSurge * ammoTechMult;
-    addItemToMap(sinksByRes.ammunition, 'forces', '驻军日常训练与警戒', 'Garrison & Readiness', armyAmmo);
-    addItemToMap(sinksByRes.ammunition, 'missions', '作战行动弹药消耗', 'Combat Operations', activeMissionCount * 0.95 * combatSurge * ammoTechMult);
-    addItemToMap(sinksByRes.ammunition, 'mil_ind', '军工试射与质检', 'Ordnance Testing', (industry.military ?? 0) * 0.30 * combatSurge * ammoTechMult);
+    const roster = (sandbox.entities?.byTerritoryId?.[territoryId] ?? []).map(id => sandbox.entities?.byId?.[id]);
+    const ammo = settlementAmmunitionDemand(state, settlement, roster, activeMissions, combatSurge);
+    for (const id of AMMUNITION_RESOURCE_TYPES) {
+        addItemToMap(sinksByRes[id], 'forces', '驻军日常训练与警戒', 'Garrison & Readiness', ammo.forces[id] * ammoTechMult);
+        addItemToMap(sinksByRes[id], 'missions', '行动消耗', 'Operations', ammo.operations[id] * ammoTechMult);
+        addItemToMap(sinksByRes[id], 'mil_ind', '军工产线开销', 'Industry Upkeep', ammo.industry[id] * ammoTechMult);
+    }
     const interceptorSpent = Number(econSummary?.interceptorResupply?.ammunitionSpent) || 0;
     if (interceptorSpent > 0) {
-        addItemToMap(sinksByRes.ammunition, 'interceptors', '防空拦截弹与导弹补弹', 'Interceptor/Missile Resupply', interceptorSpent);
+        addItemToMap(sinksByRes[RESOURCE_TYPES.MISSILE_AMMUNITION], 'interceptors', '防空拦截弹与导弹补弹', 'Interceptor/Missile Resupply', interceptorSpent);
     }
 
     // 医疗

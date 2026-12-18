@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { AMMUNITION_RESOURCE_TYPES } from '@silicon-hegemony/core/game/economyResourceCatalog.js';
 import { useDispatch, useSelector } from 'react-redux';
 import {
     Box,
@@ -170,7 +171,9 @@ function FactionDetails({ selectedFactionId, initialSubTab = 'summary' }) {
         { key: 'power', label: t('resources.power'), val: modernResources?.power ?? 0, row: ledgerByRes.power },
         { key: 'fuel', label: t('resources.fuel'), val: modernResources?.fuel ?? 0, row: ledgerByRes.fuel },
         { key: 'industrial_materials', label: t('resources.industrial_materials'), val: modernResources?.industrial_materials ?? 0, row: ledgerByRes.industrial_materials },
-        { key: 'ammunition', label: t('resources.ammunition'), val: modernResources?.ammunition ?? 0, row: ledgerByRes.ammunition },
+        ...AMMUNITION_RESOURCE_TYPES.map(key => ({
+            key, label: t('resources.' + key), val: modernResources?.[key] ?? 0, row: ledgerByRes[key],
+        })),
         { key: 'medicine', label: t('resources.medicine'), val: modernResources?.medicine ?? 0, row: ledgerByRes.medicine },
         { key: 'chips', label: t('resources.chips'), val: modernResources?.chips ?? 0, row: ledgerByRes.chips },
         { key: 'compute', label: t('resources.compute'), val: modernResources?.compute ?? 0, row: ledgerByRes.compute },

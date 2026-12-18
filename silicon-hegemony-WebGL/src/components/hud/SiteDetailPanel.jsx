@@ -16,7 +16,7 @@ import {
 import { getEraSiteLabel } from '@silicon-hegemony/core/game/eras/eraSitePresentation.js';
 import { getFactionEraIndex } from '@silicon-hegemony/core/game/eraCatalog.js';
 import { getWorldSiteEraTier, getSiteEraUpgradeCost } from '@silicon-hegemony/core/game/sovereignty/siteUpgrade.js';
-import { RESOURCE_PROFILES, RESOURCE_TYPES, resolveSettlementStorageCap } from '@silicon-hegemony/core/game/economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, ammunitionBudgetShares, RESOURCE_PROFILES, RESOURCE_TYPES, RESOURCE_TYPE_VALUES, resolveSettlementStorageCap } from '@silicon-hegemony/core/game/economyResourceCatalog.js';
 import { METRES_PER_WORLD_UNIT } from '@silicon-hegemony/core/game/physicalScale.js';
 import { getSiteModelMetrics } from '@silicon-hegemony/core/game/sovereignty/worldSiteGeometry.js';
 import { getAirfieldApron } from '@silicon-hegemony/core/game/sovereignty/sites/airfieldApronGeometry.js';
@@ -26,7 +26,7 @@ import { getBattlefieldSimulation } from '@silicon-hegemony/core/game/battlefiel
 import { humanCareSnapshot } from '@silicon-hegemony/core/game/battlefield/simulation/humanCostLedger.js';
 
 const PRODUCTION_BY_KIND = {
-    [WORLD_SITE_KINDS.MILITARY_FACTORY]: [RESOURCE_TYPES.AMMUNITION, RESOURCE_TYPES.INFANTRY_EQUIPMENT],
+    [WORLD_SITE_KINDS.MILITARY_FACTORY]: [...AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES.INFANTRY_EQUIPMENT],
     [WORLD_SITE_KINDS.CIVILIAN_FACTORY]: [RESOURCE_TYPES.INDUSTRIAL_MATERIALS],
     [WORLD_SITE_KINDS.FARMSTEAD]: [RESOURCE_TYPES.FOOD],
     [WORLD_SITE_KINDS.GRANARY]: [RESOURCE_TYPES.FOOD],
@@ -42,7 +42,7 @@ const PRODUCTION_BY_KIND = {
     refinery: [RESOURCE_TYPES.FUEL],
 };
 
-const STORAGE_ROWS = Object.values(RESOURCE_TYPES);
+const STORAGE_ROWS = RESOURCE_TYPE_VALUES;
 
 function totalCare(recovery, field) {
     return recovery.civilians[field] + recovery.responders[field] + recovery.soldiers[field];
@@ -98,8 +98,11 @@ export default function SiteDetailPanel({ siteId, gameStateData, language, playe
         const territory = regionId ? gameStateData?.territories?.[regionId] : null;
         const storage = settlement?.storage || null;
         const production = gameStateData?.pixelSandboxEnabled && factionEra < 2 && site.kind === WORLD_SITE_KINDS.CITY
-            ? [RESOURCE_TYPES.FOOD, RESOURCE_TYPES.AMMUNITION, RESOURCE_TYPES.INFANTRY_EQUIPMENT]
-            : PRODUCTION_BY_KIND[site.kind] || [];
+            ? [RESOURCE_TYPES.FOOD, ...AMMUNITION_RESOURCE_TYPES.filter((_,i) => ammunitionBudgetShares(factionEra)[i] > 0), RESOURCE_TYPES.INFANTRY_EQUIPMENT]
+            : (PRODUCTION_BY_KIND[site.kind] || []).filter(resource => {
+                const index = AMMUNITION_RESOURCE_TYPES.indexOf(resource);
+                return index < 0 || ammunitionBudgetShares(factionEra)[index] > 0;
+            });
         const upgradeCost = eraTier < factionEra ? getSiteEraUpgradeCost(site, eraTier + 1) : null;
         return {
             site, faction, factionEra, eraTier, name, teamName: faction?.name || site.ownerFactionId,

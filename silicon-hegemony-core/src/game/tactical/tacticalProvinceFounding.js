@@ -10,7 +10,8 @@
 import { getAlliedFactionIds } from '../diplomacySystem.js';
 import { hexDistance } from '../campaignMap/hexGridMath.js';
 import { planeToLonLat } from '../campaignMap/campaignMapGenerator.js';
-import { RESOURCE_TYPES } from '../economyResourceCatalog.js';
+import { divideAmmunitionBudget, RESOURCE_TYPES } from '../economyResourceCatalog.js';
+import { getFactionEraIndex } from '../eras/eraIndex.js';
 import {
     OCCUPATION_STATUSES,
     createOccupationState,
@@ -564,7 +565,7 @@ export function completeProvinceFounding(state, tt, pioneer, nowMs = 0) {
                     [RESOURCE_TYPES.POWER]: 28,
                     [RESOURCE_TYPES.FUEL]: 12,
                     [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 22,
-                    [RESOURCE_TYPES.AMMUNITION]: 10,
+                    ...divideAmmunitionBudget(10, getFactionEraIndex(state.factions?.[factionId], 3), 0),
                     [RESOURCE_TYPES.MEDICINE]: 14,
                     [RESOURCE_TYPES.CHIPS]: 4,
                     [RESOURCE_TYPES.COMPUTE]: 6,

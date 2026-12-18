@@ -1,5 +1,5 @@
-import { RESOURCE_TYPES as R, resolveUnreservedStorageCap } from './economyResourceCatalog.js';
-import { PRODUCTION_LINE_TYPES as LINE } from './productionLineCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, ammunitionBudgetShares, RESOURCE_TYPES as R, resolveUnreservedStorageCap } from './economyResourceCatalog.js';
+import { AMMO_WORKSHOP_TYPES, PRODUCTION_LINE_TYPES as LINE } from './productionLineCatalog.js';
 
 // A kiln can still burn timber after the era changes. It uses twice as much
 // fuel as the early recipe and produces less than a coal-fired kiln.
@@ -14,7 +14,7 @@ export function sandboxRecipe(profile, era, levels, stock) {
     if (profile.id === LINE.FOOD_PROCESSING) {
         return era < 2 ? profile.manualHarvestInputPerSlot : profile.harvestInputPerSlot;
     }
-    if (era < 2 && profile.id === LINE.AMMUNITION_WORKSHOP) {
+    if (era < 2 && AMMO_WORKSHOP_TYPES.includes(profile.id)) {
         // A town without a smelter or sawmill can still use delivered timber.
         const standard = profile.earlyInputPerSlot;
         if (stock.wood >= standard.wood && stock.metal >= standard.metal) return standard;
@@ -22,7 +22,7 @@ export function sandboxRecipe(profile, era, levels, stock) {
             ? TOWN_WOOD : TOWN_LOGS;
     }
     if (era < 2) return profile.earlyInputPerSlot ?? profile.inputPerSlot;
-    if (era >= 3 && profile.id === LINE.AMMUNITION_WORKSHOP && stock.ammunition < 24
+    if (era >= 3 && profile.id === LINE.AMMUNITION_WORKSHOP && stock[R.BULLET_AMMUNITION] < 24
         && (!levels.military_factory || stock.industrial_materials < 4)) {
         // 弹药见底且军工体系缺料（或尚未翻新）时，城镇用木材手工复装少量弹药，
         // 保证前线不会永久断弹，又不会与芯片/建材产线抢占工业材料。
@@ -60,6 +60,8 @@ export function fitProductionToSupplies(profile, input, slots, stock, levels, er
     if (!slots || !levels.city) return slots;
     const requested = slots;
     const line = profile.id;
+    const ammoIndex = AMMO_WORKSHOP_TYPES.indexOf(line);
+    const ammoReady = ammoIndex >= 0 && stock[AMMUNITION_RESOURCE_TYPES[ammoIndex]] >= 48 * ammunitionBudgetShares(era)[ammoIndex];
     const plant = line === LINE.MATERIALS_PLANT;
     const chips = line === LINE.CHIP_FAB;
     const limit = (key, floor) => {
@@ -79,12 +81,12 @@ export function fitProductionToSupplies(profile, input, slots, stock, levels, er
         || (plant && stock.industrial_materials >= 48)
         || (line === LINE.MACHINE_PARTS && stock.machine_parts >= 24)
         || (line === LINE.INFANTRY_EQUIPMENT && stock.infantry_equipment >= 24)
-        || (line === LINE.AMMUNITION_WORKSHOP && stock.ammunition >= 48))) {
+        || (ammoReady))) {
         limit(R.METAL, 24);
     }
     if (chips && stock.chips >= 12) limit(R.INDUSTRIAL_MATERIALS, 48);
     if (line === LINE.MEDICAL_SUPPLY && stock.medicine >= MEDICINE_RESERVE) limit(R.INDUSTRIAL_MATERIALS, 24);
-    if (era >= 3 && ((line === LINE.AMMUNITION_WORKSHOP && stock.ammunition >= 48)
+    if (era >= 3 && ((ammoReady)
         || (line === LINE.FUEL_REFINING && stock.fuel >= 24)
         || (line === LINE.POWER_GRID && stock.power >= 24))) limit(R.INDUSTRIAL_MATERIALS, 24);
     return slots < 0.05 && slots < requested ? 0 : slots;
@@ -99,7 +101,9 @@ export function fitProductionToStorage(profile, slots, efficiency, stock, settle
         if (rate <= 0) continue;
         const cap = resolveUnreservedStorageCap(resource, settlement, territory);
         let target = resource === R.POWER ? cap * 0.70 : cap;
-        if (era < 2 && resource === R.AMMUNITION) target = Math.min(target, 48);
+        if (era < 2 && AMMUNITION_RESOURCE_TYPES.includes(resource)) {
+            target = Math.min(target, 48 * ammunitionBudgetShares(era)[AMMUNITION_RESOURCE_TYPES.indexOf(resource)]);
+        }
         if (levels.city && !levels.civilian_factory && resource === R.CHIPS) target = Math.min(target, 36);
         if (era >= 3 && levels.city && !levels.civilian_factory) {
             if (resource === R.MEDICINE) target = Math.min(target, MEDICINE_RESERVE);

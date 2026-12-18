@@ -10,7 +10,7 @@
  *              - 沿海 (COAST)：海贸航运叠加（税收 +14%，粮食 +18%，燃油 +12%，海军军港协同 +25%）
  */
 
-import { RESOURCE_TYPES } from './economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES, RESOURCE_TYPE_VALUES } from './economyResourceCatalog.js';
 import { PRODUCTION_LINE_TYPES } from './productionLineCatalog.js';
 
 export const TERRAIN_PRODUCTION_PROFILES = Object.freeze({
@@ -25,7 +25,7 @@ export const TERRAIN_PRODUCTION_PROFILES = Object.freeze({
             [RESOURCE_TYPES.POWER]: 1.00,
             [RESOURCE_TYPES.FUEL]: 0.96,
             [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 1.00,
-            [RESOURCE_TYPES.AMMUNITION]: 1.00,
+            ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(id => [id, 1.00])),
             [RESOURCE_TYPES.MEDICINE]: 1.04,
             [RESOURCE_TYPES.CHIPS]: 0.96,
             [RESOURCE_TYPES.COMPUTE]: 0.98,
@@ -42,7 +42,7 @@ export const TERRAIN_PRODUCTION_PROFILES = Object.freeze({
             [RESOURCE_TYPES.POWER]: 1.02,
             [RESOURCE_TYPES.FUEL]: 0.96,
             [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 1.30,
-            [RESOURCE_TYPES.AMMUNITION]: 1.05,
+            ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(id => [id, 1.05])),
             [RESOURCE_TYPES.MEDICINE]: 1.22,
             [RESOURCE_TYPES.CHIPS]: 0.95,
             [RESOURCE_TYPES.COMPUTE]: 0.96,
@@ -59,7 +59,7 @@ export const TERRAIN_PRODUCTION_PROFILES = Object.freeze({
             [RESOURCE_TYPES.POWER]: 1.18,
             [RESOURCE_TYPES.FUEL]: 0.95,
             [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 1.40,
-            [RESOURCE_TYPES.AMMUNITION]: 1.28,
+            ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(id => [id, 1.28])),
             [RESOURCE_TYPES.MEDICINE]: 0.92,
             [RESOURCE_TYPES.CHIPS]: 1.06,
             [RESOURCE_TYPES.COMPUTE]: 1.04,
@@ -76,7 +76,7 @@ export const TERRAIN_PRODUCTION_PROFILES = Object.freeze({
             [RESOURCE_TYPES.POWER]: 1.32,
             [RESOURCE_TYPES.FUEL]: 1.48,
             [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 1.05,
-            [RESOURCE_TYPES.AMMUNITION]: 1.02,
+            ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(id => [id, 1.02])),
             [RESOURCE_TYPES.MEDICINE]: 0.88,
             [RESOURCE_TYPES.CHIPS]: 1.04,
             [RESOURCE_TYPES.COMPUTE]: 1.12,
@@ -93,7 +93,7 @@ export const TERRAIN_PRODUCTION_PROFILES = Object.freeze({
             [RESOURCE_TYPES.POWER]: 0.96,
             [RESOURCE_TYPES.FUEL]: 1.12,
             [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 0.85,
-            [RESOURCE_TYPES.AMMUNITION]: 0.90,
+            ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(id => [id, 0.90])),
             [RESOURCE_TYPES.MEDICINE]: 1.42,
             [RESOURCE_TYPES.CHIPS]: 0.90,
             [RESOURCE_TYPES.COMPUTE]: 0.92,
@@ -110,7 +110,7 @@ export const TERRAIN_PRODUCTION_PROFILES = Object.freeze({
             [RESOURCE_TYPES.POWER]: 1.12,
             [RESOURCE_TYPES.FUEL]: 0.98,
             [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: 1.10,
-            [RESOURCE_TYPES.AMMUNITION]: 1.15,
+            ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map(id => [id, 1.15])),
             [RESOURCE_TYPES.MEDICINE]: 1.14,
             [RESOURCE_TYPES.CHIPS]: 1.38,
             [RESOURCE_TYPES.COMPUTE]: 1.35,
@@ -131,7 +131,13 @@ const LINE_TO_RESOURCE = Object.freeze({
     [PRODUCTION_LINE_TYPES.POWER_GRID]: RESOURCE_TYPES.POWER,
     [PRODUCTION_LINE_TYPES.FUEL_REFINING]: RESOURCE_TYPES.FUEL,
     [PRODUCTION_LINE_TYPES.MATERIALS_PLANT]: RESOURCE_TYPES.INDUSTRIAL_MATERIALS,
-    [PRODUCTION_LINE_TYPES.AMMUNITION_WORKSHOP]: RESOURCE_TYPES.AMMUNITION,
+    [PRODUCTION_LINE_TYPES.AMMUNITION_WORKSHOP]: RESOURCE_TYPES.BULLET_AMMUNITION,
+    [PRODUCTION_LINE_TYPES.SHELL_WORKSHOP]: RESOURCE_TYPES.SHELL_AMMUNITION,
+    [PRODUCTION_LINE_TYPES.MISSILE_WORKSHOP]: RESOURCE_TYPES.MISSILE_AMMUNITION,
+    [PRODUCTION_LINE_TYPES.ARROW_WORKSHOP]: RESOURCE_TYPES.ARROW_AMMUNITION,
+    [PRODUCTION_LINE_TYPES.JAVELIN_WORKSHOP]: RESOURCE_TYPES.JAVELIN_AMMUNITION,
+    [PRODUCTION_LINE_TYPES.STONE_WORKSHOP]: RESOURCE_TYPES.STONE_AMMUNITION,
+    [PRODUCTION_LINE_TYPES.PELLET_WORKSHOP]: RESOURCE_TYPES.PELLET_AMMUNITION,
     [PRODUCTION_LINE_TYPES.MEDICAL_SUPPLY]: RESOURCE_TYPES.MEDICINE,
     [PRODUCTION_LINE_TYPES.CHIP_FAB]: RESOURCE_TYPES.CHIPS,
     [PRODUCTION_LINE_TYPES.DATA_CENTER]: RESOURCE_TYPES.COMPUTE,
@@ -142,7 +148,7 @@ const RESOURCE_LABELS = Object.freeze({
     [RESOURCE_TYPES.POWER]: { zh: '电力', en: 'Power' },
     [RESOURCE_TYPES.FUEL]: { zh: '燃油', en: 'Fuel' },
     [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: { zh: '建材', en: 'Mat' },
-    [RESOURCE_TYPES.AMMUNITION]: { zh: '弹药', en: 'Ammo' },
+    [RESOURCE_TYPES.BULLET_AMMUNITION]: { zh: '军需产线', en: 'Ordnance lines' },
     [RESOURCE_TYPES.MEDICINE]: { zh: '医药', en: 'Med' },
     [RESOURCE_TYPES.CHIPS]: { zh: '芯片', en: 'Chips' },
     [RESOURCE_TYPES.COMPUTE]: { zh: '算力', en: 'Comp' },
@@ -159,8 +165,8 @@ export const BUILDING_TERRAIN_SYNERGIES = Object.freeze({
         URBAN: { bonus: 0.20, resource: RESOURCE_TYPES.INDUSTRIAL_MATERIALS, taxDelta: 0.14, zh: '都会商工 +14%税收', en: 'Urban +14% Tax' },
     }),
     military_factory: Object.freeze({
-        MOUNTAINS: { bonus: 0.30, resource: RESOURCE_TYPES.AMMUNITION, trainDelta: 0.10, zh: '山岭矿冶 +30%军工/+10%造兵', en: 'Mtns +30% Ammo/+10% Train' },
-        URBAN: { bonus: 0.20, resource: RESOURCE_TYPES.AMMUNITION, trainDelta: 0.08, zh: '精密兵工 +20%弹药', en: 'Urban +20% Ammo' },
+        MOUNTAINS: { bonus: 0.30, resources: AMMUNITION_RESOURCE_TYPES, trainDelta: 0.10, zh: '山岭矿冶 +30%军工/+10%造兵', en: 'Mtns +30% Ammo/+10% Train' },
+        URBAN: { bonus: 0.20, resources: AMMUNITION_RESOURCE_TYPES, trainDelta: 0.08, zh: '精密兵工 +20%弹药', en: 'Urban +20% Ammo' },
         FOREST: { bonus: 0.14, resource: RESOURCE_TYPES.INDUSTRIAL_MATERIALS, zh: '林区隐蔽工坊 +14%建材', en: 'Forest +14% Mat' },
     }),
     server_node: Object.freeze({
@@ -268,7 +274,7 @@ export function resolveTerritoryTerrainProductionProfile(state = null, territory
     }
 
     const resAcc = {};
-    Object.values(RESOURCE_TYPES).forEach((r) => { resAcc[r] = 0; });
+    RESOURCE_TYPE_VALUES.forEach((r) => { resAcc[r] = 0; });
     let taxAcc = 0;
     let trainAcc = 0;
     let totalWeight = 0;
@@ -303,8 +309,8 @@ export function resolveTerritoryTerrainProductionProfile(state = null, territory
                 if (!syn) continue;
                 const lvScale = 1 + Math.min(2, Math.max(0, (Number(b.level) || 1) - 1)) * 0.35;
                 synergyCount += 1;
-                if (syn.resource && syn.bonus) {
-                    extraResBonus[syn.resource] = Math.min(0.45, (extraResBonus[syn.resource] || 0) + syn.bonus * 0.48 * lvScale);
+                for (const resource of syn.resources ?? (syn.resource ? [syn.resource] : [])) {
+                    if (syn.bonus) extraResBonus[resource] = Math.min(0.45, (extraResBonus[resource] || 0) + syn.bonus * 0.48 * lvScale);
                 }
                 if (syn.taxDelta) {
                     extraTaxBonus = Math.min(0.28, extraTaxBonus + syn.taxDelta * 0.6 * lvScale);

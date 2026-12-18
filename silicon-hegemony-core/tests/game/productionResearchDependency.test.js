@@ -51,7 +51,7 @@ function summaryFor(state, faction, levels) {
             [RESOURCE_TYPES.CRUDE_OIL]: 400,
             [RESOURCE_TYPES.CHIPS]: 10,
             [RESOURCE_TYPES.COMPUTE]: 10,
-            [RESOURCE_TYPES.AMMUNITION]: 0,
+            [RESOURCE_TYPES.BULLET_AMMUNITION]: 0,
         },
     };
     const territory = {
@@ -84,7 +84,7 @@ test('工业与军工产线需要对应科研：未研究时低效，研究完�
 
     faction.industryResearchIds = [];
     const before = summaryFor(state, faction, levels);
-    const ammoBefore = Number(before.production.ammunition) || 0;
+    const ammoBefore = Number(before.production.bullet_ammunition) || 0;
     const fuelBefore = Number(before.production.fuel) || 0;
     const chipsBefore = Number(before.production.chips) || 0;
 
@@ -92,7 +92,7 @@ test('工业与军工产线需要对应科研：未研究时低效，研究完�
         'mod_combined_mechanized', 'mod_industrial_inventory', 'sil_microgrid_mesh', 'sil_federated_compute',
     ];
     const after = summaryFor(state, faction, levels);
-    const ammoAfter = Number(after.production.ammunition) || 0;
+    const ammoAfter = Number(after.production.bullet_ammunition) || 0;
     const fuelAfter = Number(after.production.fuel) || 0;
     const chipsAfter = Number(after.production.chips) || 0;
 
@@ -114,7 +114,7 @@ test('前工业时代为手工作坊，物资生产不受科研门槛影响', ()
     const noResearch = summaryFor(state, faction, levels);
     faction.industryResearchIds = ['clas_torsion_siege'];
     const researched = summaryFor(state, faction, levels);
-    assert.equal(noResearch.production.ammunition, researched.production.ammunition,
+    assert.equal(noResearch.production.bullet_ammunition, researched.production.bullet_ammunition,
         '古典手工弹药生产不应被科研门槛削减');
 });
 

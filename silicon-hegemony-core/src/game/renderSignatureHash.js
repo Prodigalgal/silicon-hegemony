@@ -15,6 +15,8 @@
  * 任何一处不同都会让哈希变化，因此**不会误判为需要重建**（只可能漏）。
  */
 
+import { AMMUNITION_RESOURCE_TYPES } from './economyResourceCatalog.js';
+
 const FNV_PRIME = 16777619;
 const SEED_A = 2166136261;
 const SEED_B = 0x811c9dc5 ^ 0x5bd1e995;
@@ -208,7 +210,7 @@ export function hashSettlementEconomyState(settlementsById = {}, economyBySettle
         hashA = hashNumberInto(hashA, storage.power, 100);
         hashA = hashNumberInto(hashA, storage.fuel, 100);
         hashA = hashNumberInto(hashA, storage.industrial_materials, 100);
-        hashA = hashNumberInto(hashA, storage.ammunition, 100);
+        for (const resource of AMMUNITION_RESOURCE_TYPES) hashA = hashNumberInto(hashA, storage[resource], 100);
         hashA = hashNumberInto(hashA, storage.medicine, 100);
         hashA = hashNumberInto(hashA, storage.chips, 100);
         hashA = hashNumberInto(hashA, storage.compute, 100);

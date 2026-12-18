@@ -1,4 +1,5 @@
-import { RESOURCE_TYPES } from '../game/economyResourceCatalog.js';
+import { typicalScenarioAmmunition } from './gameLoopResourceScenarios.js';
+import { isAmmunitionResource, RESOURCE_TYPES } from '../game/economyResourceCatalog.js';
 import { getAdjacentTerritories } from '../game/mapUtils.js';
 import {
     VEHICLE_ENTITY_TYPES,
@@ -103,6 +104,8 @@ export function prepareAssaultAmmunitionShortageScenarioForTest(gameData, input 
         };
     }
 
+    const resourceType = input.resourceType ?? typicalScenarioAmmunition(gameState.factions?.[settlement.factionId]);
+    if (!isAmmunitionResource(resourceType)) return { ok: false, reason: 'unknown ammunition SKU' };
     const severity = Number.isFinite(Number(input.severity))
         ? Math.max(0, Math.min(1, Number(input.severity)))
         : 1;
@@ -119,7 +122,7 @@ export function prepareAssaultAmmunitionShortageScenarioForTest(gameData, input 
 
     settlement.resourceShortages = {
         ...(settlement.resourceShortages || {}),
-        [RESOURCE_TYPES.AMMUNITION]: {
+        [resourceType]: {
             amount,
             severity,
         },
@@ -134,7 +137,7 @@ export function prepareAssaultAmmunitionShortageScenarioForTest(gameData, input 
     };
     settlement.storage = {
         ...(settlement.storage || {}),
-        [RESOURCE_TYPES.AMMUNITION]: 0,
+        [resourceType]: 0,
         ...(injectFuelShortage ? { [RESOURCE_TYPES.FUEL]: 0 } : {}),
     };
     sandbox.economy = {
@@ -151,7 +154,7 @@ export function prepareAssaultAmmunitionShortageScenarioForTest(gameData, input 
             territoryId: settlement.territoryId ?? candidate.fromTerritoryId,
             shortages: {
                 ...(sandbox.economy.bySettlementId?.[settlement.id]?.shortages || {}),
-                [RESOURCE_TYPES.AMMUNITION]: {
+                [resourceType]: {
                     amount,
                     severity,
                 },
@@ -193,7 +196,7 @@ export function prepareAssaultAmmunitionShortageScenarioForTest(gameData, input 
         fuelResourceType: injectFuelShortage ? RESOURCE_TYPES.FUEL : null,
         fuelSeverity: injectFuelShortage ? fuelSeverity : null,
         gameState,
-        resourceType: RESOURCE_TYPES.AMMUNITION,
+        resourceType,
         settlementId: settlement.id,
         severity,
         sourceTerritoryIds: [candidate.fromTerritoryId],

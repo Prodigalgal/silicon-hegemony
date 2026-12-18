@@ -1,5 +1,11 @@
+import { getFactionEraIndex } from '../game/eras/eraIndex.js';
 import { RESOURCE_TYPES } from '../game/economyResourceCatalog.js';
 import { BUILDING_ENTITY_TYPES, ENTITY_STATES, VEHICLE_ENTITY_TYPES } from '../game/totalWarSandboxSchema.js';
+
+export function typicalScenarioAmmunition(faction) {
+    const era = getFactionEraIndex(faction, 3);
+    return era < 2 ? RESOURCE_TYPES.ARROW_AMMUNITION : era === 2 ? RESOURCE_TYPES.PELLET_AMMUNITION : RESOURCE_TYPES.BULLET_AMMUNITION;
+}
 
 export function selectFirstFactionForTest(gameData) {
     return Object.values(gameData?.factions ?? {})
@@ -17,7 +23,7 @@ export function preparePlannerScenarioForTest(gameData, factionId, scenario) {
         ? RESOURCE_TYPES.FUEL
         : scenario === 'power-shortage'
             ? RESOURCE_TYPES.POWER
-            : RESOURCE_TYPES.AMMUNITION;
+            : typicalScenarioAmmunition(gameData?.factions?.[factionId]);
     const gameState = typeof structuredClone === 'function'
         ? structuredClone(gameData)
         : JSON.parse(JSON.stringify(gameData));
@@ -330,7 +336,7 @@ export function prepareLauncherStockpileScenarioForTest(gameData, input = {}) {
 
             settlement.storage = {
                 ...(settlement.storage || {}),
-                [RESOURCE_TYPES.AMMUNITION]: ammunitionValue,
+                [RESOURCE_TYPES.MISSILE_AMMUNITION]: ammunitionValue,
             };
             adjustedSettlementIds.push(settlement.id);
         });

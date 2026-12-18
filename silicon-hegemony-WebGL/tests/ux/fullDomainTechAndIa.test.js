@@ -262,7 +262,7 @@ test('defensive strategic weapons IA surfaces launcher counts, stockpiles, inter
         totalWarSandbox: {
             economy: {
                 byFactionId: {
-                    us: { stockpile: { ammunition: 140 } },
+                    us: { stockpile: { missile_ammunition: 140, bullet_ammunition: 99, shell_ammunition: 22 } },
                 },
             },
             settlements: {
@@ -310,7 +310,7 @@ test('defensive strategic weapons IA surfaces launcher counts, stockpiles, inter
     assert.equal(summary.launchers.silos, 1);
     assert.equal(summary.launchers.mobile, 2);
     assert.equal(summary.stockpile.totalMissiles, 5);
-    assert.equal(summary.stockpile.ammunition, 140);
+    assert.equal(summary.stockpile.missileAmmunition, 140);
 
     const icbm = summary.availableWeapons.find((w) => w.id === 'strategic_icbm');
     const cruise = summary.availableWeapons.find((w) => w.id === 'cruise_missile');

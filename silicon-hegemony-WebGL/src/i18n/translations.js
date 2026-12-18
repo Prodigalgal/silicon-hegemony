@@ -157,7 +157,7 @@ export const WEBGL_UI_TRANSLATIONS = Object.freeze({
         'strategic.mobileCount': '发射车 {count}',
         'strategic.stockpile': '弹药库存',
         'strategic.missilesReady': '导弹 {count}',
-        'strategic.ammoReserve': '弹药 {count}',
+        'strategic.ammoReserve': '导弹库存 {count}',
         'strategic.weaponTypes': '可用载荷',
         'strategic.noWeapons': '需部署发射井或移动发射车',
         'strategic.targetRisk': '目标拦截风险',
@@ -320,7 +320,7 @@ export const WEBGL_UI_TRANSLATIONS = Object.freeze({
         'strategic.mobileCount': 'TELs {count}',
         'strategic.stockpile': 'Stockpile',
         'strategic.missilesReady': 'Missiles {count}',
-        'strategic.ammoReserve': 'Ammo {count}',
+        'strategic.ammoReserve': 'Missile stock {count}',
         'strategic.weaponTypes': 'Available Payloads',
         'strategic.noWeapons': 'Deploy a silo or mobile launcher first',
         'strategic.targetRisk': 'Target Intercept Risk',
@@ -667,7 +667,7 @@ export function buildStrategicWeaponsIaSummary(game, factionId, options = {}) {
 
     const emptyResult = {
         launchers: { total: 0, ready: 0, busy: 0, emptyStockpile: 0, silos: 0, mobile: 0 },
-        stockpile: { totalMissiles: 0, ammunition: 0 },
+        stockpile: { totalMissiles: 0, missileAmmunition: 0 },
         availableWeapons: [],
         targetAssessments: [],
         selectedTargetAssessment: null,
@@ -711,7 +711,7 @@ export function buildStrategicWeaponsIaSummary(game, factionId, options = {}) {
     }
 
     const ammoStockpile = Math.round(
-        Number(sandbox.economy?.byFactionId?.[factionId]?.stockpile?.ammunition) || 0,
+        Number(sandbox.economy?.byFactionId?.[factionId]?.stockpile?.missile_ammunition) || 0,
     );
 
     const availableWeapons = listStrategicWeaponProfiles().map((profile) => {
@@ -874,7 +874,7 @@ export function buildStrategicWeaponsIaSummary(game, factionId, options = {}) {
         },
         stockpile: {
             totalMissiles,
-            ammunition: ammoStockpile,
+            missileAmmunition: ammoStockpile,
         },
         availableWeapons,
         targetAssessments,

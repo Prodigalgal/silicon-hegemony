@@ -12,7 +12,8 @@ import {
     indexSettlements,
     indexWorldEntities,
 } from './totalWarSandboxSchema.js';
-import { RESOURCE_TYPES } from './economyResourceCatalog.js';
+import { divideAmmunitionBudget, RESOURCE_TYPES } from './economyResourceCatalog.js';
+import { getFactionEraIndex } from './eras/eraIndex.js';
 
 const MAX_ENTITIES_PER_TERRITORY = 18;
 const POPULATION_PER_HOUSE_ENTITY = 450000;
@@ -39,12 +40,12 @@ const ENTITY_LOCAL_POSITIONS = Object.freeze([
     [0.74, 0.86],
 ]);
 
-export function buildInitialTotalWarSandboxState(territories = {}) {
+export function buildInitialTotalWarSandboxState(territories = {}, factions = {}) {
     const sandbox = createEmptyTotalWarSandboxState();
     const entities = Object.values(territories || {})
         .flatMap((territory) => buildInitialTerritoryEntities(territory));
     const settlements = Object.values(territories || {})
-        .map((territory) => buildInitialSettlement(territory))
+        .map((territory) => buildInitialSettlement(territory, getFactionEraIndex(factions[territory?.owner], 3)))
         .filter(Boolean);
     const agents = Object.values(territories || {})
         .flatMap((territory) => buildInitialCivilianAgents(territory));
@@ -67,7 +68,7 @@ export function buildInitialTotalWarSandboxState(territories = {}) {
     return sandbox;
 }
 
-export function buildInitialSettlement(territory = {}) {
+export function buildInitialSettlement(territory = {}, eraIndex = 3) {
     if (!territory?.id || !territory.owner) {
         return null;
     }
@@ -98,7 +99,7 @@ export function buildInitialSettlement(territory = {}) {
             [RESOURCE_TYPES.MACHINE_PARTS]: territory.is_capital ? 20 : 6,
             [RESOURCE_TYPES.INFANTRY_EQUIPMENT]: territory.is_capital ? 24 : 8,
             [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: Math.max(35, Number(territory.civilian_factories || 0) * 18 + 35),
-            [RESOURCE_TYPES.AMMUNITION]: Math.max(64, Number(territory.factories || 0) * 14 + (territory.is_capital ? 20 : 0)),
+            ...divideAmmunitionBudget(Math.max(64, Number(territory.factories || 0) * 14 + (territory.is_capital ? 20 : 0)), eraIndex, 0),
             [RESOURCE_TYPES.MEDICINE]: Math.max(15, Math.round(population / 180000)),
             [RESOURCE_TYPES.CHIPS]: Math.max(8, Number(territory.server_node_level || 0) * 8 + (territory.is_capital ? 12 : 0)),
             [RESOURCE_TYPES.COMPUTE]: Math.max(15, Number(territory.server_node_level || 0) * 18 + (territory.is_capital ? 20 : 0)),
