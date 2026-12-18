@@ -6,6 +6,7 @@ import { PLANE_HEIGHT_METRES as H, PLANE_WIDTH_METRES as W } from '../../src/gam
 import { captureBattlefieldSnapshot, hydrateBattlefieldSnapshot } from '../../src/game/battlefield/simulation/battlefieldSnapshot.js';
 import { createInitialSovereigntyField } from '../../src/game/sovereignty/sovereigntyField.js';
 import { boxesOnBed, packCart } from '../../src/game/battlefield/logistics/cartFreight.js';
+import { RESOURCE_TYPES as R } from '../../src/game/economyResourceCatalog.js';
 import { stepOutboundConvoy } from '../../src/game/battlefield/logistics/convoyTransit.js';
 import { stepWaitingAndReturningConvoys } from '../../src/game/battlefield/logistics/convoyReturns.js';
 import { roadLoadFraction } from '../../src/game/battlefield/logistics/roadPayload.js';
@@ -13,7 +14,13 @@ import { updateCargoDoorMotion } from '../../src/game/battlefield/simulation/phy
 import { spendSettlementCargo, getSettlementCargoEndpoint } from '../../src/game/battlefield/logistics/settlementCargo.js';
 
 test('城际马车货单逐箱拆装，混装和不足整箱也保持各资源守恒', () => {
-    for (const cargo of [{ food: 16 }, { food: 16, fuel: 18, ammunition: 20 }, { grain: 52 }, { food: 35, fuel: 39, ammunition: 44 }]) {
+    const manifests = [
+        { food: 16 },
+        { food: 16, fuel: 18, [R.ARROW_AMMUNITION]: 7, [R.JAVELIN_AMMUNITION]: 13 },
+        { grain: 52 },
+        { food: 35, fuel: 39, [R.ARROW_AMMUNITION]: 28, [R.JAVELIN_AMMUNITION]: 16 },
+    ];
+    for (const cargo of manifests) {
         const c = { mode: 'road', eraIndex: 0, shipment: { cargo } };
         const boxes = packCart(c), totals = {};
         for (const box of boxes) {
