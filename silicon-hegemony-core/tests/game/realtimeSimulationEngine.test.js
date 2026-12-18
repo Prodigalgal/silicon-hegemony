@@ -110,7 +110,7 @@ test('RealtimeSimulationEngine economy tick 会补给冷却结束的防空拦截
     const { engine, state } = createRealtimeState();
     const settlementId = state.totalWarSandbox.settlements.byTerritoryId.Alpha;
     const settlement = state.totalWarSandbox.settlements.byId[settlementId];
-    settlement.storage[RESOURCE_TYPES.AMMUNITION] = 12;
+    settlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 12;
     settlement.industry.military = 0;
     state.totalWarSandbox.entities = indexWorldEntities([
         createWorldEntity({
@@ -140,7 +140,7 @@ test('RealtimeSimulationEngine economy tick 会克隆冻结的防空实体再补
     const { engine, state } = createRealtimeState();
     const settlementId = state.totalWarSandbox.settlements.byTerritoryId.Alpha;
     const settlement = state.totalWarSandbox.settlements.byId[settlementId];
-    settlement.storage[RESOURCE_TYPES.AMMUNITION] = 12;
+    settlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 12;
     settlement.industry.military = 0;
     const frozenAirDefense = createWorldEntity({
         id: 'air_defense_frozen',
@@ -164,7 +164,7 @@ test('RealtimeSimulationEngine supply tick 会驱动补给车装弹并生成物�
     const { engine, state } = createRealtimeState();
     const settlementId = state.totalWarSandbox.settlements.byTerritoryId.Alpha;
     const settlement = state.totalWarSandbox.settlements.byId[settlementId];
-    settlement.storage[RESOURCE_TYPES.AMMUNITION] = 16;
+    settlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 16;
     settlement.industry.military = 0;
     const frozenTruck = createWorldEntity({
         id: 'supply_truck_alpha',
@@ -207,9 +207,9 @@ test('RealtimeSimulationEngine 会串起补给车队库存转运和下一 econom
     const targetSettlement = state.totalWarSandbox.settlements.byId[targetSettlementId];
     sourceSettlement.factionId = 'faction_1';
     targetSettlement.factionId = 'faction_1';
-    sourceSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 12;
+    sourceSettlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 12;
     sourceSettlement.industry.military = 0;
-    targetSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 0;
+    targetSettlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 0;
     targetSettlement.storage[RESOURCE_TYPES.POWER] = 0;
     targetSettlement.storage[RESOURCE_TYPES.FUEL] = 0;
     targetSettlement.storage[RESOURCE_TYPES.INDUSTRIAL_MATERIALS] = 0;
@@ -238,7 +238,7 @@ test('RealtimeSimulationEngine 会串起补给车队库存转运和下一 econom
         from_territory_id: 'Alpha',
         to_territory_id: 'Bravo',
         amount: 8,
-        resource_type: RESOURCE_TYPES.AMMUNITION,
+        resource_type: RESOURCE_TYPES.MISSILE_AMMUNITION,
     }]);
 
     const mission = Object.values(submitted.totalWarSandbox.missions.byId)
@@ -252,7 +252,7 @@ test('RealtimeSimulationEngine 会串起补给车队库存转运和下一 econom
     assert.equal(completedMission.status, MISSION_STATUSES.COMPLETED);
     assert.equal(completedMission.metadata.cargoReport.ok, true);
     assert.equal(completedMission.metadata.cargoReport.transferredAmount, 8);
-    assert.equal(advanced.totalWarSandbox.settlements.byId[targetSettlementId].storage[RESOURCE_TYPES.AMMUNITION], 8);
+    assert.equal(advanced.totalWarSandbox.settlements.byId[targetSettlementId].storage[RESOURCE_TYPES.MISSILE_AMMUNITION], 8);
     assert.equal(advanced.totalWarSandbox.entities.byId.air_defense_bravo.metadata.interceptorAmmo, 0);
     assert.ok(advanced.worldEvents.some((event) => (
         event.category === 'logistics'

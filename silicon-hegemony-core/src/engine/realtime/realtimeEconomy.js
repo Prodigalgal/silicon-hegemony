@@ -648,6 +648,7 @@ function queueSupplyLogisticsEvents(state, events = []) {
         summary: event.message,
         details: {
           ammunitionAmount: event.ammunitionAmount,
+          resourceType: event.resourceType,
           logisticsEventId: event.id,
           resuppliedEntityIds: event.resuppliedEntityIds || [],
           settlementId: event.settlementId,

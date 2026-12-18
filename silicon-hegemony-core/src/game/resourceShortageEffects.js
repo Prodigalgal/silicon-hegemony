@@ -1,3 +1,4 @@
+import { AMMO_LABELS, ammunitionShortageBins, ammunitionShortagePeak } from './strategicAmmunitionLedger.js';
 /**
  * @file resourceShortageEffects.js
  * @description 八大现代战略物资的差异化短缺机制（单一真相源）：
@@ -13,7 +14,7 @@
  */
 
 import { getFactionEraIndex, isComputeEraActive } from './eras/eraIndex.js';
-import { RESOURCE_TYPES } from './economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES } from './economyResourceCatalog.js';
 import { FORMATION_BRANCHES } from './formations/formationCatalog.js';
 import { resolveTerritoryFieldSupplyState } from './supplyLineRules.js';
 
@@ -112,13 +113,13 @@ export const RESOURCE_SHORTAGE_METADATA = Object.freeze({
         effectEn: 'Slow wounded recovery · higher combat casualties',
         tone: 'warning',
     }),
-    [RESOURCE_TYPES.AMMUNITION]: Object.freeze({
-        labelZh: '弹药',
-        labelEn: 'Ammo',
-        effectZh: '火力与工事压制大降（和平不减员）',
-        effectEn: 'Firepower & fort suppression drop (no peacetime attrition)',
+    ...Object.fromEntries(AMMUNITION_RESOURCE_TYPES.map((id) => [id, Object.freeze({
+        labelZh: AMMO_LABELS[id].zh,
+        labelEn: AMMO_LABELS[id].en,
+        effectZh: '该品类供应不足，可能降低火力',
+        effectEn: 'Shortage of this ammunition type can reduce firepower',
         tone: 'warning',
-    }),
+    })])),
     [RESOURCE_TYPES.FUEL]: Object.freeze({
         labelZh: '燃料',
         labelEn: 'Fuel',
@@ -170,7 +171,8 @@ export function resolveTerritoryResourceShortages(state, territoryOrId) {
     return {
         food: clamp01(rawShortages[RESOURCE_TYPES.FOOD]?.severity ?? rawShortages.food),
         medicine: clamp01(rawShortages[RESOURCE_TYPES.MEDICINE]?.severity ?? rawShortages.medicine),
-        ammunition: clamp01(rawShortages[RESOURCE_TYPES.AMMUNITION]?.severity ?? rawShortages.ammunition),
+        ...ammunitionShortageBins(rawShortages),
+        ammunition: ammunitionShortagePeak(rawShortages),
         fuel: clamp01(rawShortages[RESOURCE_TYPES.FUEL]?.severity ?? rawShortages.fuel),
         power: clamp01(rawShortages[RESOURCE_TYPES.POWER]?.severity ?? rawShortages.power),
         industrial_materials: clamp01(rawShortages[RESOURCE_TYPES.INDUSTRIAL_MATERIALS]?.severity ?? rawShortages.industrial_materials),
@@ -188,7 +190,8 @@ export function resolveFactionResourceShortages(state, factionId) {
         return {
             food: clamp01(shortages[RESOURCE_TYPES.FOOD]?.maxSeverity ?? shortages[RESOURCE_TYPES.FOOD]?.severity),
             medicine: clamp01(shortages[RESOURCE_TYPES.MEDICINE]?.maxSeverity ?? shortages[RESOURCE_TYPES.MEDICINE]?.severity),
-            ammunition: clamp01(shortages[RESOURCE_TYPES.AMMUNITION]?.maxSeverity ?? shortages[RESOURCE_TYPES.AMMUNITION]?.severity),
+            ...ammunitionShortageBins(shortages),
+            ammunition: ammunitionShortagePeak(shortages),
             fuel: clamp01(shortages[RESOURCE_TYPES.FUEL]?.maxSeverity ?? shortages[RESOURCE_TYPES.FUEL]?.severity),
             power: clamp01(shortages[RESOURCE_TYPES.POWER]?.maxSeverity ?? shortages[RESOURCE_TYPES.POWER]?.severity),
             industrial_materials: clamp01(
@@ -205,6 +208,7 @@ export function resolveFactionResourceShortages(state, factionId) {
     const aggregated = {
         food: 0,
         medicine: 0,
+        ...ammunitionShortageBins(),
         ammunition: 0,
         fuel: 0,
         power: 0,
@@ -222,7 +226,9 @@ export function resolveFactionResourceShortages(state, factionId) {
         const raw = sandbox?.economy?.bySettlementId?.[sid]?.shortages || settlement.resourceShortages || {};
         aggregated.food = Math.max(aggregated.food, clamp01(raw[RESOURCE_TYPES.FOOD]?.severity ?? raw.food));
         aggregated.medicine = Math.max(aggregated.medicine, clamp01(raw[RESOURCE_TYPES.MEDICINE]?.severity ?? raw.medicine));
-        aggregated.ammunition = Math.max(aggregated.ammunition, clamp01(raw[RESOURCE_TYPES.AMMUNITION]?.severity ?? raw.ammunition));
+        const ammoBins = ammunitionShortageBins(raw);
+        for (const id of AMMUNITION_RESOURCE_TYPES) aggregated[id] = Math.max(aggregated[id], ammoBins[id]);
+        aggregated.ammunition = Math.max(aggregated.ammunition, ...Object.values(ammoBins));
         aggregated.fuel = Math.max(aggregated.fuel, clamp01(raw[RESOURCE_TYPES.FUEL]?.severity ?? raw.fuel));
         aggregated.power = Math.max(aggregated.power, clamp01(raw[RESOURCE_TYPES.POWER]?.severity ?? raw.power));
         aggregated.industrial_materials = Math.max(

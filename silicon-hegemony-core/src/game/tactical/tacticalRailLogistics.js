@@ -51,7 +51,7 @@ import {
     getAvailableFactionResource,
     TACTICAL_DEFENSE_CATALOG,
 } from './tacticalTileOrders.js';
-import { normalizeResourceStockpile, RESOURCE_TYPES } from '../economyResourceCatalog.js';
+import { AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES } from '../economyResourceCatalog.js';
 import { FIELD_SUPPLY_MAX } from '../supplyLineRules.js';
 import { findFriendlyTilePath, isLiveGroundFormationEntity } from './tacticalTilePathfinding.js';
 import {
@@ -135,6 +135,30 @@ export function dispatchRailSupplyTrain(state, {
 
     const mode = plan.transportMode;
     const trainCargo = buildDynamicCargo(state, factionId, plan.resolvedTargetTileId, mode, cargo, cargoScale, createdBy);
+    if (cargo != null && (typeof cargo !== 'object' || Array.isArray(cargo)
+        || Object.keys(cargo).some((id) => !['supply', 'fuel', 'food', ...AMMUNITION_RESOURCE_TYPES].includes(id)))) {
+        return { ok: false, error: '货单含无效品类，弹药必须指定具体品类。' };
+    }
+    const originStateId = tilesById[plan.originTileId]?.stateId;
+    const source = findCargoSettlement(state, originStateId, [factionId]);
+    const debits = {};
+    let requestedUnits = 0;
+    let loadedUnits = 0;
+    for (const id of AMMUNITION_RESOURCE_TYPES) {
+        requestedUnits += trainCargo[id];
+        const available = Number(source?.storage?.[id]);
+        const loaded = Math.min(trainCargo[id], Number.isFinite(available) ? Math.max(0, Math.floor(available)) : 0);
+        if (loaded > 0) debits[id] = available - loaded;
+        trainCargo[id] = loaded;
+        loadedUnits += loaded;
+    }
+    if (cargo && !requestedUnits && !trainCargo.supply && !trainCargo.fuel && !trainCargo.food) {
+        return { ok: false, error: '空货单不能发车。' };
+    }
+    if (cargo && requestedUnits > 0 && loadedUnits === 0) {
+        return { ok: false, error: '出发地没有货单指定品类的弹药。' };
+    }
+    if (loadedUnits > 0) writeCargoStock(state, source, { ...source.storage, ...debits }, nowMs);
     const loadMetrics = computeTransportLoadMetrics(trainCargo, mode);
 
     // 空运消耗少量起飞航空燃油（不硬卡死无油边缘，优先从出发省扣减）
@@ -184,10 +208,31 @@ export function dispatchRailSupplyTrain(state, {
     return { ok: true, train };
 }
 
-function applyCargoToTerritory(state, stateId, cargo, scale = 1.0, nowMs = 0) {
-    if (!stateId || !cargo) return;
+function findCargoSettlement(state, stateId, permittedOwners) {
+    const owner = state.territories?.[stateId]?.owner;
+    const settlements = state.totalWarSandbox?.settlements;
+    const id = settlements?.byTerritoryId?.[stateId];
+    const settlement = id ? settlements.byId?.[id] : null;
+    return owner && permittedOwners.includes(owner) && settlement?.factionId === owner
+        && settlement.territoryId === stateId && settlement.id === id ? settlement : null;
+}
+
+function writeCargoStock(state, settlement, storage, nowMs) {
+    const sandbox = state.totalWarSandbox;
+    sandbox.settlements = {
+        ...sandbox.settlements,
+        byId: {
+            ...sandbox.settlements.byId,
+            [settlement.id]: { ...settlement, storage, updatedAtMs: nowMs },
+        },
+    };
+}
+
+function applyCargoToTerritory(state, stateId, cargo, scale, nowMs, permittedOwners) {
+    if (!stateId || !cargo) return false;
     const rawT = state.territories?.[stateId];
-    if (rawT) {
+    // Field rations still follow the tile's control; paid warehouse bins follow current settlement ownership.
+    if (rawT && Number(cargo.supply) > 0) {
         const supplyGain = Math.round((Number(cargo.supply) || 0) * scale);
         const cap = Math.max(120, Number(rawT.supply_capacity) || 400);
         const nextT = {
@@ -198,27 +243,31 @@ function applyCargoToTerritory(state, stateId, cargo, scale = 1.0, nowMs = 0) {
         };
         state.territories = { ...(state.territories || {}), [stateId]: nextT };
     }
-    const sandbox = state.totalWarSandbox;
-    const settlementId = sandbox?.settlements?.byTerritoryId?.[stateId];
-    const rawSettlement = settlementId ? sandbox?.settlements?.byId?.[settlementId] : null;
-    if (rawSettlement && sandbox?.settlements?.byId) {
-        const nextStorage = normalizeResourceStockpile(rawSettlement.storage);
-        nextStorage[RESOURCE_TYPES.AMMUNITION] = (Number(nextStorage[RESOURCE_TYPES.AMMUNITION]) || 0)
-            + Math.round((Number(cargo.ammunition) || 0) * scale);
-        nextStorage[RESOURCE_TYPES.FUEL] = (Number(nextStorage[RESOURCE_TYPES.FUEL]) || 0)
-            + Math.round((Number(cargo.fuel) || 0) * scale);
-        nextStorage[RESOURCE_TYPES.FOOD] = (Number(nextStorage[RESOURCE_TYPES.FOOD]) || 0)
-            + Math.round((Number(cargo.food) || 0) * scale);
-        const nextSettlement = {
-            ...rawSettlement,
-            storage: nextStorage,
-            updatedAtMs: nowMs,
-        };
-        sandbox.settlements = {
-            ...sandbox.settlements,
-            byId: { ...sandbox.settlements.byId, [settlementId]: nextSettlement },
-        };
+    const settlement = findCargoSettlement(state, stateId, permittedOwners);
+    if (!settlement) return false;
+    const storage = { ...settlement.storage };
+    // Freight uses its paid manifest. Arrival/acquisition never chooses a substitute bin.
+    for (const id of [...AMMUNITION_RESOURCE_TYPES, RESOURCE_TYPES.FUEL, RESOURCE_TYPES.FOOD]) {
+        const units = Number(cargo[id]);
+        if (Number.isFinite(units) && units > 0) {
+            storage[id] = (Number(storage[id]) || 0) + Math.round(units * scale);
+        }
     }
+    writeCargoStock(state, settlement, storage, nowMs);
+    return true;
+}
+
+function deliverTrainCargo(state, train, destination, allies, nowMs) {
+    if (applyCargoToTerritory(state, destination, train.cargo, 1, nowMs, [train.factionId, ...allies])) return;
+    // A changed owner/index cannot claim the manifest. Return the paid bins once to the original owner, if still present.
+    const origin = state.campaignMap.tilesById[train.originTileId]?.stateId;
+    const source = findCargoSettlement(state, origin, [train.factionId]);
+    if (!source) return;
+    const storage = { ...source.storage };
+    for (const id of AMMUNITION_RESOURCE_TYPES) {
+        if (train.cargo[id] > 0) storage[id] = (Number(storage[id]) || 0) + train.cargo[id];
+    }
+    writeCargoStock(state, source, storage, nowMs);
 }
 
 /**
@@ -512,6 +561,7 @@ export function advanceTacticalRailLogistics(state, deltaMs, nowMs = 0) {
     let intercepted = 0;
     let rerouted = 0;
 
+    const processedTrainIds = new Set();
     const existingTrains = Array.isArray(tt.railTrains) ? tt.railTrains : [];
     for (let i = 0; i < existingTrains.length; i += 1) {
         const train = {
@@ -520,7 +570,8 @@ export function advanceTacticalRailLogistics(state, deltaMs, nowMs = 0) {
             routeTileIds: Array.isArray(existingTrains[i]?.routeTileIds) ? [...existingTrains[i].routeTileIds] : [],
             cargo: existingTrains[i]?.cargo ? { ...existingTrains[i].cargo } : {},
         };
-        if (!train.id || train.routeTileIds.length < 2) continue;
+        if (!train.id || train.routeTileIds.length < 2 || processedTrainIds.has(train.id)) continue;
+        processedTrainIds.add(train.id);
 
         const mode = train.transportMode;
         const allies = getAlliedFactionIds(state, train.factionId);
@@ -532,7 +583,7 @@ export function advanceTacticalRailLogistics(state, deltaMs, nowMs = 0) {
                 // 目标机场失守 -> 返航并在出发机场卸载 80% 物资
                 const origTile = tilesById[train.originTileId];
                 if (origTile?.stateId) {
-                    applyCargoToTerritory(state, origTile.stateId, train.cargo, 0.8, nowMs);
+                    applyCargoToTerritory(state, origTile.stateId, train.cargo, 0.8, nowMs, [train.factionId, ...allies]);
                 }
                 const fName = state.factions?.[train.factionId]?.name || train.factionId;
                 queueWorldEvent(state, {
@@ -557,7 +608,7 @@ export function advanceTacticalRailLogistics(state, deltaMs, nowMs = 0) {
             const nextProg = (Number(train.stepProgress) || 0) + progDelta;
             if (nextProg >= 1) {
                 delivered += 1;
-                applyCargoToTerritory(state, dstTile?.stateId || train.targetStateId, train.cargo, 1.0, nowMs);
+                deliverTrainCargo(state, train, dstTile?.stateId || train.targetStateId, allies, nowMs);
                 continue;
             }
             train.currentStepIndex = 0;
@@ -593,7 +644,7 @@ export function advanceTacticalRailLogistics(state, deltaMs, nowMs = 0) {
                     },
                 };
                 if (curTile?.stateId) {
-                    applyCargoToTerritory(state, curTile.stateId, train.cargo, 0.45, nowMs);
+                    applyCargoToTerritory(state, curTile.stateId, train.cargo, 0.45, nowMs, [captorId]);
                 }
             }
             const victimName = state.factions?.[train.factionId]?.name || train.factionId;
@@ -677,7 +728,7 @@ export function advanceTacticalRailLogistics(state, deltaMs, nowMs = 0) {
                 });
             } else {
                 if (curTile?.stateId) {
-                    applyCargoToTerritory(state, curTile.stateId, train.cargo, 0.75, nowMs);
+                    applyCargoToTerritory(state, curTile.stateId, train.cargo, 0.75, nowMs, [train.factionId, ...allies]);
                 }
                 const fName = state.factions?.[train.factionId]?.name || train.factionId;
                 queueWorldEvent(state, {
@@ -721,7 +772,7 @@ export function advanceTacticalRailLogistics(state, deltaMs, nowMs = 0) {
         if (reachedGoal) {
             delivered += 1;
             const dstTile = tilesById[train.targetTileId];
-            applyCargoToTerritory(state, dstTile?.stateId || train.targetStateId, train.cargo, 1.0, nowMs);
+            deliverTrainCargo(state, train, dstTile?.stateId || train.targetStateId, allies, nowMs);
             continue;
         }
 

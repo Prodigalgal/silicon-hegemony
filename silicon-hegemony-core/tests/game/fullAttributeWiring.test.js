@@ -385,10 +385,10 @@ test('占领交接同步定居点归属、防御方弹药燃料就绪、叛乱�
     // 3. 防御方弹药/燃料库存耗尽触发就绪度惩罚
     const bravoSettlementId = state.totalWarSandbox.settlements.byTerritoryId.Bravo;
     assert.ok(bravoSettlementId, 'Bravo should have a settlement');
-    state.totalWarSandbox.settlements.byId[bravoSettlementId].storage.ammunition = 0;
+    state.totalWarSandbox.settlements.byId[bravoSettlementId].storage.shell_ammunition = 0;
     state.totalWarSandbox.settlements.byId[bravoSettlementId].storage.fuel = 0;
     state.totalWarSandbox.settlements.byId[bravoSettlementId].resourceShortages = {
-        ammunition: { severity: 0.9 },
+        shell_ammunition: { severity: 0.9 },
         fuel: { severity: 0.9 },
     };
     const defUnits = [

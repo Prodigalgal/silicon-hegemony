@@ -1,5 +1,6 @@
+import { ammunitionShortagePeak, normalizeCargoResourceType } from '../strategicAmmunitionLedger.js';
 import { isComputeEraActive } from '../eras/eraIndex.js';
-import { RESOURCE_TYPES } from '../economyResourceCatalog.js';
+import { RESOURCE_TYPES, RESOURCE_TYPE_VALUES } from '../economyResourceCatalog.js';
 import {
     ENTITY_CATEGORIES,
     ENTITY_STATES,
@@ -14,7 +15,8 @@ import { getStrategicWeaponProfile } from '../strategicWeaponCatalog.js';
 import { resolveLogisticsAndAirDefenseModifiers } from '../unifiedModifiers.js';
 import { resolveGlobalCrisisModifiers } from '../crisisCatalog.js';
 
-const DEFAULT_SUPPLY_CONVOY_RESOURCE_TYPE = RESOURCE_TYPES.AMMUNITION;
+// Summary identifier only, deliberately absent from the freight catalog.
+const AMMUNITION_SHORTAGE_GROUP = 'ammunition';
 
 const FUEL_SHORTAGE_DURATION_THRESHOLD = 0.2;
 
@@ -47,13 +49,6 @@ export function buildMissionCargoManifest(intent, missionType) {
         resourceType: normalizeCargoResourceType(intent.resourceType ?? intent.resource_type),
         requestedAmount: normalizeCargoAmount(intent.amount ?? intent.cargoAmount ?? intent.cargo_amount),
     };
-}
-
-function normalizeCargoResourceType(resourceType) {
-    const normalized = String(resourceType || '').trim().toLowerCase();
-    return Object.values(RESOURCE_TYPES).includes(normalized)
-        ? normalized
-        : DEFAULT_SUPPLY_CONVOY_RESOURCE_TYPE;
 }
 
 function normalizeCargoAmount(value) {
@@ -219,7 +214,7 @@ export function buildAssaultAmmunitionReadiness(state, mission, attackers = []) 
         return null;
     }
 
-    const shortage = resolveSourceResourceShortage(state, mission.sourceTerritoryIds, RESOURCE_TYPES.AMMUNITION);
+    const shortage = resolveSourceResourceShortage(state, mission.sourceTerritoryIds, AMMUNITION_SHORTAGE_GROUP);
     const combatEntityIds = attackers
         .filter((entity) => entity && entity.state !== ENTITY_STATES.DEAD)
         .map((entity) => entity.id);
@@ -228,7 +223,7 @@ export function buildAssaultAmmunitionReadiness(state, mission, attackers = []) 
             applies: false,
             combatEntityIds,
             damageModifier: 1,
-            resourceType: RESOURCE_TYPES.AMMUNITION,
+            resourceType: AMMUNITION_SHORTAGE_GROUP,
             severity: roundMissionNumber(shortage.severity),
             sourceSettlementIds: shortage.sourceSettlementIds,
             sourceTerritoryIds: shortage.sourceTerritoryIds,
@@ -243,7 +238,7 @@ export function buildAssaultAmmunitionReadiness(state, mission, attackers = []) 
         applies: true,
         combatEntityIds,
         damageModifier: roundMissionNumber(damageModifier),
-        resourceType: RESOURCE_TYPES.AMMUNITION,
+        resourceType: AMMUNITION_SHORTAGE_GROUP,
         severity: roundMissionNumber(shortage.severity),
         sourceSettlementIds: shortage.sourceSettlementIds,
         sourceTerritoryIds: shortage.sourceTerritoryIds,
@@ -304,7 +299,7 @@ export function buildDefenderAmmunitionReadiness(state, mission, defenders = [])
         return null;
     }
     const targetTerritories = [mission.targetTerritoryId];
-    const shortage = resolveSourceResourceShortage(state, targetTerritories, RESOURCE_TYPES.AMMUNITION);
+    const shortage = resolveSourceResourceShortage(state, targetTerritories, AMMUNITION_SHORTAGE_GROUP);
     const combatEntityIds = defenders
         .filter((entity) => entity && entity.state !== ENTITY_STATES.DEAD)
         .map((entity) => entity.id);
@@ -313,7 +308,7 @@ export function buildDefenderAmmunitionReadiness(state, mission, defenders = [])
             applies: false,
             combatEntityIds,
             damageModifier: 1,
-            resourceType: RESOURCE_TYPES.AMMUNITION,
+            resourceType: AMMUNITION_SHORTAGE_GROUP,
             severity: roundMissionNumber(shortage.severity),
             sourceSettlementIds: shortage.sourceSettlementIds,
             sourceTerritoryIds: shortage.sourceTerritoryIds,
@@ -327,7 +322,7 @@ export function buildDefenderAmmunitionReadiness(state, mission, defenders = [])
         applies: true,
         combatEntityIds,
         damageModifier: roundMissionNumber(damageModifier),
-        resourceType: RESOURCE_TYPES.AMMUNITION,
+        resourceType: AMMUNITION_SHORTAGE_GROUP,
         severity: roundMissionNumber(shortage.severity),
         sourceSettlementIds: shortage.sourceSettlementIds,
         sourceTerritoryIds: shortage.sourceTerritoryIds,
@@ -379,8 +374,11 @@ function resolveSourceResourceShortage(state, sourceTerritoryIds = [], resourceT
             if (!settlement) {
                 return null;
             }
-            const fromSettlement = Number(settlement.resourceShortages?.[resourceType]?.severity);
-            const fromEconomy = Number(sandbox.economy?.bySettlementId?.[settlement.id]?.shortages?.[resourceType]?.severity);
+            const readShortage = (records) => resourceType === AMMUNITION_SHORTAGE_GROUP
+                ? ammunitionShortagePeak(records)
+                : Number(records?.[resourceType]?.severity);
+            const fromSettlement = readShortage(settlement.resourceShortages);
+            const fromEconomy = readShortage(sandbox.economy?.bySettlementId?.[settlement.id]?.shortages);
             const severity = Math.max(
                 Number.isFinite(fromSettlement) ? fromSettlement : 0,
                 Number.isFinite(fromEconomy) ? fromEconomy : 0,
@@ -407,16 +405,24 @@ export function roundMissionNumber(value) {
 
 export function applySupplyConvoyCargoTransfer(state, mission, now) {
     const sandbox = state.totalWarSandbox;
-    const manifest = mission.metadata?.cargoManifest || buildMissionCargoManifest({}, MISSION_TYPES.SUPPLY_CONVOY);
+    if (mission.metadata?.cargoReport && mission.metadata.cargoAppliedAtMs != null) return;
+    const manifest = mission.metadata?.cargoManifest ?? {};
     const sourceTerritoryId = mission.sourceTerritoryIds?.[0] ?? null;
     const sourceSettlement = getSettlementByTerritoryId(sandbox, sourceTerritoryId);
     const targetSettlement = getSettlementByTerritoryId(sandbox, mission.targetTerritoryId);
     const settlementFactionErrors = [];
 
-    if (sourceSettlement?.factionId !== mission.factionId) {
+    if (!RESOURCE_TYPE_VALUES.includes(manifest.resourceType)) {
+        settlementFactionErrors.push('cargo manifest requires an explicit catalog resource');
+    }
+    if (!sourceTerritoryId || sourceSettlement?.territoryId !== sourceTerritoryId
+        || state.territories?.[sourceTerritoryId]?.owner !== mission.factionId
+        || sourceSettlement?.factionId !== mission.factionId) {
         settlementFactionErrors.push('source settlement is not controlled by mission faction');
     }
-    if (targetSettlement?.factionId !== mission.factionId) {
+    if (!mission.targetTerritoryId || targetSettlement?.territoryId !== mission.targetTerritoryId
+        || state.territories?.[mission.targetTerritoryId]?.owner !== mission.factionId
+        || targetSettlement?.factionId !== mission.factionId) {
         settlementFactionErrors.push('target settlement is not controlled by mission faction');
     }
 

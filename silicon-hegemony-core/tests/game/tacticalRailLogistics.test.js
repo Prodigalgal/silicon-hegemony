@@ -501,9 +501,9 @@ test('三栖物流（公路车队/铁路专列/双机场空运）、运量动态
     assert.ok(lightAirRes.train.etaMs < roadRes.train.etaMs * 0.45, 'airlift must be dramatically faster than road convoy');
 
     // 3. 验证火车长度 / 货运卡车尺寸 / 运输机尺寸随运量动态调整
-    const lightRailMetrics = computeTransportLoadMetrics({ supply: 80, ammunition: 12, fuel: 10, food: 10 }, SUPPLY_TRANSPORT_MODES.RAIL);
-    const stdRailMetrics = computeTransportLoadMetrics({ supply: 180, ammunition: 34, fuel: 30, food: 26 }, SUPPLY_TRANSPORT_MODES.RAIL);
-    const heavyRailMetrics = computeTransportLoadMetrics({ supply: 380, ammunition: 75, fuel: 65, food: 60 }, SUPPLY_TRANSPORT_MODES.RAIL);
+    const lightRailMetrics = computeTransportLoadMetrics({ supply: 80, [RESOURCE_TYPES.SHELL_AMMUNITION]: 12, fuel: 10, food: 10 }, SUPPLY_TRANSPORT_MODES.RAIL);
+    const stdRailMetrics = computeTransportLoadMetrics({ supply: 180, [RESOURCE_TYPES.SHELL_AMMUNITION]: 34, fuel: 30, food: 26 }, SUPPLY_TRANSPORT_MODES.RAIL);
+    const heavyRailMetrics = computeTransportLoadMetrics({ supply: 380, [RESOURCE_TYPES.SHELL_AMMUNITION]: 75, fuel: 65, food: 60 }, SUPPLY_TRANSPORT_MODES.RAIL);
     assert.ok(lightRailMetrics.railCarCount <= 2, `light rail should have 1-2 cars, got ${lightRailMetrics.railCarCount}`);
     assert.equal(stdRailMetrics.railCarCount, 3, 'standard rail should keep exact 3-car consist');
     assert.ok(heavyRailMetrics.railCarCount >= 5, `heavy rail should have 5-6 cars, got ${heavyRailMetrics.railCarCount}`);

@@ -60,10 +60,10 @@ test('selectLocalRuleCommandIntent 会优先为缺弹防空城市创建 SUPPLY i
     const bravoSettlement = state.totalWarSandbox.settlements.byId[state.totalWarSandbox.settlements.byTerritoryId.Bravo];
     alphaSettlement.factionId = 'faction_1';
     bravoSettlement.factionId = 'faction_1';
-    alphaSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 18;
-    bravoSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 0;
+    alphaSettlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 18;
+    bravoSettlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 0;
     bravoSettlement.resourceShortages = {
-        [RESOURCE_TYPES.AMMUNITION]: { severity: 0.7, amount: 6 },
+        [RESOURCE_TYPES.MISSILE_AMMUNITION]: { severity: 0.7, amount: 6 },
     };
     state.totalWarSandbox.entities = indexWorldEntities([
         createWorldEntity({
@@ -92,10 +92,10 @@ test('selectLocalRuleCommandIntent 会优先为缺弹防空城市创建 SUPPLY i
     assert.equal(intent.type, COMMAND_INTENT_TYPES.SUPPLY);
     assert.deepEqual(intent.sourceTerritories, ['Alpha']);
     assert.equal(intent.targetTerritory, 'Bravo');
-    assert.equal(intent.resourceType, RESOURCE_TYPES.AMMUNITION);
+    assert.equal(intent.resourceType, RESOURCE_TYPES.MISSILE_AMMUNITION);
     assert.equal(intent.amount, 8);
     assert.deepEqual(intent.entityPolicy, { count: 1, assignment: 'auto' });
-    assert.match(intent.reason, /运输 8 弹药/);
+    assert.match(intent.reason, /运输 8 导弹/);
 });
 
 test('selectLocalRuleCommandIntent 会为燃料短缺城市创建 SUPPLY fuel intent', () => {
@@ -144,11 +144,11 @@ test('补给按优先级选可执行的需求，并考虑库存、运输车辆�
     for (const id of ['Alpha', 'Bravo', 'Charlie']) {
         state.territories[id].owner = factionId;
         settlement(id).factionId = factionId;
-        settlement(id).storage = { ammunition: 0, fuel: 0, power: 0 };
+        settlement(id).storage = { [RESOURCE_TYPES.MISSILE_AMMUNITION]: 0, fuel: 0, power: 0 };
         settlement(id).resourceShortages = {};
     }
     settlement('Alpha').storage.fuel = 15;
-    settlement('Bravo').resourceShortages = { ammunition: { severity: 1 }, fuel: { severity: 0.75 } };
+    settlement('Bravo').resourceShortages = { [RESOURCE_TYPES.MISSILE_AMMUNITION]: { severity: 1 }, fuel: { severity: 0.75 } };
     sandbox.entities = indexWorldEntities([createWorldEntity({
         id: 'truck', type: VEHICLE_ENTITY_TYPES.SUPPLY_TRUCK, factionId, territoryId: 'Alpha',
     })]);
@@ -162,11 +162,11 @@ test('补给按优先级选可执行的需求，并考虑库存、运输车辆�
     assert.equal(mission?.metadata.cargoManifest.resourceType, RESOURCE_TYPES.FUEL);
     assert.equal(mission.targetTerritoryId, 'Bravo');
 
-    settlement('Alpha').storage.ammunition = 12;
-    assert.equal(supply()?.resourceType, RESOURCE_TYPES.AMMUNITION);
+    settlement('Alpha').storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 12;
+    assert.equal(supply()?.resourceType, RESOURCE_TYPES.MISSILE_AMMUNITION);
 
-    delete settlement('Bravo').resourceShortages.ammunition;
-    settlement('Charlie').resourceShortages = { ammunition: { severity: 1 } };
+    delete settlement('Bravo').resourceShortages[RESOURCE_TYPES.MISSILE_AMMUNITION];
+    settlement('Charlie').resourceShortages = { [RESOURCE_TYPES.MISSILE_AMMUNITION]: { severity: 1 } };
     state.territories.Delta.owner = 'faction_1';
     installMockTerritoryCatalog({ adjacencyById: { Alpha: ['Bravo', 'Delta'], Bravo: ['Alpha'], Charlie: ['Delta'], Delta: ['Alpha', 'Charlie'] } });
     assert.equal(supply()?.resourceType, RESOURCE_TYPES.FUEL);
@@ -174,7 +174,7 @@ test('补给按优先级选可执行的需求，并考虑库存、运输车辆�
     state.factions.faction_1.allianceId = 'supply_alliance';
     state.factions[factionId].allianceId = 'supply_alliance';
     const alliedDecision = plan();
-    assert.equal(alliedDecision.commandIntents[0].resourceType, RESOURCE_TYPES.AMMUNITION);
+    assert.equal(alliedDecision.commandIntents[0].resourceType, RESOURCE_TYPES.MISSILE_AMMUNITION);
     const alliedSubmitted = engine.submitAiDecision(state, factionId, alliedDecision);
     const alliedMission = Object.values(alliedSubmitted.totalWarSandbox.missions.byId)
         .find((item) => item.type === MISSION_TYPES.SUPPLY_CONVOY);
@@ -230,10 +230,10 @@ test('selectLocalRuleCommandIntent 有 active SUPPLY_CONVOY 时不会重复创�
     const bravoSettlement = state.totalWarSandbox.settlements.byId[state.totalWarSandbox.settlements.byTerritoryId.Bravo];
     alphaSettlement.factionId = 'faction_1';
     bravoSettlement.factionId = 'faction_1';
-    alphaSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 18;
-    bravoSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 0;
+    alphaSettlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 18;
+    bravoSettlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 0;
     bravoSettlement.resourceShortages = {
-        [RESOURCE_TYPES.AMMUNITION]: { severity: 0.8, amount: 8 },
+        [RESOURCE_TYPES.MISSILE_AMMUNITION]: { severity: 0.8, amount: 8 },
     };
     state.totalWarSandbox.entities = indexWorldEntities([
         createWorldEntity({
@@ -257,7 +257,7 @@ test('selectLocalRuleCommandIntent 有 active SUPPLY_CONVOY 时不会重复创�
         sourceTerritoryIds: ['Alpha'],
         targetTerritoryId: 'Bravo',
         assignedEntityIds: ['supply_truck_alpha'],
-        metadata: { cargoManifest: { resourceType: RESOURCE_TYPES.AMMUNITION, requestedAmount: 8 } },
+        metadata: { cargoManifest: { resourceType: RESOURCE_TYPES.MISSILE_AMMUNITION, requestedAmount: 8 } },
     });
 
     const intent = selectLocalRuleCommandIntent('faction_1', state, { responseLanguage: 'zh' });
@@ -275,10 +275,10 @@ test('selectLocalRuleCommandIntent 同目标刚完成 cargoReport 时会等一�
     const bravoSettlement = state.totalWarSandbox.settlements.byId[state.totalWarSandbox.settlements.byTerritoryId.Bravo];
     alphaSettlement.factionId = 'faction_1';
     bravoSettlement.factionId = 'faction_1';
-    alphaSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 18;
-    bravoSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 0;
+    alphaSettlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 18;
+    bravoSettlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 0;
     bravoSettlement.resourceShortages = {
-        [RESOURCE_TYPES.AMMUNITION]: { severity: 0.8, amount: 8 },
+        [RESOURCE_TYPES.MISSILE_AMMUNITION]: { severity: 0.8, amount: 8 },
     };
     state.totalWarSandbox.entities = indexWorldEntities([
         createWorldEntity({
@@ -303,11 +303,11 @@ test('selectLocalRuleCommandIntent 同目标刚完成 cargoReport 时会等一�
         targetTerritoryId: 'Bravo',
         assignedEntityIds: ['supply_truck_alpha'],
         metadata: {
-            cargoManifest: { resourceType: RESOURCE_TYPES.AMMUNITION, requestedAmount: 8 },
+            cargoManifest: { resourceType: RESOURCE_TYPES.MISSILE_AMMUNITION, requestedAmount: 8 },
             cargoReport: {
                 ok: true,
                 appliedAtMs: 5000,
-                resourceType: RESOURCE_TYPES.AMMUNITION,
+                resourceType: RESOURCE_TYPES.MISSILE_AMMUNITION,
                 transferredAmount: 8,
                 sourceSettlementId: alphaSettlement.id,
                 sourceTerritoryId: 'Alpha',
@@ -410,10 +410,10 @@ test('createFallbackDecision 缺 LLM 时可通过本地规则创建补给车队 
     const bravoSettlement = state.totalWarSandbox.settlements.byId[state.totalWarSandbox.settlements.byTerritoryId.Bravo];
     alphaSettlement.factionId = 'faction_2';
     bravoSettlement.factionId = 'faction_2';
-    alphaSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 12;
-    bravoSettlement.storage[RESOURCE_TYPES.AMMUNITION] = 0;
+    alphaSettlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 12;
+    bravoSettlement.storage[RESOURCE_TYPES.MISSILE_AMMUNITION] = 0;
     bravoSettlement.resourceShortages = {
-        [RESOURCE_TYPES.AMMUNITION]: { severity: 0.6, amount: 5 },
+        [RESOURCE_TYPES.MISSILE_AMMUNITION]: { severity: 0.6, amount: 5 },
     };
     state.factions.faction_2.actionPoints = 3;
     state.totalWarSandbox.entities = indexWorldEntities([
@@ -431,7 +431,7 @@ test('createFallbackDecision 缺 LLM 时可通过本地规则创建补给车队 
 
     assert.equal(decision.commandIntents[0].type, COMMAND_INTENT_TYPES.SUPPLY);
     assert.equal(mission.type, MISSION_TYPES.SUPPLY_CONVOY);
-    assert.equal(mission.metadata.cargoManifest.resourceType, RESOURCE_TYPES.AMMUNITION);
+    assert.equal(mission.metadata.cargoManifest.resourceType, RESOURCE_TYPES.MISSILE_AMMUNITION);
     assert.equal(mission.metadata.cargoManifest.requestedAmount, 8);
     assert.equal(submitted.factions.faction_2.actionPoints, 2);
 });
