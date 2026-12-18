@@ -19,11 +19,48 @@ export const RESOURCE_TYPES = Object.freeze({
     MACHINE_PARTS: 'machine_parts',
     INFANTRY_EQUIPMENT: 'infantry_equipment',
     INDUSTRIAL_MATERIALS: 'industrial_materials',
+    // Not an inventory SKU. Kept as an identifier for retired callers until all branches are joined.
     AMMUNITION: 'ammunition',
+    BULLET_AMMUNITION: 'bullet_ammunition',
+    SHELL_AMMUNITION: 'shell_ammunition',
+    MISSILE_AMMUNITION: 'missile_ammunition',
     MEDICINE: 'medicine',
     CHIPS: 'chips',
     COMPUTE: 'compute',
 });
+
+export const AMMUNITION_RESOURCE_TYPES = Object.freeze([
+    RESOURCE_TYPES.BULLET_AMMUNITION, RESOURCE_TYPES.SHELL_AMMUNITION, RESOURCE_TYPES.MISSILE_AMMUNITION,
+]);
+
+export function isAmmunitionResource(resource) {
+    return AMMUNITION_RESOURCE_TYPES.includes(resource);
+}
+
+// Stock and workshop slots are game-economy budgets, never interchangeable inventory.
+// Separate early budgets keep modern game items out of pre-modern production.
+const AMMO_SHARES = Object.freeze([
+    Object.freeze([1, 0, 0]), Object.freeze([0.7, 0.3, 0]), Object.freeze([0.5, 0.3, 0.2]),
+]);
+
+export function ammunitionBudgetShares(eraIndex = 3) {
+    return AMMO_SHARES[eraIndex < 1 ? 0 : eraIndex < 3 ? 1 : 2];
+}
+
+// Distribute in integer ledger ticks. Use rounded cumulative boundaries so credits
+// always add up to the one budget, even when a new town starts with only one unit.
+export function divideAmmunitionBudget(value, eraIndex = 3, digits = 2) {
+    const scale = 10 ** digits;
+    const ticks = Math.round(Math.max(0, Number(value) || 0) * scale);
+    const shares = ammunitionBudgetShares(eraIndex);
+    const first = Math.round(ticks * shares[0]);
+    const next = Math.round(ticks * (shares[0] + shares[1]));
+    return {
+        [RESOURCE_TYPES.BULLET_AMMUNITION]: first / scale,
+        [RESOURCE_TYPES.SHELL_AMMUNITION]: (next - first) / scale,
+        [RESOURCE_TYPES.MISSILE_AMMUNITION]: (ticks - next) / scale,
+    };
+}
 
 export const RESOURCE_PROFILES = Object.freeze({
     [RESOURCE_TYPES.FOOD]: Object.freeze({
@@ -80,12 +117,17 @@ export const RESOURCE_PROFILES = Object.freeze({
         defaultStorageCap: 720,
         shortageThreshold: 0.2,
     }),
-    [RESOURCE_TYPES.AMMUNITION]: Object.freeze({
-        id: RESOURCE_TYPES.AMMUNITION,
-        labelKey: 'resources.ammunition',
-        category: 'military',
-        defaultStorageCap: 420,
-        shortageThreshold: 0.2,
+    [RESOURCE_TYPES.BULLET_AMMUNITION]: Object.freeze({
+        id: RESOURCE_TYPES.BULLET_AMMUNITION, labelKey: 'resources.bullet_ammunition', category: 'military',
+        defaultStorageCap: 210, shortageThreshold: 0.2,
+    }),
+    [RESOURCE_TYPES.SHELL_AMMUNITION]: Object.freeze({
+        id: RESOURCE_TYPES.SHELL_AMMUNITION, labelKey: 'resources.shell_ammunition', category: 'military',
+        defaultStorageCap: 126, shortageThreshold: 0.2,
+    }),
+    [RESOURCE_TYPES.MISSILE_AMMUNITION]: Object.freeze({
+        id: RESOURCE_TYPES.MISSILE_AMMUNITION, labelKey: 'resources.missile_ammunition', category: 'military',
+        defaultStorageCap: 84, shortageThreshold: 0.2,
     }),
     [RESOURCE_TYPES.MEDICINE]: Object.freeze({
         id: RESOURCE_TYPES.MEDICINE,
@@ -110,7 +152,7 @@ export const RESOURCE_PROFILES = Object.freeze({
     }),
 });
 
-export const RESOURCE_TYPE_VALUES = Object.freeze(Object.values(RESOURCE_TYPES));
+export const RESOURCE_TYPE_VALUES = Object.freeze(Object.keys(RESOURCE_PROFILES));
 
 export const FREIGHT_RESOURCE_TYPES = Object.freeze(RESOURCE_TYPE_VALUES.filter(
     (resource) => resource !== RESOURCE_TYPES.POWER && resource !== RESOURCE_TYPES.COMPUTE,
