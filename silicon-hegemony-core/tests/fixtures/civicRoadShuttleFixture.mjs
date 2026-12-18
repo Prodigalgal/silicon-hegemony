@@ -12,12 +12,15 @@ import { routeHeading } from '../../src/game/battlefield/navigation/routeGeometr
 import { LIMB_INJURY } from '../../src/game/battlefield/simulation/medicalWounds.js';
 
 const F='faction_1';
-export function openCivicRoadShuttleFixture(startingEra,assisted) {
+export function openCivicRoadShuttleFixture(startingEra,assisted,{sessionId}={}) {
     const engine=new RealtimeSimulationEngine();
-    const state=engine.initializeState(createInitialGameState([{name:'Civic',isHuman:true},{name:'River'}],{
+    const initial=createInitialGameState([{name:'Civic',isHuman:true},{name:'River'}],{
         startMode:'PROCEDURAL_CAMPAIGN',pixelSandbox:true,startingEra,frontierFounding:false,
         regionCount:48,archetype:'coastal_rim',mapSeed:'LEGACY-ROTATION-AUDIT',
-    }));
+    });
+    // The map seed pins geography; the session ID also seeds starting resident positions.
+    if(sessionId)initial.battlefieldSessionId=sessionId;
+    const state=engine.initializeState(initial);
     const sim=ensureBattlefieldSimulation(state),era=state.factions[F].era.index;
     state.aiControls={worldAutonomyEnabled:false,localFactionPlannerEnabled:false,llmStrategyEnabled:false};
     const cities=Object.values(state.worldSites.byId).filter(s=>s.kind==='city'&&s.ownerFactionId===F);
