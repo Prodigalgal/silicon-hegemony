@@ -622,12 +622,19 @@ export function sync(convoyLayer, {
                 const t=battlefieldSim.simTimeSec;
                 snap.reducedMotion=limitDetails;snap.grounded=true;
                 snap.worldX=planeXToWorldX(c.x);snap.worldZ=planeYToWorldZ(c.y);snap.height=elev;snap.yaw=c.yaw;
-                snap.speed=Number.isFinite(c.moveSpeedRatio)?c.moveSpeedRatio:undefined;
+                // Core keeps the completed loading record on board until the next handoff.
+                const cargoPhase = c.cargoHandling?.phase;
+                const handlingCargo = !!cargoPhase && cargoPhase !== 'complete';
+                const boarding = !!c.passengerTransfer || crewDoor > 0;
+                const rampDeployed = gate > 0 || prevGate > 0;
+                snap.guard = boarding ? 'dock' : 'carry';
+                snap.protectedPose = boarding || rampDeployed || handlingCargo || !isEnroute || c.status === 'crashing' || prevCv.flash > .06;
+                // A drive ratio can outlive movement. Core records prevX/Y before every convoy step.
+                snap.moving = isEnroute && Number.isFinite(c.prevX) && Number.isFinite(c.prevY)
+                    && Math.abs(c.x - c.prevX) + Math.abs(c.y - c.prevY) > 1e-7;
+                const driveRatio = Number.isFinite(c.moveSpeedRatio) ? c.moveSpeedRatio : undefined;
+                snap.speed = snap.moving ? driveRatio : 0;
                 snap.phase=c.status;snap.load=c.carriedUnitCount;
-                snap.guard=c.passengerTransfer||crewDoor>.01?'dock':'carry';
-                const moved=Number.isFinite(c.prevX)&&Number.isFinite(c.prevY)&&(Math.abs(c.x-c.prevX)+Math.abs(c.y-c.prevY)>1e-7);
-                snap.moving=isEnroute&&(Number.isFinite(c.moveSpeedRatio)?c.moveSpeedRatio>.04:moved);
-                snap.protectedPose=!!c.passengerTransfer||!!c.cargoHandling||crewDoor>.01||cargoDoor>.01||!isEnroute||c.status==='crashing'||prevCv.flash>.06;
                 if(hasElevFn && !limitDetails && (cursor.terrainTick!==t || cursor.terrainUid!==cId)){
                     const r=metresToWorld(.62),sy=Math.sin(c.yaw??0),cy=Math.cos(c.yaw??0),alt=sampleSurfaceElev(c.x,c.y);
                     cursor.terrainGrade=(sampleSurfaceElev(c.x+r*sy/SANDTABLE_WIDTH,c.y+r*cy/SANDTABLE_DEPTH)-alt)/r;
