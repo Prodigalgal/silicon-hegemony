@@ -253,6 +253,7 @@ export const TACTICAL_UNIT_ASSET_IDS = Object.freeze({
     ARMOR: 'tactical_unit.armor',
     ARTILLERY: 'tactical_unit.artillery',
     SUPPORT: 'tactical_unit.support',
+    BOARD_EVENT_CARRIER: 'tactical_unit.board_event_carrier',
     AIRCRAFT: 'tactical_unit.aircraft',
     CARRIER_FIGHTER: 'tactical_unit.carrier_fighter',
     BOMBER: 'tactical_unit.bomber',

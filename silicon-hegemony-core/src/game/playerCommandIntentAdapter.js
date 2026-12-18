@@ -183,6 +183,12 @@ export function buildDirectPlayerAction(action = {}, factionId, metadata = {}) {
         };
     }
 
+    if (action.type === ACTION_TYPES.USE_BOARD_PIECE_CHARGE) {
+        return { type: action.type, factionId, unitId: normalizeString(action.unit_id),
+            territoryId: normalizeString(action.territory_id), producedAtMs: action.produced_at_ms,
+            createdBy: 'player', originalActionType: action.type };
+    }
+
     if (action.type === ACTION_TYPES.PRODUCE_FORMATION) {
         return {
             type: ACTION_TYPES.PRODUCE_FORMATION,

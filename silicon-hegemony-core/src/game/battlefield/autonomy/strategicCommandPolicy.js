@@ -127,6 +127,12 @@ export function strategicPlayerActionError(action) {
         return fieldError(action, ['type','technology_id'])
             || (CIVILIAN_TECH_IDS.includes(action.technology_id) ? null : '请选择可用的民生科研节点。');
     }
+    if (action?.type === A.USE_BOARD_PIECE_CHARGE) {
+        return fieldError(action, ['type', 'unit_id', 'territory_id', 'produced_at_ms'])
+            || (Number.isFinite(action.produced_at_ms) && action.produced_at_ms >= 0 && typeof action.unit_id === 'string' && action.unit_id.trim()
+                && typeof action.territory_id === 'string' && action.territory_id.trim()
+                ? null : '请选择己方地区中的单位。');
+    }
     const fields = POLICY_FIELDS.get(action?.type);
     return fields ? fieldError(action, ['type', ...fields]) : STRATEGIC_COMMAND_REQUIRED;
 }

@@ -44,10 +44,13 @@ import { followAircraftCourse } from './airFormationPose.js';
 import { captureDeckFrame, followFlightDeck } from './flightDeckPose.js';
 import { buildAirfieldParkingRoster } from '@silicon-hegemony/core/game/missions/airNaval/airfieldParking.js';
 
+const BOARD_CONFIRM_COLOR = new THREE.Color('#bbbff4');
+const SPENT_BOARD_COUNTER = new THREE.Matrix4().makeScale(0, 0, 0);
 const MAX_UNITS_PER_BUCKET = 96;
 const ACTIVE_MISSION_STATUSES = new Set(['queued', 'preparing', 'running', 'paused']);
 const BUCKET_KEYS = Object.freeze(['infantry', 'armor', 'artillery', 'support', 'aircraft', 'naval']);
 const SPECIALIZED_MODELS = Object.freeze({
+    [VEHICLE_ENTITY_TYPES.HEAVY_EVENT_CARRIER]: { assetId: TACTICAL_UNIT_ASSET_IDS.BOARD_EVENT_CARRIER, family: 'support' },
     [VEHICLE_ENTITY_TYPES.FIGHTER_AIRCRAFT]: { assetId: TACTICAL_UNIT_ASSET_IDS.AIRCRAFT, family: 'aircraft' },
     [VEHICLE_ENTITY_TYPES.CARRIER_FIGHTER]: { assetId: TACTICAL_UNIT_ASSET_IDS.CARRIER_FIGHTER, family: 'aircraft' },
     [VEHICLE_ENTITY_TYPES.BOMBER_AIRCRAFT]: { assetId: TACTICAL_UNIT_ASSET_IDS.BOMBER, family: 'aircraft' },
@@ -369,7 +372,8 @@ export class WebglUnitsLayer {
         const def = this._bucketDefinitions[family];
         const assetId = specializedAssetId || def.assetId;
         const bundle = this.assetRegistry.acquireGeometryBundle(assetId);
-        const metric = getMetricGeometryScale(bundle, assetId, MODEL_GEOMETRY_SLOTS);
+        const scaleId = assetId === TACTICAL_UNIT_ASSET_IDS.BOARD_EVENT_CARRIER ? TACTICAL_UNIT_ASSET_IDS.SUPPORT : assetId;
+        const metric = getMetricGeometryScale(bundle, scaleId, MODEL_GEOMETRY_SLOTS);
         const makeInst = (geo, mat) => {
             const mesh = new THREE.InstancedMesh(geo, mat, MAX_UNITS_PER_BUCKET);
             mesh.count = 0;
@@ -1060,7 +1064,10 @@ export class WebglUnitsLayer {
             const idx = bucket.count;
             bucket.primary.setMatrixAt(idx, dummy.matrix);
             bucket.secondary.setMatrixAt(idx, dummy.matrix);
-            bucket.accent.setMatrixAt(idx, dummy.matrix);
+            const spentCounter = bucket.assetId === TACTICAL_UNIT_ASSET_IDS.BOARD_EVENT_CARRIER
+                && bucket.accent.geometry?.userData?.isBoardCounter === true
+                && item.formation?.metadata?.gameUsesLeft !== 1;
+            bucket.accent.setMatrixAt(idx, spentCounter ? SPENT_BOARD_COUNTER : dummy.matrix);
             if (bucket.assetId === TACTICAL_UNIT_ASSET_IDS.INFANTRY) {
                 const route = bucket.classicTravelBinding
                     ? classicFigureRoute(item, humanFactionId, territories, campaignMap, limitDetails, onlySpecialized) : null;
@@ -1100,6 +1107,17 @@ export class WebglUnitsLayer {
                     (g / 255) * 0.72 + 0.08,
                     (b / 255) * 0.72 + 0.07,
                 );
+            }
+            if (bucket.assetId === TACTICAL_UNIT_ASSET_IDS.BOARD_EVENT_CARRIER) {
+                // Local confirmation on this piece only. Loading an already-spent piece does not replay it.
+                const remaining = item.formation?.metadata?.gameUsesLeft === 1 ? 1 : 0;
+                if (!isPaused && !limitDetails && pose.previousBoardUses === 1 && remaining === 0) pose.boardCueSec = 0.65;
+                pose.previousBoardUses = remaining;
+                if (limitDetails || isPaused) pose.boardCueSec = 0;
+                if (pose.boardCueSec > 0) {
+                    this.tmpColor.lerp(BOARD_CONFIRM_COLOR, Math.min(1, pose.boardCueSec / 0.65) * 0.55);
+                    pose.boardCueSec = Math.max(0, pose.boardCueSec - safeDt * speedScale);
+                }
             }
             bucket.primary.setColorAt(idx, this.tmpColor);
             if (item.formation) {
