@@ -220,7 +220,8 @@ export function getFormationProductionQuote(state, factionId, territoryId, branc
     const navalBaseLv = requiredFacilityId === 'navalBase' ? requiredFacilityLevel : Math.max(Number(territory.naval_bases) || 0, Number(territory.facilities?.navalBase) || 0);
 
     const moneyCost = Math.max(80, Math.round((Number(profile.deployCostMoney) || 320) * (econMods.buildCostMult ?? 1.0)));
-    const manpowerCost = factory ? getStrategicCrewRequirement(profile)
+    const crewRequired = factory ? getStrategicCrewRequirement(profile) : null;
+    const manpowerCost = state.pixelSandboxEnabled ? 0
         : Math.max(800, Math.round(Number(profile.manpowerCost) || Math.round((profile.baseStrength || 5000) * 0.78)));
     const materialsCost = Math.max(10, Math.round((Number(profile.materialsCost) || 32) * (econMods.buildCostMult ?? 1.0)));
     const fuelCost = Math.max(0, Math.round(Number(profile.fuelCost) || 0));
@@ -279,6 +280,7 @@ export function getFormationProductionQuote(state, factionId, territoryId, branc
         tileId: spawnTile?.id ?? null,
         moneyCost,
         manpowerCost,
+        crewRequired,
         materialsCost,
         fuelCost,
         ammoCost,
@@ -328,14 +330,14 @@ export function enqueueArmyProduction(state, factionId, {
             money: Math.max(0, Math.round((Number(faction.money) || 0) - quote.moneyCost)),
         },
     };
-    const nextPop = Math.max(MIN_PROVINCE_RESERVE_POPULATION, Math.round((Number(territory.population) || 0) - quote.manpowerCost));
-    state.territories = {
-        ...state.territories,
-        [territoryId]: {
-            ...territory,
-            population: nextPop,
-        },
-    };
+    const nextPop = quote.manpowerCost > 0
+        ? Math.max(MIN_PROVINCE_RESERVE_POPULATION, Math.round((Number(territory.population) || 0) - quote.manpowerCost)) : null;
+    if (nextPop !== null) {
+        state.territories = {
+            ...state.territories,
+            [territoryId]: { ...territory, population: nextPop },
+        };
+    }
 
     // 2. 扣减工业建材（及本地可用燃油与弹药）
     if (!quote.cargoCost) deductRailMaterials(state, factionId, quote.materialsCost, territoryId, simNow);
@@ -357,7 +359,7 @@ export function enqueueArmyProduction(state, factionId, {
                 ...sandbox.settlements.byId,
                 [settlementId]: {
                     ...rawSettlement,
-                    population: nextPop,
+                    ...(nextPop !== null ? { population: nextPop } : {}),
                     storage: nextStorage,
                     updatedAtMs: simNow,
                 },
@@ -427,7 +429,7 @@ export function cancelArmyProduction(state, factionId, orderId) {
         return { ok: false, errors: ['未找到可取消的己方军队生产任务。'] };
     }
     const refundMoney = Math.round((Number(target.costs?.money) || 0) * 0.75);
-    const refundPop = Math.round((Number(target.costs?.manpower) || 0) * 0.75);
+    const refundPop = state.pixelSandboxEnabled ? 0 : Math.round((Number(target.costs?.manpower) || 0) * 0.75);
     const faction = state.factions?.[factionId];
     if (faction && refundMoney > 0) {
         state.factions = {

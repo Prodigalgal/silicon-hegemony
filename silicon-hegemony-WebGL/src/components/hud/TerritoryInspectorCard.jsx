@@ -1,4 +1,5 @@
 import React from 'react';
+import { readSettledPopulation } from '@silicon-hegemony/core/game/sandboxRations.js';
 import { Box, Button, Chip, Divider, IconButton, Paper, Stack, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import ConstructionIcon from '@mui/icons-material/Construction';
@@ -161,8 +162,8 @@ function TerritoryDetailsContent({
     const terrainProdBadges = formatTerrainBonusBadges(terrainProdProfile, language, 5);
     const totalNextMoney = territoryEcon.taxIncome;
     const territoryFacilityUpkeep = Math.round(territoryEcon.facilityUpkeep);
-    const basePopulationGrowth = (territory.population || 0) * 0.0006;
-    const totalNextPopulationGrowth = basePopulationGrowth * (0.5 + (satisfaction / 100) * 0.8);
+    const population = pixelSandboxEnabled
+        ? readSettledPopulation(totalWarSandbox, territory.id, territory.owner) : territory.population ?? 0;
 
     const partitioned = isTerritoryPartitioned(territory);
     const partitionEntries = partitioned
@@ -516,8 +517,10 @@ function TerritoryDetailsContent({
             )}
 
             <InspectorSection title={t('map.popover.section.economy')}>
-                <MetricCell label={t('map.popover.population')} value={formatNumber(territory.population || 0)} />
-                <MetricCell label={t('map.popover.growth')} value={formatSigned(totalNextPopulationGrowth)} />
+                <MetricCell label={t('map.popover.population')} value={population == null ? '—' : formatNumber(population)} />
+                {!pixelSandboxEnabled && (
+                    <MetricCell label={t('map.popover.growth')} value={formatSigned(population * 0.0006 * (0.5 + (satisfaction / 100) * 0.8))} />
+                )}
                 <MetricCell label={t('map.popover.satisfaction')} value={`${formatNumber(satisfaction)}%`} tone={satisfaction < 35 ? 'warning' : 'default'} />
                 <MetricCell label={t('map.popover.nextIncome')} value={formatSigned(totalNextMoney)} tone={totalNextMoney > 0 ? 'success' : 'default'} />
                 <MetricCell label={t('map.popover.facilityUpkeep')} value={territoryFacilityUpkeep > 0 ? `-${territoryFacilityUpkeep}` : '0'} tone={territoryFacilityUpkeep > 0 ? 'warning' : 'default'} />

@@ -7,6 +7,7 @@
  */
 
 import { isComputeEraActive } from './eras/eraIndex.js';
+import { readFactionLivingPeople } from './sandboxRations.js';
 import { computeFactionShortageEffects } from './resourceShortageEffects.js';
 import { formatCivicPrerequisiteError, getCivicConstructionStatus, getCivicResearchFacilityStatus,
     hasCivicConstructionRequirements } from './civicPrerequisites.js';
@@ -221,6 +222,13 @@ function nextCivicEraPlan(eraIdx, completed, targets, facilitiesReady) {
     return null;
 }
 
+function resolveResearchPopulation(state, simulation, faction) {
+    if (state.pixelSandboxEnabled) {
+        return readFactionLivingPeople(state, simulation, faction.id) ?? simulation?.countFactionUnits?.(faction.id) ?? 0;
+    }
+    return simulation?.countFactionUnits?.(faction.id) ?? Math.round((Number(faction.totalPopulation) || 0) / 15000);
+}
+
 /** 按统一的模拟时间推进当前研究，完成时将该步剩余时间交给下一项。 */
 function advanceFactionEraPlanProgress(state, bfSim, factionId, dtSec) {
     const faction = state?.factions?.[factionId];
@@ -228,9 +236,7 @@ function advanceFactionEraPlanProgress(state, bfSim, factionId, dtSec) {
     const eraIdx = resolveEraIndex(faction.era.index, 3);
     const nowMs = Number(state?.simulationTimeMs) || 0;
     const plans = faction.era.plans;
-    const popUnits = typeof bfSim?.countFactionUnits === 'function'
-        ? bfSim.countFactionUnits(factionId)
-        : Math.round((Number(faction.totalPopulation) || 0) / 15000);
+    const popUnits = resolveResearchPopulation(state, bfSim, faction);
     let opSites = 0;
     const sitesById = state?.worldSites?.byId || null;
     if (sitesById) {
@@ -391,13 +397,7 @@ export function evaluateFactionEraMilestones(state, bfSim, factionId) {
     }
 
     // 1. 活体人口与社会单位规模（兼容无 pixelSandbox 时按宏观领地人口折算）
-    let popUnits = 0;
-    if (bfSim && typeof bfSim.countFactionUnits === 'function') {
-        popUnits = bfSim.countFactionUnits(factionId);
-    } else {
-        const macroPop = Number(faction.totalPopulation) || 0;
-        popUnits = Math.round(macroPop / 15000);
-    }
+    const popUnits = resolveResearchPopulation(state, bfSim, faction);
 
     // 2. 运营建筑与群众自垦耕地数（+ 时代关键设施检查）
     let operationalSites = 0;

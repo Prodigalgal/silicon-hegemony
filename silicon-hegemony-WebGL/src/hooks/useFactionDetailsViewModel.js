@@ -29,12 +29,11 @@ export function useFactionDetailsViewModel(factionId) {
 
         let doctrineName = t('faction.noDoctrine');
         const doctrineLevel = rawViewModel.strategy?.doctrineLevel ?? rawViewModel.doctrineLevel ?? 0;
-        let techInfo = `Lv.${doctrineLevel}/4`;
         if (rawViewModel.doctrine && TECH_DOCTRINES[rawViewModel.doctrine]) {
             const docKey = `doctrines.${rawViewModel.doctrine}.name`;
             const docVal = t(docKey);
             doctrineName = docVal !== docKey ? docVal : TECH_DOCTRINES[rawViewModel.doctrine].name;
-            techInfo = `Lv.${doctrineLevel}/4`;
+            doctrineName = `${doctrineName} · Lv.${doctrineLevel}/4`;
         }
 
         const generals = (rawViewModel.generals || []).map((g) => {
@@ -62,13 +61,14 @@ export function useFactionDetailsViewModel(factionId) {
                 value: `${Math.round(rawViewModel.money).toLocaleString()} (${signedNetIncome >= 0 ? '+' : ''}${signedNetIncome})`,
                 tone: econ.bankrupt ? 'danger' : (signedNetIncome < 0 ? 'warning' : 'success'),
             },
-            { iconKey: 'compute', label: t('faction.stat.compute'), value: Math.round(rawViewModel.computingPower).toLocaleString() },
-            { iconKey: 'supply', label: t('faction.stat.supply'), value: rawViewModel.stats.totalSupply.toLocaleString() },
+            ...(rawViewModel.computeActive ? [{ iconKey: 'compute', label: t('faction.stat.compute'), value: Math.round(rawViewModel.computingPower).toLocaleString() }] : []),
+            ...(!rawViewModel.pixelSandboxEnabled ? [{ iconKey: 'supply', label: t('faction.stat.supply'), value: rawViewModel.stats.totalSupply.toLocaleString() }] : []),
             { iconKey: 'territories', label: t('faction.stat.territories'), value: rawViewModel.stats.territoryCount },
-            { iconKey: 'population', label: t('faction.stat.population'), value: rawViewModel.totalPopulation.toLocaleString() },
+            { iconKey: 'population', label: t(rawViewModel.pixelSandboxEnabled ? 'faction.stat.livingPopulation' : 'faction.stat.population'), value: rawViewModel.totalPopulation.toLocaleString() },
             { iconKey: 'satisfaction', label: t('faction.stat.satisfaction'), value: `${rawViewModel.avgSatisfaction}%` },
             { iconKey: 'doctrine', label: t('faction.stat.doctrine'), value: doctrineName },
-            { iconKey: 'tech', label: t('faction.stat.tech'), value: `${techInfo} · ${(rawViewModel.technology?.completedIds || []).length} ${t('faction.techShort')}` },
+            { iconKey: 'tech', label: t('faction.researchOverview.completed'),
+                value: (rawViewModel.technology.completedIds.length + rawViewModel.completedEraPlanCount).toLocaleString() },
         ];
 
         const formattedTerritories = rawViewModel.controlledTerritories.map((territory) => {
@@ -84,7 +84,7 @@ export function useFactionDetailsViewModel(factionId) {
                 generalId: territory.generalId,
                 isSupplied: territory.isSupplied,
                 chips: [
-                    { iconKey: 'population', title: t('faction.chip.population'), label: territory.population.toLocaleString(), color: 'default' },
+                    ...(territory.population == null ? [] : [{ iconKey: 'population', title: t('faction.chip.population'), label: territory.population.toLocaleString(), color: 'default' }]),
                     { iconKey: 'entities', title: t('faction.chip.entities'), label: (entitySummary.total ?? 0).toLocaleString(), color: 'default' },
                     { iconKey: 'units', title: t('faction.chip.units'), label: (entitySummary.units ?? 0).toLocaleString(), color: 'default' },
                     { iconKey: 'vehicles', title: t('faction.chip.vehicles'), label: (entitySummary.vehicles ?? 0).toLocaleString(), color: 'default' },
@@ -111,6 +111,7 @@ export function useFactionDetailsViewModel(factionId) {
         return {
             activeCrisis: rawViewModel.activeCrisis,
             attackBonus: rawViewModel.attackBonus ?? 0,
+            canPlayerCommand: rawViewModel.canPlayerCommand,
             factionId: rawViewModel.factionId,
             isCoalitionTarget: Boolean(rawViewModel.isCoalitionTarget),
             isHuman: rawViewModel.isHuman,
@@ -125,6 +126,9 @@ export function useFactionDetailsViewModel(factionId) {
             economyBreakdown: { ...econ, signedNetIncome },
             modernResources: rawViewModel.modernResources,
             resourceLedger: rawViewModel.resourceLedger || null,
+            productionLines: rawViewModel.productionLines,
+            manufacturingOrders: rawViewModel.manufacturingOrders,
+            eraResearch: rawViewModel.eraResearch,
             strategy: rawViewModel.strategy,
             taxRate: rawViewModel.taxRate || 'MEDIUM',
             technology: rawViewModel.technology,

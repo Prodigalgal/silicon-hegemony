@@ -437,6 +437,16 @@ function updateRealtimeDemographicsAndSatisfaction(state, tickMs = 0) {
       || foodShort >= 0.55,
     );
 
+    if (settlement && !Object.isFrozen(settlement)) {
+      settlement.safety = Math.max(15, Math.min(100, Math.round(territory.satisfaction * 0.85 + (territory.fort_level || 0) * 8 - (isContested ? 22 : 0))));
+    }
+    if (state.pixelSandboxEnabled) {
+      // Entity births, casualties and schisms own these changes in the physical sandbox.
+      delete territory.is_suppressed;
+      delete territory.unrest_ticks;
+      return;
+    }
+
     // 人口随民心与粮药保障动态变化（含生化瘟疫危机减员）
     const curPop = Math.max(50000, Number(territory.population) || 500000);
     let growthRate = isContested || foodShort >= 0.45
@@ -450,7 +460,6 @@ function updateRealtimeDemographicsAndSatisfaction(state, tickMs = 0) {
     territory.population = nextPop;
     if (settlement && !Object.isFrozen(settlement)) {
       settlement.population = nextPop;
-      settlement.safety = Math.max(15, Math.min(100, Math.round(territory.satisfaction * 0.85 + (territory.fort_level || 0) * 8 - (isContested ? 22 : 0))));
     }
 
     // 叛乱 / 戒严镇压结算（REBELLION_THRESHOLD & GARRISON_SUPPRESSION_THRESHOLD）

@@ -15,6 +15,11 @@ import {
 } from '../game/unifiedModifiers.js';
 import { FORMATION_BRANCHES, getFormationProfile } from '../game/formations/formationCatalog.js';
 import { buildFactionResourceLedger } from '../game/sovereignty/resourceLedger.js';
+import { getEraStrategicPlanById } from '../game/eras/eraStrategicPlans.js';
+import { isComputeEraActive } from '../game/eras/eraIndex.js';
+import { getCivicResearchFacilityStatus } from '../game/civicPrerequisites.js';
+import { countLivingPeople, readSettledPopulation } from '../game/sandboxRations.js';
+import { buildFactionManufacturingOrders, buildFactionProductionOverview } from './factionProductionOverview.js';
 
 const factionDetailsCacheById = new Map();
 
@@ -75,18 +80,19 @@ function buildFactionDetailsViewModel(
     const faction = factions[factionId];
     const season = Number(turn?.season ?? 0);
     const cache = getFactionDetailsCache(factionId);
-    const controlledSignature = buildControlledTerritoryInputSignature(territories, totalWarSandbox, factionId);
+    const controlledSignature = buildControlledTerritoryInputSignature(territories, totalWarSandbox, factionId, pixelSandboxEnabled);
     const controlledTerritories = cache.controlledSignature === controlledSignature && cache.controlledTerritories
         ? cache.controlledTerritories
-        : buildControlledTerritorySnapshots(territories, totalWarSandbox, factionId);
+        : buildControlledTerritorySnapshots(territories, totalWarSandbox, factionId, pixelSandboxEnabled);
     if (cache.controlledSignature !== controlledSignature) {
         cache.controlledSignature = controlledSignature;
         cache.controlledTerritories = controlledTerritories;
     }
 
     const stats = buildFactionStats(controlledTerritories);
-    const regulars = faction.totalArmy?.regulars ?? 0;
-    const militia = faction.totalArmy?.militia ?? 0;
+    const army = pixelSandboxEnabled ? battlefieldSummary?.factionTotals?.[factionId] : faction.totalArmy;
+    const regulars = army?.regulars ?? 0;
+    const militia = army?.militia ?? 0;
     const totalArmy = regulars + militia;
     const armyBreakdown = {
         militia,
@@ -96,7 +102,7 @@ function buildFactionDetailsViewModel(
         total: totalArmy,
     };
 
-    const liveArmy = computeLiveFormationArmyBreakdown(totalWarSandbox, factionId, armyBreakdown);
+    const liveArmy = pixelSandboxEnabled ? armyBreakdown : computeLiveFormationArmyBreakdown(totalWarSandbox, factionId, armyBreakdown);
     const economyBreakdown = getCachedFactionEconomyBreakdown(
         {
             factions, territories, totalWarSandbox, diplomaticTies, campaignMap, turn, activeCrisis, coalitionTarget,
@@ -153,7 +159,8 @@ function buildFactionDetailsViewModel(
         }
         : null;
 
-    const techCatalog = getTechnologyProgressView(faction, { worldSites, territories, pixelSandboxEnabled });
+    const researchState = { worldSites, territories, pixelSandboxEnabled };
+    const techCatalog = getTechnologyProgressView(faction, researchState);
     const researchingItem = techCatalog.find((item) => item.researching) ?? null;
     const technology = {
         completedIds: techCatalog.filter((item) => item.completed).map((item) => item.id),
@@ -164,13 +171,25 @@ function buildFactionDetailsViewModel(
                 progress: researchingItem.progress,
                 cost: researchingItem.cost,
                 progressPercent: researchingItem.progressPercent,
-                phase: researchingItem.missingFacilities?.length ? 'waiting_prerequisites' : 'researching',
+                phase: researchingItem.waitingPrerequisites || researchingItem.missingFacilities?.length
+                    ? 'waiting_prerequisites' : 'researching',
             }
             : null,
         modifiers: { ...(faction.technology?.modifiers || {}) },
         unlocked: [...(faction.technology?.unlocked || [])],
         catalog: techCatalog,
     };
+    const plans = faction.era?.plans;
+    const activePlan = getEraStrategicPlanById(plans?.activePlanId);
+    const eraResearch = activePlan ? {
+        id: activePlan.id,
+        nameZh: activePlan.zh,
+        nameEn: activePlan.en,
+        progressPercent: Math.max(0, Math.min(100, Math.round(100 * (plans.progressById?.[activePlan.id] ?? 0) / activePlan.cost))),
+        phase: plans.activePlanPhase === 'waiting_prerequisites'
+            || !getCivicResearchFacilityStatus(researchState, factionId, activePlan.id).ready
+            ? 'waiting_prerequisites' : 'researching',
+    } : null;
 
     const aiConfig = rawAiConfig || {
         commanderName: faction.name,
@@ -191,6 +210,7 @@ function buildFactionDetailsViewModel(
         avgSatisfaction: faction.avgSatisfaction ?? 0,
         color: faction.color,
         commanderName: isHumanFaction ? null : aiConfig.commanderName,
+        computeActive: isComputeEraActive(faction),
         computingPower: faction.computing_power ?? 0,
         controlledTerritories,
         diplomacy: {
@@ -200,12 +220,15 @@ function buildFactionDetailsViewModel(
         doctrine: faction.doctrine ?? null,
         doctrineLevel,
         economyBreakdown,
+        eraResearch,
         factionId,
         generals: buildGeneralSnapshots(faction.generals),
         isCoalitionTarget: coalitionTarget === factionId,
         isHuman: isHumanFaction,
         modernResources,
         resourceLedger,
+        productionLines: buildFactionProductionOverview(territories, totalWarSandbox, factionId),
+        manufacturingOrders: buildFactionManufacturingOrders({ territories, sandbox: totalWarSandbox, battlefieldSummary, worldSites, factionId }),
         money: faction.money ?? 0,
         name: faction.name ?? factionId,
         reputationPenalty,
@@ -214,8 +237,11 @@ function buildFactionDetailsViewModel(
         strategy,
         taxRate: strategy.taxRate,
         techLevel: faction.techLevel ?? 0,
+        completedEraPlanCount: plans?.completedIds?.length ?? 0,
         technology,
-        totalPopulation: faction.totalPopulation ?? 0,
+        totalPopulation: pixelSandboxEnabled
+            ? countLivingPeople(battlefieldSummary?.factionTotals?.[factionId]) : faction.totalPopulation ?? 0,
+        pixelSandboxEnabled,
     };
     const signature = buildFactionDetailsSignature(viewModel);
     if (cache.signature === signature && cache.viewModel) {
@@ -314,7 +340,7 @@ function buildGeneralSnapshots(generals = []) {
     }));
 }
 
-function buildControlledTerritorySnapshots(territories = {}, totalWarSandbox, factionId) {
+function buildControlledTerritorySnapshots(territories = {}, totalWarSandbox, factionId, pixelSandboxEnabled) {
     return Object.values(territories || {})
         .filter((territory) => territory?.owner === factionId)
         .sort((left, right) => Number(Boolean(right.is_capital)) - Number(Boolean(left.is_capital)))
@@ -340,7 +366,7 @@ function buildControlledTerritorySnapshots(territories = {}, totalWarSandbox, fa
                 isSupplied: territory.is_supplied !== undefined ? Boolean(territory.is_supplied) : true,
                 isSuppressed: Boolean(territory.is_suppressed),
                 name: territory.name ?? territory.id,
-                population: territory.population ?? 0,
+                population: pixelSandboxEnabled ? readSettledPopulation(totalWarSandbox, territory.id, factionId) : territory.population ?? 0,
                 propagandaTowers: territory.propaganda_towers ?? 0,
                 rebellionRisk: (territory.satisfaction ?? 70) < REBELLION_THRESHOLD + 5,
                 sabotagedTurns: territory.sabotaged_turns ?? 0,
@@ -358,8 +384,8 @@ function buildControlledTerritorySnapshots(territories = {}, totalWarSandbox, fa
         });
 }
 
-function buildControlledTerritoryInputSignature(territories = {}, totalWarSandbox, factionId) {
-    return Object.values(territories || {})
+function buildControlledTerritoryInputSignature(territories = {}, totalWarSandbox, factionId, pixelSandboxEnabled) {
+    return `${Number(pixelSandboxEnabled)}|` + Object.values(territories || {})
         .filter((territory) => territory?.owner === factionId)
         .sort((left, right) => Number(Boolean(right.is_capital)) - Number(Boolean(left.is_capital)))
         .map((territory) => {
@@ -369,7 +395,7 @@ function buildControlledTerritoryInputSignature(territories = {}, totalWarSandbo
                 territory.name ?? '',
                 territory.is_capital ? 1 : 0,
                 territory.generalId || '',
-                territory.population ?? 0,
+                pixelSandboxEnabled ? readSettledPopulation(totalWarSandbox, territory.id, factionId) : territory.population ?? 0,
                 territory.army?.regulars ?? 0,
                 territory.army?.militia ?? 0,
                 territory.satisfaction ?? 0,
@@ -411,9 +437,11 @@ function buildFactionDetailsSignature(viewModel) {
         viewModel.isHuman ? 'human' : 'ai',
         viewModel.canPlayerCommand ? 'cmd' : 'ro',
         viewModel.commanderName || '',
+        viewModel.computeActive ? 1 : 0,
         viewModel.money,
         viewModel.computingPower,
         viewModel.totalPopulation,
+        viewModel.pixelSandboxEnabled ? 1 : 0,
         viewModel.avgSatisfaction,
         viewModel.doctrine || '',
         viewModel.techLevel,
@@ -444,13 +472,20 @@ function buildFactionDetailsSignature(viewModel) {
         viewModel.stats.territoryCount,
         viewModel.stats.totalFactories,
         (tech.completedIds || []).join(','),
+        viewModel.completedEraPlanCount,
         tech.researching?.id || '',
         tech.researching?.progressPercent ?? 0,
+        tech.researching?.phase ?? '',
+        viewModel.eraResearch?.id ?? '',
+        viewModel.eraResearch?.progressPercent ?? 0,
+        viewModel.eraResearch?.phase ?? '',
         (tech.availableIds ?? []).join(','),
         (tech.catalog ?? []).flatMap(item => item.missingFacilities ?? [])
             .map(row => [row.id, row.regionId, row.siteId, row.status].join(':')).join(','),
         Object.values(res).join(','),
         (viewModel.resourceLedger?.items || []).map((r) => `${r.stockpile}:${r.production}:${r.demand}:${r.shortageSettlementCount}`).join(';'),
+        JSON.stringify(viewModel.productionLines),
+        JSON.stringify(viewModel.manufacturingOrders),
         buildGeneralSignature(viewModel.generals),
         buildControlledTerritorySignature(viewModel.controlledTerritories),
     ].join('||');

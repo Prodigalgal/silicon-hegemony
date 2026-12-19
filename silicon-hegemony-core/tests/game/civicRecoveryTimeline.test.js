@@ -50,7 +50,8 @@ function aftermathFixture(t, branch) {
         Object.assign(row.storage, {
             medicine: row.territoryId === SOURCE ? 60 : 0,
             food: row.territoryId === SOURCE ? 124 : row.territoryId === DISTRICT ? 56 : 44,
-            industrial_materials: 100, wood: 100, stone: 100, fuel: 100,
+            // The disaster exhausted local medical inputs. Only the source can supply relief medicine.
+            industrial_materials: row.territoryId === DISTRICT ? 0 : 100, wood: 100, stone: 100, fuel: 100,
         });
     }
     const city = town(state, DISTRICT);

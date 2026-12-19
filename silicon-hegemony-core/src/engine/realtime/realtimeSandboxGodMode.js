@@ -433,6 +433,10 @@ function handleResourceInjection(state, payload, territory) {
     }
 
     const resourceType = payload.resourceType;
+    if (state.pixelSandboxEnabled && resourceType === SANDBOX_RESOURCE_TYPES.POPULATION) {
+        return finalizeSandboxResult(state, { ok: false, kind: SANDBOX_INJECTION_KINDS.RESOURCE,
+            error: '沙盘人口按活体统计，请通过单位工具投放或移除平民。' });
+    }
     const count = clampCount(payload.count, GOD_MODE_RESOURCE_COUNT_MAX);
     const sandbox = state.totalWarSandbox;
     const settlementId = sandbox.settlements?.byTerritoryId?.[territory.id];
@@ -459,8 +463,6 @@ function handleResourceInjection(state, payload, territory) {
         } else if (resourceType === SANDBOX_RESOURCE_TYPES.POPULATION) {
             value = territory.population = next(territory.population);
             if (settlement) settlement.population = value;
-            const city = state.worldSites?.byId?.[`site:city:${territory.id}`];
-            if (city) { city.population = value; state.worldSites.revision += 1; }
         } else if (settlement && (MODERN_RESOURCE_SET.has(resourceType) || resourceType === SANDBOX_RESOURCE_TYPES.ALL_SUPPLIES)) {
             const keys = resourceType === SANDBOX_RESOURCE_TYPES.ALL_SUPPLIES ? RESOURCE_TYPE_VALUES : [resourceType];
             settlement.storage = { ...settlement.storage };

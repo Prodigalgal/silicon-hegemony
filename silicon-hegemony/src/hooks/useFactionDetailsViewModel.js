@@ -57,7 +57,7 @@ export function useFactionDetailsViewModel(factionId) {
                 isCapital: territory.isCapital,
                 hasGeneral: !!territory.generalId,
                 chips: [
-                    { title: t('faction.chip.population'), label: `👥 ${territory.population.toLocaleString()}`, color: "default" },
+                    ...(territory.population == null ? [] : [{ title: t('faction.chip.population'), label: `👥 ${territory.population.toLocaleString()}`, color: "default" }]),
                     { title: t('faction.chip.entities'), label: `⚔️ ${(entitySummary.total ?? 0).toLocaleString()}`, color: "default" },
                     { title: t('faction.chip.units'), label: `👥 ${(entitySummary.units ?? 0).toLocaleString()}`, color: "default" },
                     { title: t('faction.chip.vehicles'), label: `🚙 ${(entitySummary.vehicles ?? 0).toLocaleString()}`, color: "default" },

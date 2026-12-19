@@ -7,6 +7,7 @@ import { addSiteToFacilityBag, createEmptyFacilityBag, WORLD_SITE_KINDS } from '
 import { syncWorldSiteMissileLauncher } from '../../strategicLauncherSites.js';
 import { queueWorldEvent } from '../../../engine/realtime/realtimeWorldEvents.js';
 import { syncSettlementIndustryFromFacilities } from '../../formations/territoryFacilities.js';
+import { readSettledPopulation } from '../../sandboxRations.js';
 
 function collectLegacyContestedTerritoryIds(state) {
     const protectedIds = new Set();
@@ -144,9 +145,11 @@ export function syncDerivedTerritoriesAndSitesFromSovereignty(state, nowMs = 0, 
             }
         });
         lostCapitalFactions.forEach((fid) => {
+            const population = (site) => state.pixelSandboxEnabled
+                ? readSettledPopulation(state.totalWarSandbox, site.regionId, fid) ?? 0 : state.territories?.[site.regionId]?.population ?? 0;
             const candidate = Object.values(sites.byId)
                 .filter((s) => s && s.kind === WORLD_SITE_KINDS.CITY && s.ownerFactionId === fid)
-                .sort((a, b) => (b.population || 0) - (a.population || 0))[0];
+                .sort((a, b) => population(b) - population(a) || (b.moneyYield ?? 0) - (a.moneyYield ?? 0))[0];
             if (candidate) candidate.isCapital = true;
         });
     }

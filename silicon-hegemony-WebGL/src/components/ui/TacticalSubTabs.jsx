@@ -8,6 +8,7 @@ export default function TacticalSubTabs({
     items = [],
     ariaLabel = 'section sub-tabs',
     testIdPrefix = 'subtab',
+    scrollable = false,
 }) {
     return (
         <Box
@@ -23,7 +24,8 @@ export default function TacticalSubTabs({
                     tacticalAudio.playTab();
                     onChange?.(next);
                 }}
-                variant="fullWidth"
+                variant={scrollable ? 'scrollable' : 'fullWidth'}
+                allowScrollButtonsMobile={scrollable}
                 aria-label={ariaLabel}
                 sx={{
                     minHeight: 32,

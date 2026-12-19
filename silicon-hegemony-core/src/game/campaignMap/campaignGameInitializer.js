@@ -29,6 +29,7 @@ import { createBattlefieldSessionId, ensureBattlefieldSimulation } from '../batt
 import { ERA_IDS, isSiteKindUnlockedForEra, normalizeEraId, resolveEraIndex } from '../eraCatalog.js';
 import { createInitialFactionEraState } from '../eraProgressionSystem.js';
 import { WORLD_SITE_KINDS } from '../sovereignty/worldSiteCatalog.js';
+import { countLivingPeople, synchronizeLivingPopulation } from '../sandboxRations.js';
 
 const FACTION_COLORS = ['#c8232c', '#1f5fa8', '#15803d', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#4f46e5'];
 
@@ -291,12 +292,14 @@ export function buildProceduralCampaignGameState(
         initialState.battlefieldSessionId = createBattlefieldSessionId(campaignMap.seed);
         const bfSim = ensureBattlefieldSimulation(initialState);
         initialState.battlefieldSummary = bfSim ? bfSim.buildSummarySnapshot() : null;
+        synchronizeLivingPopulation(initialState, bfSim);
     }
 
     Object.values(initialState.factions).forEach((faction) => {
         if (typeof helpers.calculateFactionTotals === 'function') {
             Object.assign(faction, helpers.calculateFactionTotals(faction.id, initialState.territories));
         }
+        if (pixelSandboxEnabled) faction.totalPopulation = countLivingPeople(initialState.battlefieldSummary?.factionTotals?.[faction.id]);
     });
 
     initialState.worldEvents.unshift({

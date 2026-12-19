@@ -40,6 +40,53 @@ test('沙盘势力面板以当前仓库为准，单独列出平民在途的原�
     assert.notEqual(changed.signature, snapshot.signature);
 });
 
+test('沙盘国力读取活体名册和两条科研进度，产线按当前归属刷新', () => {
+    const state = buildState();
+    const game = state.game.game;
+    const factionId = 'faction_1';
+    game.pixelSandboxEnabled = true;
+    game.territories.capital.latitude = 31;
+    game.territories.bravo.latitude = 32;
+    game.battlefieldSummary = { factionTotals: { [factionId]: { civilian: 12, worker: 3, rifleman: 2, tank: 2, zombie: 1 } } };
+    game.factions[factionId].era = { index: 0, plans: { activePlanId: 'prim_bronze_hearth', progressById: {} } };
+    game.factions[factionId].technology = { researching: { technologyId: 'civic_materials_standards' },
+        progressByTechnologyId: { civic_materials_standards: 14 } };
+    game.totalWarSandbox.settlements = { byId: {
+        home: { id: 'home', territoryId: 'capital', factionId, storage: {} },
+        captured: { id: 'captured', territoryId: 'bravo', factionId, storage: {} },
+    } };
+    const line = (type, power) => ({ type, slots: 1, output: { power } });
+    game.totalWarSandbox.economy = { bySettlementId: {
+        home: { factionId, productionLines: { lines: [line('power_grid', 2), line('civic_power_plant', 0)] } },
+        captured: { factionId, productionLines: { lines: [line('power_grid', 128)] } },
+    } };
+    game.totalWarSandbox.productionQueue = [{ id: 'order-1', factionId, territoryId: 'capital',
+        branch: 'helicopter_wing', zhTitle: '直升机', enTitle: 'Helicopter', status: 'training', progress: 0.25 }];
+    const before = selectFactionDetailsViewModel(state, factionId);
+    assert.equal(before.totalPopulation, 17);
+    assert.equal(before.computeActive, false);
+    assert.equal(before.eraResearch.id, 'prim_bronze_hearth');
+    assert.equal(before.technology.researching.id, 'civic_materials_standards');
+    assert.equal(before.manufacturingOrders[0].progress, 25);
+    assert.deepEqual(before.productionLines.map(({ type, output }) => [type, output]), [
+        ['power_grid', { power: 2 }], ['civic_power_plant', {}],
+    ]);
+
+    const updated = structuredClone(state);
+    const next = updated.game.game;
+    next.totalWarSandbox.economy.bySettlementId.home.productionLines.lines = [line('civic_power_plant', 2), line('power_grid', 0)];
+    const after = selectFactionDetailsViewModel(updated, factionId);
+    assert.notEqual(before.signature, after.signature);
+    assert.deepEqual(after.productionLines.map(({ type, output }) => [type, output]), [
+        ['power_grid', {}], ['civic_power_plant', { power: 2 }],
+    ]);
+    const progressed = structuredClone(updated);
+    progressed.game.game.factions[factionId].era.plans.progressById.prim_bronze_hearth = 12;
+    const research = selectFactionDetailsViewModel(progressed, factionId);
+    assert.notEqual(after.signature, research.signature);
+    assert.ok(research.eraResearch.progressPercent > 0);
+});
+
 test('factionDetails selector 会忽略 simulation/log/worldEvents/AI 噪音', () => {
     const state = buildState();
     const base = selectFactionDetailsViewModel(state, 'faction_1');

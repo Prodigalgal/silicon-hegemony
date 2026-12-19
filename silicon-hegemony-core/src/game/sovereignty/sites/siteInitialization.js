@@ -51,7 +51,6 @@ export function createInitialWorldSites(campaignMap, territories = {}, sovereign
             ownerFactionId: cityOwner,
             level: Math.max(1, Number(t.hubTier ?? reg.hubTier) || 1),
             isCapital: Boolean(t.is_capital),
-            population: wilderness ? 0 : Math.max(50000, Number(t.population ?? reg.basePopulation) || 500000),
             moneyYield: wilderness ? 0 : Number(t.money_yield ?? reg.moneyYield) || 50,
             status: 'operational',
             buildProgress: 1,

@@ -64,6 +64,7 @@ export function buildCampaignTotalWarSandboxState(territories = {}, factions = {
     let selectedFormationTerritoryIds = null;
     if (isGlobalDense) {
         selectedFormationTerritoryIds = new Set();
+        const rankTerritory = (territory) => pixelSandbox ? territory.money_yield || 0 : territory.population || 0;
         const ownedByFaction = {};
         const neutralCandidates = [];
 
@@ -87,13 +88,13 @@ export function buildCampaignTotalWarSandboxState(territories = {}, factions = {
                 const borderA = (adjacencyById[a.id] || []).some((nb) => territories[nb]?.owner !== factionId) ? 1 : 0;
                 const borderB = (adjacencyById[b.id] || []).some((nb) => territories[nb]?.owner !== factionId) ? 1 : 0;
                 if (borderB !== borderA) return borderB - borderA;
-                return (b.population || 0) - (a.population || 0);
+                return rankTerritory(b) - rankTerritory(a);
             });
             ownedList.slice(0, 16).forEach((t) => selectedFormationTerritoryIds.add(t.id));
         });
 
         neutralCandidates
-            .sort((a, b) => (b.population || 0) - (a.population || 0))
+            .sort((a, b) => rankTerritory(b) - rankTerritory(a))
             .slice(0, 96)
             .forEach((t) => selectedFormationTerritoryIds.add(t.id));
     }
@@ -122,7 +123,7 @@ export function buildCampaignTotalWarSandboxState(territories = {}, factions = {
         syncTerritoryFieldsFromFacilities(territory, facilities);
 
         if (territory.owner) {
-            const settlement = buildCampaignSettlement(territory, facilities, pixelSandbox && eraIndex >= 3, eraIndex);
+            const settlement = buildCampaignSettlement(territory, facilities, pixelSandbox, eraIndex);
             if (settlement) allSettlements.push(settlement);
             allEntities.push(...buildTerritoryFacilityAnchors(territory));
         }
@@ -135,6 +136,7 @@ export function buildCampaignTotalWarSandboxState(territories = {}, factions = {
             : [];
         allEntities.push(...formations);
         if (pixelSandbox) {
+            territory.population = 0;
             territory.army = { regulars: 0, militia: 0 };
         } else if (formations.length > 0) {
             syncTerritoryArmyCountsFromFormations(territory, formations);
@@ -155,9 +157,10 @@ export function buildCampaignTotalWarSandboxState(territories = {}, factions = {
     return sandbox;
 }
 
-function buildCampaignSettlement(territory, facilities, advancedStart, eraIndex) {
-    const population = Math.max(100000, Number(territory.population) || 500000);
-    const popScale = Math.max(0.5, Math.min(4.8, Math.pow(population / 1000000, 0.36)));
+function buildCampaignSettlement(territory, facilities, pixelSandbox, eraIndex) {
+    const population = pixelSandbox ? 0 : Math.max(100000, Number(territory.population) || 500000);
+    // Physical scenarios get a fixed initial provisioning grant before the roster is seeded.
+    const stockScale = pixelSandbox ? 1.5 : Math.max(0.5, Math.min(4.8, Math.pow(population / 1000000, 0.36)));
     return createSettlement({
         id: `settlement:${territory.id}`,
         factionId: territory.owner,
@@ -166,11 +169,11 @@ function buildCampaignSettlement(territory, facilities, advancedStart, eraIndex)
         population,
         housingCapacity: Math.round(population * 1.25),
         storage: {
-            [RESOURCE_TYPES.FOOD]: Math.min(440, Math.round(75 + popScale * 40)),
+            [RESOURCE_TYPES.FOOD]: Math.min(440, Math.round(75 + stockScale * 40)),
             // 原粮必须靠农田收获/运输入库：仅在高级开局首都象征性给一次磨坊启动料。
-            [RESOURCE_TYPES.GRAIN]: advancedStart && territory.is_capital ? 144 : 0,
+            [RESOURCE_TYPES.GRAIN]: pixelSandbox && eraIndex >= 3 && territory.is_capital ? 144 : 0,
             [RESOURCE_TYPES.POWER]: Math.min(240, Math.round(62 + facilities.civilianFactory * 14 + facilities.serverNode * 14)),
-            [RESOURCE_TYPES.FUEL]: Math.min(280, Math.round(58 + facilities.militaryFactory * 16 + facilities.supplyDepot * 18 + popScale * 10)),
+            [RESOURCE_TYPES.FUEL]: Math.min(280, Math.round(58 + facilities.militaryFactory * 16 + facilities.supplyDepot * 18 + stockScale * 10)),
             [RESOURCE_TYPES.WOOD]: territory.is_capital ? 52 : 24,
             [RESOURCE_TYPES.METAL]: territory.is_capital ? 56 : 22,
             [RESOURCE_TYPES.LOGS]: territory.is_capital ? 28 : 12,
@@ -181,9 +184,9 @@ function buildCampaignSettlement(territory, facilities, advancedStart, eraIndex)
             [RESOURCE_TYPES.MASONRY]: territory.is_capital ? 24 : 9,
             [RESOURCE_TYPES.MACHINE_PARTS]: territory.is_capital ? 18 : 6,
             [RESOURCE_TYPES.INFANTRY_EQUIPMENT]: territory.is_capital ? 24 : 8,
-            [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: Math.min(540, Math.round(88 + facilities.civilianFactory * 26 + (territory.is_capital ? 45 : 0) + popScale * 16)),
+            [RESOURCE_TYPES.INDUSTRIAL_MATERIALS]: Math.min(540, Math.round(88 + facilities.civilianFactory * 26 + (territory.is_capital ? 45 : 0) + stockScale * 16)),
             ...divideAmmunitionBudget(Math.min(340, Math.round(56 + facilities.militaryFactory * 20 + (territory.is_capital ? 38 : 16))), eraIndex, 0),
-            [RESOURCE_TYPES.MEDICINE]: Math.min(190, Math.round(36 + popScale * 18)),
+            [RESOURCE_TYPES.MEDICINE]: Math.min(190, Math.round(36 + stockScale * 18)),
             [RESOURCE_TYPES.CHIPS]: Math.min(150, Math.round(20 + facilities.serverNode * 10 + (territory.is_capital ? 18 : 6))),
             [RESOURCE_TYPES.COMPUTE]: Math.min(260, Math.round(28 + facilities.serverNode * 18 + (territory.is_capital ? 28 : 8))),
         },

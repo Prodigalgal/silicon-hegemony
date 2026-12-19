@@ -7,6 +7,7 @@ import { buildProceduralCampaignGameState } from '../../src/game/campaignMap/cam
 import { disposeBattlefieldSimulation, getBattlefieldSimulation } from '../../src/game/battlefield/battlefieldRegistry.js';
 import { BATTLEFIELD_ROLES } from '../../src/game/battlefield/battlefieldCatalog.js';
 import { advanceEconomySimulation } from '../../src/game/economyResourceSystem.js';
+import { indexLivingPeopleBySettlement } from '../../src/game/sandboxRations.js';
 import { createLocalRuleCommandDecision } from '../../src/ai/strategy/localCommandPlanner.js';
 import { stepConstructionObjective } from '../../src/game/battlefield/autonomy/strategicWorksites.js';
 
@@ -110,7 +111,14 @@ test('023 civil reserve covers the current period and the normal planner still s
     assert.equal(town.factionId,fid);
     assert.equal(state.territories[region].owner,fid);
     for(const id of towns.byFactionId[fid])towns.byId[id].storage.food=100;
-    town.population=700_000;
+    const city = state.worldSites.byId['site:city:' + region];
+    const residents = indexLivingPeopleBySettlement(state, sim).get(town.id);
+    for (let i = residents; i < 39; i++) {
+        const resident = sim.spawnUnit({ factionId: fid, role: BATTLEFIELD_ROLES.CIVILIAN,
+            x: city.planeX, y: city.planeY, ignoreFactionLimit: true, exactPosition: true });
+        assert.ok(resident >= 0);
+        sim.homeSiteId[resident] = city.id;
+    }
     Object.assign(town.storage,{food:0,grain:100,power:60,machine_parts:4,industrial_materials:80,masonry:80,wood:80});
     state.factions[fid].money=2000;
     state.factions[fid].technology.completed=['modular_city_services'];

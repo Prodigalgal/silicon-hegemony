@@ -101,8 +101,8 @@ export function TerritoryProduction({ isEn, territoryProdOrders, canTrainHere, s
                         const prof = quote.profile || FORMATION_BRANCH_PROFILES[branchId];
                         if (!prof) return null;
                         const etaSec = ((quote.durationMs || prof.trainDurationMs || 7000) / 1000).toFixed(1);
-                        const people = quote.manpowerCost ?? (worldProductionState.pixelSandboxEnabled
-                            ? getStrategicCrewRequirement(prof) : prof.manpowerCost);
+                        const people = worldProductionState.pixelSandboxEnabled
+                            ? (quote.crewRequired ?? getStrategicCrewRequirement(prof)) : (quote.manpowerCost ?? prof.manpowerCost);
                         const staffing = people < 1000 ? people + (isEn ? ' crew' : ' 人') : (people / 1000).toFixed(1) + 'k';
                         const titleText = worldProductionState.pixelSandboxEnabled
                             ? getPixelModeledUnitName(prof, isEn ? 'en' : 'zh')
@@ -120,7 +120,7 @@ export function TerritoryProduction({ isEn, territoryProdOrders, canTrainHere, s
                                 title={quote.ok
                                     ? (isEn
                                         ? `${titleText} · $${quote.moneyCost}, ${quote.materialsCost} mat, ${staffing}, ${etaSec}s (Speed ×${quote.totalSpeedMult})`
-                                        : `生产${titleText} · 资金 $${quote.moneyCost}、物资 ${quote.materialsCost}、人力 ${staffing}、工期 ${etaSec}秒（整训速率 ×${quote.totalSpeedMult}）`)
+                                        : `生产${titleText} · 资金 $${quote.moneyCost}、物资 ${quote.materialsCost}、${worldProductionState.pixelSandboxEnabled ? '操作乘员' : '人力'} ${staffing}、工期 ${etaSec}秒（整训速率 ×${quote.totalSpeedMult}）`)
                                     : (lockReason || undefined)}
                                 onClick={() => handleProduceFormation(branchId)}
                                 sx={{

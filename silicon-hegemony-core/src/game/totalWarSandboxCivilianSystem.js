@@ -117,9 +117,10 @@ function syncSettlementOwnershipCopyOnWrite(state, nowMs) {
         const territory = state.territories?.[settlement.territoryId];
         if (!territory) continue;
 
-        const nextFactionId = territory.owner ?? settlement.factionId ?? null;
-        const nextPopulation = Math.max(0, Number(territory.population) || settlement.population || 0);
-        const nextExpansionPressure = calculateExpansionPressure({ ...settlement, population: nextPopulation });
+        const nextFactionId = state.pixelSandboxEnabled ? territory.owner ?? null : territory.owner ?? settlement.factionId ?? null;
+        const nextPopulation = state.pixelSandboxEnabled ? settlement.population
+            : Math.max(0, Number(territory.population) || settlement.population || 0);
+        const nextExpansionPressure = state.pixelSandboxEnabled ? 0 : calculateExpansionPressure({ ...settlement, population: nextPopulation });
         if (
             settlement.factionId === nextFactionId
             && settlement.population === nextPopulation

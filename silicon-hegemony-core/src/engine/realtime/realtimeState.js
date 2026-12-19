@@ -12,6 +12,7 @@ import { formatSimDay, getAliveFactionIds, getOperationIdsByStatus } from './rea
 import { BASE_ACTION_POINTS, REALTIME_RESOURCE_TUNING } from '../../game/constants.js';
 import { ensureFactionTechnologyState } from '../../game/technologySystem.js';
 import { calculateAllFactionTotals } from '../../game/utils.js';
+import { countLivingPeople } from '../../game/sandboxRations.js';
 import { queueWorldEvent } from './realtimeWorldEvents.js';
 import {
     CHRONICLE_CATEGORIES,
@@ -174,6 +175,7 @@ export function updateFactionTotals(state) {
     if (!faction || Object.isFrozen(faction)) continue;
     Object.assign(faction, allTotals[factionId]);
     const fieldArmy = state.pixelSandboxEnabled ? state.battlefieldSummary?.factionTotals?.[factionId] : null;
+    if (state.pixelSandboxEnabled) faction.totalPopulation = countLivingPeople(fieldArmy);
     if (fieldArmy) faction.totalArmy = { regulars: fieldArmy.regulars, militia: fieldArmy.militia };
   }
   refreshAllAiOperationLists(state);

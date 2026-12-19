@@ -9,6 +9,7 @@ import { isTerritoryPartitioned } from '@silicon-hegemony/core/game/diplomacySys
 import { querySovereigntyAtPlane } from '@silicon-hegemony/core/game/sovereignty/sovereigntyField.js';
 import { CONTINUOUS_BIOME, getBaseMapRaster, planeToGrid } from '@silicon-hegemony/core/game/sovereignty/sovereigntyRaster.js';
 import { METRES_PER_WORLD_UNIT } from '@silicon-hegemony/core/game/physicalScale.js';
+import { readSettledPopulation } from '@silicon-hegemony/core/game/sandboxRations.js';
 import { getConstructionCargoTotal } from '@silicon-hegemony/core/game/sovereignty/siteConstructionProfiles.js';
 import {
     SITE_KIND_INFO,
@@ -34,7 +35,7 @@ import {
     getTileTerrainProductionProfile,
 } from '@silicon-hegemony/core/game/terrainProductionBonuses.js';
 
-const BuildingHoverCard = React.memo(function BuildingHoverCard({ site, factions, isEn }) {
+const BuildingHoverCard = React.memo(function BuildingHoverCard({ site, factions, isEn, population }) {
     const { t } = useI18n();
     const level = Math.max(1, Number(site.level) || 1);
     const kindMeta = SITE_KIND_LABELS[site.kind] || { zh: site.kind, en: site.kind };
@@ -194,13 +195,13 @@ const BuildingHoverCard = React.memo(function BuildingHoverCard({ site, factions
                         sx={{ height: 20, fontSize: '0.63rem', fontWeight: 700 }}
                     />
                 ) : null}
-                {site.kind === WORLD_SITE_KINDS.CITY && Number(site.population) > 0 ? (
+                {site.kind === WORLD_SITE_KINDS.CITY && population != null ? (
                     <Chip
                         size="small"
                         variant="outlined"
                         label={isEn
-                            ? `Pop ${Math.round(site.population / 1000)}k`
-                            : `城市人口 ${(site.population / 10000).toFixed(1)} 万`}
+                            ? `City population ${population.toLocaleString()}`
+                            : `城市人口 ${population.toLocaleString()}`}
                         sx={{ height: 20, fontSize: '0.63rem', fontWeight: 600 }}
                     />
                 ) : null}
@@ -303,7 +304,9 @@ function TerritoryHoverTooltip({
         : null;
     const hoveredSite = hasPhysicalWorldSiteBuilding(directSite) ? directSite : null;
     if (hoveredSite) {
-        return <BuildingHoverCard site={hoveredSite} factions={factions} isEn={isEn} />;
+        const population = pixelSandboxEnabled
+            ? readSettledPopulation(totalWarSandbox, hoveredSite.regionId, hoveredSite.ownerFactionId) : territory?.population;
+        return <BuildingHoverCard site={hoveredSite} factions={factions} isEn={isEn} population={population} />;
     }
 
     if (!territory) return null;

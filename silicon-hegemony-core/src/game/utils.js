@@ -31,6 +31,7 @@ import {
     syncSovereigntyFromWorldSites,
 } from './sovereignty/worldSites.js';
 import { createBattlefieldSessionId, ensureBattlefieldSimulation } from './battlefield/battlefieldRegistry.js';
+import { countLivingPeople, synchronizeLivingPopulation } from './sandboxRations.js';
 import { ERA_IDS, normalizeEraId } from './eraCatalog.js';
 import { createInitialFactionEraState } from './eraProgressionSystem.js';
 
@@ -452,9 +453,11 @@ export function createInitialGameState(factionsConfig, startLocationConfig = DEF
                 initialState.battlefieldSessionId = createBattlefieldSessionId(geoCampaignMap.seed || startView.countryName || 'earth');
                 const bfSim = ensureBattlefieldSimulation(initialState);
                 initialState.battlefieldSummary = bfSim ? bfSim.buildSummarySnapshot() : null;
+                synchronizeLivingPopulation(initialState, bfSim);
             }
             Object.values(initialState.factions).forEach((faction) => {
                 Object.assign(faction, calculateFactionTotals(faction.id, initialState.territories));
+                if (pixelSandboxEnabled) faction.totalPopulation = countLivingPeople(initialState.battlefieldSummary?.factionTotals?.[faction.id]);
             });
         } else {
             initialState.totalWarSandbox = buildInitialTotalWarSandboxState(initialState.territories, initialState.factions);

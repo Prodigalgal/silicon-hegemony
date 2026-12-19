@@ -270,7 +270,6 @@ function finalizePioneerMainCity(sim, state, mission) {
         ownerFactionId: mission.factionId,
         level: 1,
         isCapital: false,
-        population: 180000,
         moneyYield: 42,
         status: 'operational',
         wasOperational: true,

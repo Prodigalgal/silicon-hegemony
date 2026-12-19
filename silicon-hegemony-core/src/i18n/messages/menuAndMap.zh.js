@@ -66,6 +66,7 @@ export default {
     'resources.compute': '算力',
     'productionLines.food_processing.name': '食品加工',
     'productionLines.power_grid.name': '电网',
+    'productionLines.civic_power_plant.name': '民用发电厂',
     'productionLines.fuel_refining.name': '燃料炼制',
     'productionLines.materials_plant.name': '材料工厂',
     'productionLines.ammunition_workshop.name': '子弹产线',

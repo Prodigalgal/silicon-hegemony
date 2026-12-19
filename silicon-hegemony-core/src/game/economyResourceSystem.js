@@ -26,7 +26,7 @@ import {
 import { isWinterAffectedTerritory } from './mapUtils.js';
 import { resolveGlobalCrisisModifiers } from './crisisCatalog.js';
 import { indexOperationalProductionSites } from './industrialProducers.js';
-import { indexLivingRations } from './sandboxRations.js';
+import { FOOD_PER_PERSON, synchronizeLivingPopulation } from './sandboxRations.js';
 import { constructionCommitments } from './battlefield/logistics/constructionCommitments.js';
 import { indexProductionObjectives, observeProductionObjectives, PRODUCTION_WINDOW_CYCLES } from './battlefield/autonomy/productionObjectives.js';
 import { usesStrategicCommand } from './battlefield/autonomy/strategicCommandPolicy.js';
@@ -120,7 +120,7 @@ export function advanceEconomySimulation(state, options = {}) {
     const strategic = usesStrategicCommand(state);
     const productionObjectives = strategic ? indexProductionObjectives(state, options.battlefield) : null;
     const productionSites = state.pixelSandboxEnabled ? indexOperationalProductionSites(state) : null;
-    const rations = indexLivingRations(state, options.battlefield);
+    const peopleByTown = synchronizeLivingPopulation(state, options.battlefield);
     const admissionHolds = state.pixelSandboxEnabled ? indexAdmissionHold(options.battlefield, state) : null;
     const gridDispatch=dispatchCivilianGridPower(state,nowMs);
     const commitments = state.pixelSandboxEnabled
@@ -139,6 +139,7 @@ export function advanceEconomySimulation(state, options = {}) {
         if (!settlement.factionId) {
             return;
         }
+        const livingPopulation = peopleByTown.get(settlement.id);
         const previousSummary = sandbox.economy.bySettlementId?.[settlement.id] ?? null;
         // 同一 settlement 的实体列表被需求计算与防空补给各用一次，这里解析一次并复用。
         const territoryEntities = resolveTerritoryEntities(sandbox, settlement.territoryId);
@@ -146,7 +147,7 @@ export function advanceEconomySimulation(state, options = {}) {
         const careHold = admissionHolds?.get(settlement.territoryId);
         const held = careHold ? addResourceVectors(materialCommitment ?? {}, careHold) : materialCommitment;
         const summary = calculateSettlementEconomySummary(state, settlement, territory, previousSummary, territoryEntities,
-            productionSites?.get(settlement.territoryId) ?? {}, rations.get(settlement.id) ?? 0,
+            productionSites?.get(settlement.territoryId) ?? {}, livingPopulation,
             held, productionObjectives?.get(settlement.territoryId));
         const interceptorResupply = resupplyStrategicInterceptorsForSettlement(state, settlement, summary, nowMs, territoryEntities);
 
@@ -161,6 +162,7 @@ export function advanceEconomySimulation(state, options = {}) {
         }
         sandbox.economy.bySettlementId[settlement.id] = {
             ...summary,
+            ...(livingPopulation !== undefined ? { livingPopulation } : {}),
             ...(gridDispatch.has(settlement.id)?{civilianGrid:gridDispatch.get(settlement.id)}:{}),
             interceptorResupply,
             updatedAtMs: nowMs,
@@ -336,9 +338,9 @@ function summarizeRealizedProduction(summary) {
     };
 }
 
-function calculateSettlementEconomySummary(state, settlement, territory, previousSummary, territoryEntities = null, siteLevels = {}, livingRations = 0, committed = null, productionObjectives = null) {
+function calculateSettlementEconomySummary(state, settlement, territory, previousSummary, territoryEntities, siteLevels, livingPopulation, committed, productionObjectives) {
     const stockpileBefore = normalizeResourceStockpile(settlement.storage);
-    const directDemand = calculateDemand(state, settlement, territory, territoryEntities, livingRations, siteLevels);
+    const directDemand = calculateDemand(state, settlement, territory, territoryEntities, livingPopulation, siteLevels);
     const inputOrder = civilianInputOrder(state, stockpileBefore, directDemand);
     const productionLines = calculateSettlementProductionLineSummary(state, settlement, territory, stockpileBefore,
         siteLevels, committed, directDemand[RESOURCE_TYPES.INDUSTRIAL_MATERIALS], productionObjectives, inputOrder);
@@ -447,7 +449,7 @@ function createSettlementTransferResult(input = {}) {
     };
 }
 
-function calculateDemand(state, settlement, territory, territoryEntities = null, livingRations = 0, siteLevels = {}) {
+function calculateDemand(state, settlement, territory, territoryEntities, livingPopulation, siteLevels) {
     const sandbox = state.totalWarSandbox ?? {};
     const territoryId = settlement.territoryId;
     const entities = resolveTerritoryEntities(sandbox, territoryId, territoryEntities);
@@ -469,8 +471,8 @@ function calculateDemand(state, settlement, territory, territoryEntities = null,
     const entityRations = counts.hasFormations
         ? counts.totalArmyDivEquiv * 0.95 + counts.nonFormationUnits * 0.16
         : counts.units * 0.16;
-    // Old saves can contain both the strategic roster and its physical units.
-    const foodDemand = popUnits * 2.5 + Math.max(entityRations, livingRations);
+    const foodDemand = livingPopulation === undefined
+        ? popUnits * 2.5 + entityRations : livingPopulation * FOOD_PER_PERSON;
     const fuelDemand = counts.hasFormations
         ? (counts.mechanizedDivEquiv * 0.85 + counts.infantryDivEquiv * 0.12 + counts.nonFormationVehicles * 0.48 + activeMissionCount * 0.45 + (industry.military ?? 0) * 0.22) * combatSurge
         : (counts.vehicles * 0.48 + activeMissionCount * 0.45 + (industry.military ?? 0) * 0.22) * combatSurge;

@@ -145,6 +145,7 @@ test('a research-licensed modeled ship debits only its own typed factory stock',
     for (const pre of plan.prerequisites) finish(state, id, pre);
     finish(state, id, plan.id);
     assert.ok(hasUnitProductionResearch(f, branch));
+    state.territories[region].population = 17;
     const storage = () => state.totalWarSandbox.settlements.byId[state.totalWarSandbox.settlements.byTerritoryId[region]].storage;
     const snapshot = () => JSON.stringify([state.factions[id].money, state.territories[region].population,
         state.totalWarSandbox.productionQueue, storage()]);
@@ -165,10 +166,13 @@ test('a research-licensed modeled ship debits only its own typed factory stock',
     const otherBins = Object.fromEntries(AMMUNITION_RESOURCE_TYPES.filter(key => key !== typed).map(key => [key, storage()[key]]));
     const quote = getFormationProductionQuote(state, id, region, branch);
     assert.ok(quote.ok, quote.error);
+    assert.equal(quote.manpowerCost, 0);
+    assert.ok(quote.crewRequired > 0);
     assert.deepEqual(Object.fromEntries(Object.entries(quote.cargoCost).filter(([key]) => AMMUNITION_RESOURCE_TYPES.includes(key))), { [typed]: amount });
     const accepted = enqueueArmyProduction(state, id, { branch, territoryId: region });
     assert.ok(accepted.ok, accepted.errors?.join('; '));
     assert.equal(accepted.order.costs.cargo[typed], amount);
+    assert.equal(state.territories[region].population, 17);
     assert.equal(storage()[typed], 0);
     for (const [key, before] of Object.entries(otherBins)) assert.equal(storage()[key], before);
     assert.equal(Object.hasOwn(storage(), 'ammunition'), false);

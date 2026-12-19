@@ -1315,7 +1315,8 @@ test('4. Ceasefire / evacuation / shelter-recovery 3-save settlement comparison 
         Object.assign(row.storage, {
             medicine: row.territoryId === SOURCE ? 60 : 0,
             food: row.territoryId === SOURCE ? 180 : row.territoryId === DISTRICT ? 94 : 44,
-            industrial_materials: 100,
+            // Isolate relief from local medical production in the affected district.
+            industrial_materials: row.territoryId === DISTRICT ? 0 : 100,
             wood: 100,
             stone: 100,
             fuel: 100,

@@ -42,7 +42,8 @@ function setup(t, startingEra = 'classical') {
 
 for (const era of ['primitive', 'classical', 'industrial']) {
     test(era + ' settlement supply respects era, operational sites, material commitments and reserve cap', t => {
-        const { state, town, city, tick, emptyBins } = setup(t, era);
+        const { state, town, city, tick, spawn, emptyBins } = setup(t, era);
+        spawn(R.WORKER);
         emptyBins();
         const summary = (stock, sites = { city: 1 }, committed) => ammunitionTotal(calculateSettlementProductionLineSummary(
             state, town(), state.territories[city.regionId], { ...town().storage, ...stock }, sites, committed,

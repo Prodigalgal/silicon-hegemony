@@ -66,6 +66,7 @@ export default {
     'resources.compute': 'Compute',
     'productionLines.food_processing.name': 'Food Processing',
     'productionLines.power_grid.name': 'Power Grid',
+    'productionLines.civic_power_plant.name': 'Civilian Power Plant',
     'productionLines.fuel_refining.name': 'Fuel Refining',
     'productionLines.materials_plant.name': 'Materials Plant',
     'productionLines.ammunition_workshop.name': 'Bullet line',

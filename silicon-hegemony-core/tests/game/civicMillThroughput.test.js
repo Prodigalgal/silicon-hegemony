@@ -13,6 +13,7 @@ import { BUILDABLE_SITE_COST_MAP } from '../../src/game/sovereignty/worldSiteCat
 import { selectReadyAiFactionIds } from '../../src/ai/runtime/aiScheduler.js';
 import { createFallbackDecision } from '../../src/ai/runtime/aiFallbackDecision.js';
 import { recommendTownMilling } from '../../src/ai/strategy/planning/civilianMillingPlanning.js';
+import { indexLivingPeopleBySettlement } from '../../src/game/sandboxRations.js';
 
 // A controlled inland, working-city case. It isolates the permanent capacity
 // response without claiming that a fresh long game made the same decisions.
@@ -48,7 +49,6 @@ function runTrial(localFactionPlannerEnabled) {
         assert.equal(city.ownerFactionId,FACTION);
         assert.equal(town().factionId,FACTION);
         for(const id of settlements().byFactionId[FACTION])settlements().byId[id].storage.food=100;
-        town().population=1_800_000;
         Object.assign(town().storage,{food:0,grain:300,power:60,industrial_materials:80,masonry:80,wood:80,stone:60,logs:60});
         const crew=[];
         for(let i=0;i<8;i++){
@@ -59,8 +59,17 @@ function runTrial(localFactionPlannerEnabled) {
             if(unitIndex>=0)crew.push([sim.unitUid[unitIndex],sim.x[unitIndex],sim.y[unitIndex]]);
         }
         assert.ok(crew.length>=3);
+        // Supply the mill's customer base without adding extra construction crews.
+        const residents = indexLivingPeopleBySettlement(state, sim).get(town().id);
+        for (let i = residents; i < 56; i++) {
+            const resident = sim.spawnUnit({ factionId: FACTION, role: BATTLEFIELD_ROLES.RIFLEMAN,
+                x: city.planeX, y: city.planeY, campaignMap: state.campaignMap, ignoreFactionLimit: true, exactPosition: true });
+            assert.ok(resident >= 0);
+            sim.homeSiteId[resident] = cityId;
+        }
         state.factions[FACTION].money=2000;
-        const opening={map:state.campaignMap.seed,seed:sim.seed,rngCursor:sim._rngCursor,crew,stocks:{...town().storage},population:town().population,
+        const opening={map:state.campaignMap.seed,seed:sim.seed,rngCursor:sim._rngCursor,crew,stocks:{...town().storage},
+            population:indexLivingPeopleBySettlement(state, sim).get(town().id),
             owner:state.territories[REGION].owner,city:[city.planeX,city.planeY],cash:money()};
         let goal=null, charge=0, materials=null, routeMetres=null;
 

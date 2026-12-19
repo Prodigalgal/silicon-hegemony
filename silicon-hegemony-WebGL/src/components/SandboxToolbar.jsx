@@ -422,7 +422,7 @@ function SandboxToolbar({ expanded, onToggleExpanded } = {}) {
         : activeTab === 'building'
             ? (pixelSandbox ? PIXEL_BUILDING_TOOLS : BUILDING_TOOLS)
             : activeTab === 'resource'
-                ? RESOURCE_TOOLS
+                ? RESOURCE_TOOLS.filter(tool => !pixelSandbox || tool.resourceType !== SANDBOX_RESOURCE_TYPES.POPULATION)
                 : (activeTab === 'edit' ? [...WORLD_EDIT_TOOLS, ...TERRAIN_TOOLS] : []);
     const isRoadSelection = sandboxTool?.action === CIVIC_ROAD_TOOL;
     const activeToolList = placementMode === 'challenge' ? tabTools.filter(tool =>

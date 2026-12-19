@@ -59,7 +59,7 @@ test('开拓模式的领地覆盖荒野地名时不凭空产生城市和人口�
     const marker = state.worldSites.byId['site:city:sector_024'];
     assert.equal(querySovereigntyAtPlane(state, marker.planeX, marker.planeY).ownerFactionId, factionId);
     assert.equal(hasPhysicalWorldSiteBuilding(marker), false);
-    assert.equal(marker.population, 0);
+    assert.equal(Object.hasOwn(marker, 'population'), false);
     assert.equal(marker.moneyYield, 0);
     marker.ownerFactionId = factionId;
     const before = { ...stock.storage };

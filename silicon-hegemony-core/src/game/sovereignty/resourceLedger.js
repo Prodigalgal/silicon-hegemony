@@ -222,7 +222,8 @@ export function buildSettlementResourceLedger(state, settlementOrTerritoryId, te
         .map((mid) => sandbox.missions?.byId?.[mid])
         .filter((m) => m && !['completed', 'failed', 'cancelled'].includes(m.status));
     const activeMissionCount = activeMissions.length;
-    const population = Math.max(0, Number(settlement.population ?? territory.population) || 0);
+    const population = state.pixelSandboxEnabled ? (econSummary?.livingPopulation ?? 0)
+        : Math.max(0, Number(settlement.population ?? territory.population) || 0);
     const popUnits = computeEffectivePopulationUnits(population);
     const industry = settlement.industry || {};
     const serverNodeLevel = Number(territory.server_node_level ?? territory.serverNodeLevel ?? 0) || 0;
@@ -244,11 +245,16 @@ export function buildSettlementResourceLedger(state, settlementOrTerritoryId, te
     const chipCrisisMult = dMult.chips ?? 1.0;
 
     // 粮食
-    addItemToMap(sinksByRes.food, 'pop', '人口民生消费', 'Civilian Population', popUnits * 1.65 * winterFoodMult);
-    const armyFood = counts.hasFormations
-        ? (counts.totalDiv * 0.95 + counts.nonFormUnits * 0.16) * winterFoodMult
-        : counts.nonFormUnits * 0.16 * winterFoodMult;
-    addItemToMap(sinksByRes.food, 'army', '驻军军粮补给', 'Stationed Troops', armyFood);
+    if (state.pixelSandboxEnabled) {
+        addItemToMap(sinksByRes.food, 'living_rations', '在世人员口粮', 'Living Personnel Rations',
+            econSummary?.livingPopulation === undefined ? 0 : econSummary.civilianProvision?.food?.requested);
+    } else {
+        addItemToMap(sinksByRes.food, 'pop', '人口民生消费', 'Civilian Population', popUnits * 1.65 * winterFoodMult);
+        const armyFood = counts.hasFormations
+            ? (counts.totalDiv * 0.95 + counts.nonFormUnits * 0.16) * winterFoodMult
+            : counts.nonFormUnits * 0.16 * winterFoodMult;
+        addItemToMap(sinksByRes.food, 'army', '驻军军粮补给', 'Stationed Troops', armyFood);
+    }
 
     // 电力
     addItemToMap(sinksByRes.power, 'civ_ind', '民用工厂用电', 'Civilian Industry', (industry.civilian ?? 0) * 2.4 * winterPowerMult);

@@ -4,7 +4,7 @@ import { buildProceduralCampaignGameState } from '../../src/game/campaignMap/cam
 import { getBattlefieldSimulation, disposeBattlefieldSimulation } from '../../src/game/battlefield/battlefieldRegistry.js';
 import { BATTLEFIELD_ROLES as ROLE, SOCIETY_TASK_STATES as TASK } from '../../src/game/battlefield/battlefieldCatalog.js';
 import { advanceEconomySimulation } from '../../src/game/economyResourceSystem.js';
-import { indexLivingRations } from '../../src/game/sandboxRations.js';
+import { countLivingPeople, indexLivingRations } from '../../src/game/sandboxRations.js';
 import { resolveUnreservedStorageCap } from '../../src/game/economyResourceCatalog.js';
 import { claimCropRow } from '../../src/game/battlefield/society/cropWork.js';
 import { grainIntake, hasRoomForFieldRow, incomingGrain } from '../../src/game/battlefield/society/harvestCapacity.js';
@@ -39,7 +39,13 @@ function opening(t) {
 }
 
 test('聚落口粮随在世人员变化，车辆、僵尸和统计合计不另收口粮', t => {
-    const { state, town } = opening(t);
+    const { state, town, region } = opening(t);
+    const startPopulation = countLivingPeople(state.battlefieldSummary.factionTotals[fid]);
+    assert.ok(startPopulation > 0);
+    assert.equal(state.factions[fid].totalPopulation, startPopulation);
+    assert.equal(town.population, startPopulation);
+    assert.equal(state.territories[region].population, startPopulation);
+    town.population = state.territories[region].population = 3_482_958;
     const roster = { worker: 10, civilian: 30, tank: 5, zombie: 12, total: 57, regulars: 8 };
     state.battlefieldSummary.factionTotals[fid] = roster;
     const demand = () => {
@@ -48,6 +54,8 @@ test('聚落口粮随在世人员变化，车辆、僵尸和统计合计不另�
     };
     assert.equal(indexLivingRations(state).get(town.id), 3);
     const initial = demand();
+    assert.equal(initial, 3);
+    assert.equal(town.population, 40);
     roster.tank += 20;
     assert.equal(demand(), initial);
     roster.worker += 20;
@@ -56,11 +64,11 @@ test('聚落口粮随在世人员变化，车辆、僵尸和统计合计不另�
     assert.equal(indexLivingRations(state).size, 0);
 });
 
-test('一个阵营的口粮跨城只分一次，按当前归属分配，无人口时均摊', () => {
+test('缺少驻地数据时按当前归属分配口粮，旧地块人口不影响份额', () => {
     const byId = { a: { id: 'a', territoryId: 'x', population: 10 }, b: { id: 'b', territoryId: 'y', population: 30 } };
     const state = { pixelSandboxEnabled: true, territories: { x: { id: 'x', owner: fid }, y: { id: 'y', owner: fid } },
         totalWarSandbox: { settlements: { byId } }, battlefieldSummary: { factionTotals: { [fid]: { worker: 40 } } } };
-    assert.deepEqual([...indexLivingRations(state).values()], [0.75, 2.25]);
+    assert.deepEqual([...indexLivingRations(state).values()], [1.5, 1.5]);
     byId.a.population = byId.b.population = 0;
     assert.deepEqual([...indexLivingRations(state).values()], [1.5, 1.5]);
     state.territories.y.owner = null;

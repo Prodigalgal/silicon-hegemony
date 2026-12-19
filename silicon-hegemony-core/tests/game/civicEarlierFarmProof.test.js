@@ -14,6 +14,7 @@ import { isPassablePlanePoint } from '../../src/game/battlefield/continuousPathf
 import { canWalkToWorkSite } from '../../src/game/battlefield/logistics/workSupplyArea.js';
 import { getOperationalSettlementWarehouse } from '../../src/game/battlefield/logistics/settlementCargo.js';
 import { advanceEconomySimulation } from '../../src/game/economyResourceSystem.js';
+import { synchronizeLivingPopulation } from '../../src/game/sandboxRations.js';
 import { hasRoomForFieldRow } from '../../src/game/battlefield/society/harvestCapacity.js';
 import { currentHarvest } from '../../src/game/battlefield/society/harvestLoads.js';
 import { reserveReclamation } from '../../src/game/battlefield/society/cropWork.js';
@@ -35,7 +36,7 @@ function runTrial(releaseMs) {
     disposeBattlefieldSimulation(state.battlefieldSessionId);
     state.turnSeed = TURN_SEED;
     // Simulate a single local duty assignment, not the full world's roster or
-    // planner. The map, ownership, stock and population come from the initializer.
+    // planner. Start with an exhausted pantry so the harvest is the only food source.
     const sim = new BattlefieldSimulation({ seed: SIM_SEED, capacity: 64 });
     sim._stepReclaimBudget = 0; // No spontaneous additional orders in either arm.
     const sitesById = state.worldSites.byId, map = state.campaignMap;
@@ -46,6 +47,7 @@ function runTrial(releaseMs) {
     const warehouse = () => getOperationalSettlementWarehouse(state, city.id, FID);
     assert.ok(warehouse());
     assert.equal(warehouse().settlement.factionId, FID);
+    warehouse().settlement.storage.food = 0;
     const grain = () => warehouse().settlement.storage.grain;
     const money = () => state.factions[FID].money;
     const farmlandCount = ownSites.filter(s => s.kind === 'farmland').length;
@@ -76,6 +78,7 @@ function runTrial(releaseMs) {
         fIdx: sim.factionIdx[i],
     };
     state.battlefieldSummary = sim.buildSummarySnapshot();
+    synchronizeLivingPopulation(state, sim);
     const ownership = () => Object.values(state.territories).map(item => [item.id, item.owner]);
     const opening = {
         map: map.seed, turn: state.turnSeed, season: state.turn.season, rng: sim.seed, cursor: sim._rngCursor,

@@ -51,6 +51,7 @@ import { useI18n } from '../i18n/I18nContext.jsx';
 import TacticalStat from './ui/TacticalStat.jsx';
 import TacticalSubTabs from './ui/TacticalSubTabs.jsx';
 import ResourceLedgerPanel from './hud/ResourceLedgerPanel.jsx';
+import { FactionProductionOverview, FactionResearchOverview } from './hud/FactionResearchAndProduction.jsx';
 
 const ICON_COMPONENTS = {
     money: AttachMoneyIcon,
@@ -124,6 +125,9 @@ function FactionDetails({ selectedFactionId, initialSubTab = 'summary' }) {
         economyBreakdown,
         modernResources,
         resourceLedger,
+        productionLines,
+        manufacturingOrders,
+        eraResearch,
         strategy,
         taxRate,
         technology,
@@ -246,9 +250,11 @@ function FactionDetails({ selectedFactionId, initialSubTab = 'summary' }) {
                 onChange={setFactionSubTab}
                 ariaLabel={name}
                 testIdPrefix="faction-subtab"
+                scrollable
                 items={[
                     { value: 'summary', label: t('info.subtab.faction.summary') },
                     { value: 'resources', label: t('info.subtab.faction.resources') },
+                    { value: 'production', label: t('info.subtab.faction.production') },
                     { value: 'strategy', label: t('info.subtab.faction.strategy') },
                     ...(pixelSandbox && canCommand ? [{ value: 'research', label: language === 'en' ? 'Research' : '科研' }] : []),
                     { value: 'command', label: t('info.subtab.faction.command', { count: generals.length }) },
@@ -271,6 +277,8 @@ function FactionDetails({ selectedFactionId, initialSubTab = 'summary' }) {
                             </Grid>
                         ))}
                     </Grid>
+
+                    <FactionResearchOverview technology={technology} eraResearch={eraResearch} />
 
                     {economyBreakdown && (
                         <Box sx={{ p: 1, borderRadius: '8px', bgcolor: 'rgba(15, 23, 42, 0.56)', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
@@ -458,6 +466,8 @@ function FactionDetails({ selectedFactionId, initialSubTab = 'summary' }) {
                     <ResourceLedgerPanel ledger={resourceLedger} />
                 </Box>
             )}
+
+            {visibleSubTab === 'production' && <FactionProductionOverview key={factionId} lines={productionLines} orders={manufacturingOrders} />}
 
             {visibleSubTab === 'strategy' && (
                 <Stack spacing={1.5}>
